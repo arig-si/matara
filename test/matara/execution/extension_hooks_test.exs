@@ -203,6 +203,28 @@ defmodule Matara.Execution.ExtensionHooksTest do
     assert blockers(ctx, id) == []
   end
 
+  test "any Extension that drops during the Station's script restarts Setup", ctx do
+    alpha = extension(@alpha)
+    beta = extension(@beta, %{"hooks" => []})
+
+    %{id: id, wb: wb} =
+      place(healthy(ctx, 2), [setup: "true\n"], script: %{"workbench/exec" => :no_answer})
+
+    succeed(alpha, prepare_of(alpha, wb))
+    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^wb}}, 3_000
+
+    ScriptedExtension.disconnect(beta)
+
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
+    {socket, request} = await_initialize(@beta)
+    refute_receive {:from_matara, "workbench/create", _}, 200
+
+    answer(socket, request, %{"hooks" => []})
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}, 5_000
+    assert new != wb
+    assert blockers(ctx, id) == []
+  end
+
   test "a provider that drops while an Extension prepares gets a new Workbench", ctx do
     alpha = extension(@alpha)
     %{id: id, wb: wb, provider: provider, agent: agent} = place(healthy(ctx, 1))

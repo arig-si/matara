@@ -156,7 +156,7 @@ Rules:
 - Matara waits up to 60 minutes.
 - An error answer, or no answer in time, fails Setup: the Work Item gets a `setup_failed` Blocker, the Workbench is destroyed and no further Extension is called.
 - It is called once for a Workbench. After a failed Setup the next call names a new Workbench.
-- When the connection closes before the answer, Setup has not failed: Matara destroys the Workbench and starts over on a new one, once Extensions are healthy.
+- If Extensions stop being [healthy](#health) during Setup, also because of another Extension or one that already answered, Setup has not failed: Matara destroys the Workbench and starts over on a new one, once Extensions are healthy.
 
 ### `workbench/exec`
 
@@ -221,6 +221,7 @@ It does not matter which Extension Hooks an Extension asked for.
 While Extensions are not healthy:
 
 - No Work Item starts. It waits, without a Blocker, and starts by itself once they are healthy again. Work already running goes on.
+- A Workbench in Setup is destroyed, without a Blocker, and its Work Item waits in the same way.
 - The top bar of the UI shows a red dot to every signed-in user. Clicking or tapping the dot shows the faults' texts.
 - Matara logs each fault once when it appears.
 

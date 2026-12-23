@@ -21,6 +21,7 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.WorkerEvents
   alias Matara.Execution.WorkerScope
   alias Matara.Execution.WorkItemEvents
+  alias Matara.Extensions
   alias Matara.Work
   alias Matara.WorkbenchProviders
   alias Matara.WorkbenchProviders.Workbench
@@ -110,6 +111,7 @@ defmodule Matara.Execution.LlmWorker do
     WorkbenchProviders.subscribe_to_workbench_provider(args.provider_id)
     WorkbenchProviders.subscribe_to_workbench_provider_deletion(args.provider_id)
     WorkbenchProviders.subscribe_to_agent(args.provider_id, args.workbench_id)
+    Extensions.subscribe_to_faults(args.options.extensions)
 
     data = %Data{
       options: args.options,
@@ -213,6 +215,11 @@ defmodule Matara.Execution.LlmWorker do
 
   def handle_event(:info, {:workbench_provider, _id, :connected}, state, data),
     do: connected(state, data)
+
+  def handle_event(:info, {:extension_faults, [_ | _]}, :setting_up, data),
+    do: close(data, :start_over)
+
+  def handle_event(:info, {:extension_faults, _faults}, _state, _data), do: :keep_state_and_data
 
   def handle_event(:info, {:workbench_provider, _id, :disconnected}, :setting_up, data),
     do: close(data, :start_over)
