@@ -10,6 +10,8 @@ defmodule Matara.Extensions do
   alias Matara.Extensions.Extension
   alias Matara.Extensions.Health
   alias Matara.Extensions.Hub
+  alias Matara.Extensions.Supervisor, as: ExtensionsSupervisor
+  alias Matara.Extensions.Timers
   alias Matara.Page
   alias Matara.Repo
 
@@ -69,10 +71,19 @@ defmodule Matara.Extensions do
 
   def delete_extension(scope, %Extension{} = extension) do
     with :ok <- Bodyguard.permit(__MODULE__, :delete_extension, scope, extension),
-         {:ok, deleted} <- Repo.delete(extension) do
+         {:ok, deleted} <- delete_with_timers(extension) do
       registrations_changed()
       {:ok, deleted}
     end
+  end
+
+  defp delete_with_timers(extension) do
+    Repo.transact(fn ->
+      with {:ok, deleted} <- Repo.delete(extension) do
+        Timers.cancel_all(deleted.identifier)
+        {:ok, deleted}
+      end
+    end)
   end
 
   def connection_targets do
@@ -125,6 +136,15 @@ defmodule Matara.Extensions do
   def request(identifier, method, params, timeout, hub \\ Hub) do
     with {:ok, connection} <- connection(hub, identifier),
          do: Connection.request(connection, method, params, timeout)
+  end
+
+  def request_in_background(identifier, method, params, timeout, answered, hub \\ Hub) do
+    with {:ok, connection} <- connection(hub, identifier),
+         {:ok, _task} <-
+           Task.Supervisor.start_child(ExtensionsSupervisor.tasks(hub), fn ->
+             answered.(Connection.request(connection, method, params, timeout))
+           end),
+         do: :ok
   end
 
   def notify(identifier, method, params, hub \\ Hub) do

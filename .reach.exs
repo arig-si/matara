@@ -78,6 +78,7 @@
       "Matara.Extensions.Health",
       "Matara.Extensions.Protocol",
       "Matara.Extensions.RequestHandler",
+      "Matara.Extensions.Timer",
       "Matara.OpenApiSchema.ExtensionRequest",
       "Matara.OpenApiSchema.ExtensionResponse",
       "Matara.OpenApiSchema.ExtensionRegistrationRequest",
@@ -87,7 +88,9 @@
       "Matara.Extensions",
       "Matara.Extensions.Supervisor",
       "Matara.Extensions.Hub",
-      "Matara.Extensions.Connection"
+      "Matara.Extensions.Connection",
+      "Matara.Extensions.Timers",
+      "Matara.Extensions.Workers.*"
     ],
     floors_domain: [
       "Matara.Floors.Floor",
@@ -347,7 +350,7 @@
         :repositories_domain
       ],
       extensions_domain: [:shared_domain, :access_domain],
-      extensions_app: [:json_rpc, :infrastructure, :extensions_domain],
+      extensions_app: [:json_rpc, :shared_domain, :infrastructure, :extensions_domain],
       floors_domain: [:shared_domain, :access_domain],
       floors_app: [:shared_domain, :infrastructure, :access_domain, :files_app, :floors_domain],
       workbench_providers_domain: [:shared_domain, :access_domain],

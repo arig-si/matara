@@ -69,6 +69,9 @@ Version 1 defines these methods:
 | [`workbench/prepare`](#workbenchprepare) | request, an Extension Hook | Matara |
 | [`workbench/exec`](#workbenchexec) | request | Extension |
 | [`workbench/destroyed`](#workbenchdestroyed) | notification, an Extension Event | Matara |
+| [`timer/create`](#timercreate) | request | Extension |
+| [`timer/fired`](#timerfired) | request | Matara |
+| [`timer/cancel`](#timercancel) | request | Extension |
 
 ### `initialize`
 
@@ -205,6 +208,69 @@ Rules:
 - It is sent for every Workbench that is destroyed, also one whose Setup failed, to every connected Extension that named it in `events`.
 - It is sent once and not kept: an Extension that is not connected at that moment does not get it. It is a hint for cleaning up early, and an Extension MUST still handle "Unknown Workbench".
 
+## Timers
+
+An Extension asks Matara to call it at a time of its choosing.
+A timer fires once; an Extension that wants another creates one.
+
+### `timer/create`
+
+| | |
+| --- | --- |
+| Direction | Extension to Matara |
+| Params | `at`: string; `payload`: object |
+| Result | `timerId`: string |
+| Errors | "Invalid params" |
+
+```json
+{"jsonrpc":"2.0","id":7,"method":"timer/create","params":{
+  "at":"2026-12-23T15:20:00Z",
+  "payload":{"workbenchId":"wb_01kd5qq8nne0rsnr9pnb7d5xq0"}}}
+{"jsonrpc":"2.0","id":7,"result":{"timerId":"tmr_01kd5qrfm4f8ksy2ay7x1c9v3h"}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `at` | The absolute time to fire, [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) in UTC. |
+| `payload` | Given back as it was in `timer/fired`. At most 16,384 bytes as JSON. Matara does not read it and stores it as written, so it MUST NOT hold a secret. |
+| `timerId` | Made by Matara. Only `timer/cancel` needs it. |
+
+### `timer/fired`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `timerId`: string; `at`: string; `payload`: object |
+| Result | `{}` |
+
+```json
+{"jsonrpc":"2.0","id":12,"method":"timer/fired","params":{
+  "timerId":"tmr_01kd5qrfm4f8ksy2ay7x1c9v3h",
+  "at":"2026-12-23T15:20:00Z",
+  "payload":{"workbenchId":"wb_01kd5qq8nne0rsnr9pnb7d5xq0"}}}
+{"jsonrpc":"2.0","id":12,"result":{}}
+```
+
+Rules:
+
+- Matara sends `timer/fired` at `at` or up to a minute after it, never before. A time already past fires at once.
+- It goes only to the Extension that created the timer. It is not an Extension Hook and is not named in `hooks`.
+- The Extension answers within 60 seconds, so it MAY do its work before it answers.
+- A result ends the timer. A minute after sending it, Matara sends it again if it has no result: the Extension was not connected, answered with an error or did not answer. It does so each minute for an hour, then drops the timer and logs that. A timer may therefore arrive late, and may arrive more than once.
+- Destroying a Workbench cancels no timer. Deleting an Extension drops its timers.
+
+### `timer/cancel`
+
+| | |
+| --- | --- |
+| Direction | Extension to Matara |
+| Params | `timerId`: string |
+| Result | `{}` |
+| Errors | "Unknown timer" |
+
+A timer that the Extension has not answered yet can be cancelled, also while Matara is sending it again.
+"Unknown timer" answers a timer that was answered, dropped or cancelled, never existed or belongs to another Extension.
+
 ## Health
 
 Extensions are healthy when every registered Extension is connected, has answered `initialize`, and has no fault.
@@ -258,6 +324,7 @@ It ignores any other reply to a request it did not send.
 | `-32004` | Unknown Workbench | The Workbench was destroyed, or never existed. |
 | `-32007` | Command timed out | The command ran longer than its `timeoutMs`. |
 | `-32012` | Workbench unavailable | The Workbench is not ready, or its provider is not connected. |
+| `-32013` | Unknown timer | See `timer/cancel`. |
 
 ## Closing
 

@@ -14,6 +14,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Offer timers to Extensions (#450)
 - Describe workbench/exec in the Workbench Provider protocol (#447)
 - Run Work Items on Workbenches that providers offer (#440)
 - Connect a Workbench Provider over a WebSocket with its token (#389)
