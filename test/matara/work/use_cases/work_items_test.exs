@@ -967,7 +967,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
       assert {:ok, _} = act(runner, root, "return", %{"result" => "Delivered again"})
       assert {:ok, %{state: "accepted"}} = act(customer, root, "accept", %{})
-      assert %{state: "in_handoff"} = item(customer, child.id)
+      assert %{state: "cancelled"} = item(customer, child.id)
       assert %{state: "accepted"} = item(customer, root)
     end
   end

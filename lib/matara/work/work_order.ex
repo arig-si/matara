@@ -137,7 +137,10 @@ defmodule Matara.Work.WorkOrder do
          :ok <- check_parent_not_paused(work_order, item),
          :ok <- WorkItem.check(item, :accept) do
       {:ok,
-       [work_item_accepted(work_order, item, params) | close_asks(work_order, item, :accepted)]}
+       Enum.flat_map(
+         open_subtree(work_order, item),
+         &accept_or_cancel(work_order, &1, item, params)
+       )}
     end
   end
 
@@ -280,6 +283,23 @@ defmodule Matara.Work.WorkOrder do
         ask = Map.fetch!(work_order.asks, id),
         ask.state == :open,
         do: ask_closed(work_order, ask, reason)
+  end
+
+  defp accept_or_cancel(work_order, %{state: :in_review} = item, accepted_with, params) do
+    [
+      work_item_accepted(work_order, item, accepted_with, params)
+      | close_asks(work_order, item, :accepted)
+    ]
+  end
+
+  defp accept_or_cancel(work_order, item, accepted_with, params) do
+    params =
+      Map.merge(params, %{reason_text_id: nil, cancelled_by_user_id: params.accepted_by_user_id})
+
+    [
+      work_item_cancelled(work_order, item, accepted_with, params)
+      | close_asks(work_order, item, :cancelled)
+    ]
   end
 
   defp check_rounds(item, rounds) when item.push_back_count < rounds, do: :ok
@@ -460,13 +480,13 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
-  defp work_item_accepted(work_order, item, params) do
+  defp work_item_accepted(work_order, item, accepted_with, params) do
     %WorkItemAccepted{
       work_item_id: item.id,
       work_order_id: work_order.id,
       attempt: item.attempt,
       accepted_by_user_id: params.accepted_by_user_id,
-      accepted_by_station_id: customer_station(item, params.accepted_by_user_id),
+      accepted_by_station_id: customer_station(accepted_with, params.accepted_by_user_id),
       state: :accepted,
       accepted_at: params.at
     }
