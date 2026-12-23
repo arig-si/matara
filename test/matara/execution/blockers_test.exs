@@ -32,6 +32,14 @@ defmodule Matara.Execution.BlockersTest do
     assert {:blocker, "workbench_failed", "no disk"} = Blockers.workbench_failed("no disk")
   end
 
+  test "a step of Setup that failed" do
+    assert {:blocker, "setup_failed", "Setup failed at the Station's setup script: boom"} =
+             Blockers.setup_failed("the Station's setup script", "boom")
+
+    assert {:blocker, "setup_failed", "Setup failed at the Station's setup script: " <> _} =
+             Blockers.setup_unreadable()
+  end
+
   test "the Turns an agent failed in a row" do
     assert {:blocker, "gave_up", "The agent failed 4 Turns in a row: :boom"} =
              Blockers.gave_up(4, :boom)

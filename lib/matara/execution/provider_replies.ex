@@ -3,14 +3,19 @@ defmodule Matara.Execution.ProviderReplies do
 
   alias Matara.Execution.Blockers
   alias Matara.Execution.ProviderErrors
+  alias Matara.WorkbenchProviders.ProviderError
 
   @max_silences 3
+  @stderr_lines 20
+  @stderr_chars 1_800
 
   @type changes :: keyword()
   @type decision ::
           {:next, atom(), changes()}
           | {:retry, changes()}
           | {:ask_again, changes()}
+          | :step_done
+          | :start_over
           | {:retry_destroy, term()}
           | {:close, {:blocker, String.t(), String.t()}}
           | {:restart, :stop | :no_stop}
@@ -35,6 +40,19 @@ defmodule Matara.Execution.ProviderReplies do
     do: listed(Enum.find(listed, &(&1.id == workbench_id)))
 
   def reply(:listing, :list, {:error, reason}, ctx), do: problem(reason, ctx)
+
+  def reply(:setting_up, :setup, {:ok, %{exit_code: 0}}, _ctx), do: :step_done
+
+  def reply(:setting_up, :setup, {:ok, %{exit_code: code, stderr: stderr}}, %{step: step}),
+    do: {:close, Blockers.setup_failed(step, exit_reason(code, stderr))}
+
+  def reply(:setting_up, :setup, {:error, reason}, %{step: step}) do
+    case ProviderErrors.classify(reason) do
+      :connection -> :start_over
+      {:fatal, :workbench_gone} -> :replace
+      _failure -> {:close, Blockers.setup_failed(step, error_reason(reason))}
+    end
+  end
 
   def reply(:starting_agent, :start_agent, :ok, _ctx),
     do: {:next, :attaching, mode: :fresh, attempts: 0}
@@ -69,11 +87,36 @@ defmodule Matara.Execution.ProviderReplies do
 
   def silence(:destroy, _ctx), do: {:retry, []}
 
+  def silence(:setup, %{step: step}),
+    do: {:close, Blockers.setup_failed(step, "Command timed out")}
+
   def silence(:create, %{silences: silences}) when silences + 1 >= @max_silences,
     do: {:close, Blockers.create_unanswered()}
 
   def silence(:create, %{silences: silences}), do: {:retry, silences: silences + 1, relist?: true}
   def silence(_kind, _ctx), do: {:ask_again, []}
+
+  defp exit_reason(code, stderr) do
+    case stderr |> String.replace(<<0>>, "") |> String.trim_trailing() do
+      "" -> "the command exited with code #{code}"
+      output -> last_lines(output)
+    end
+  end
+
+  defp last_lines(output) do
+    lines = output |> String.split("\n") |> Enum.take(-@stderr_lines) |> Enum.join("\n")
+    String.slice(lines, max(String.length(lines) - @stderr_chars, 0), @stderr_chars)
+  end
+
+  defp error_reason(%ProviderError{message: message}) when is_binary(message), do: message
+
+  defp error_reason(%ProviderError{code: code}),
+    do: "the Workbench Provider answered with error #{code}"
+
+  defp error_reason(:invalid_response), do: "the Workbench Provider's answer was not valid"
+
+  defp error_reason(:invalid_request),
+    do: "the command could not be sent to the Workbench Provider"
 
   defp listed(nil), do: :replace
   defp listed(%{state: :ready}), do: {:next, :preparing, []}

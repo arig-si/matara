@@ -76,7 +76,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
   def handle_info({:provider_call, from, command}, state) when is_reference(from) do
     case build_request(command, from, state) do
       {:ok, frame, state} ->
-        Process.send_after(self(), {:call_timeout, state.next_id - 1}, @abandon_ms)
+        Process.send_after(self(), {:call_timeout, state.next_id - 1}, abandon_ms(command))
         send(from, {from, :accepted})
         {:push, frame, state}
 
@@ -169,6 +169,11 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
 
   defp push({[], state}), do: {:ok, state}
   defp push({frames, state}), do: {:push, frames, state}
+
+  defp abandon_ms({:exec_workbench, _workbench_id, %{timeout_ms: timeout_ms}}),
+    do: timeout_ms + @abandon_ms
+
+  defp abandon_ms(_command), do: @abandon_ms
 
   defp build_request(command, from, state) do
     with {:ok, {method, params}} <- Protocol.request(command) do

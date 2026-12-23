@@ -11,6 +11,7 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.Prompts
   alias Matara.Execution.ProviderReplies
   alias Matara.Execution.RetransmissionBuffer
+  alias Matara.Execution.Setup
   alias Matara.Execution.Spend
   alias Matara.Execution.Telemetry
   alias Matara.Execution.ToolHandler
@@ -51,10 +52,10 @@ defmodule Matara.Execution.LlmWorker do
       :request,
       :action,
       :restart,
-      :inserted_at,
       :request_started,
       :turn_span,
       :agent_started_at,
+      steps: [],
       delay: 0,
       attempts: 0,
       silences: 0,
@@ -119,7 +120,6 @@ defmodule Matara.Execution.LlmWorker do
       harness: args.harness,
       settings: args.settings,
       deadline: System.monotonic_time(:millisecond) + remaining(args),
-      inserted_at: Map.get(args, :inserted_at),
       delay: args.options.timings.wake_retry
     }
 
@@ -354,6 +354,17 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
+  defp go(:setting_up, %Data{steps: [step | _rest]} = data),
+    do:
+      issue(data, :setup, fn ->
+        WorkbenchProviders.exec_workbench(
+          Scope.system(),
+          data.provider_id,
+          data.workbench_id,
+          step.command
+        )
+      end)
+
   defp go(:starting_agent, data),
     do:
       data
@@ -456,9 +467,13 @@ defmodule Matara.Execution.LlmWorker do
       mode: data.mode,
       attempts: data.attempts,
       silences: data.silences,
-      relist?: data.relist?
+      relist?: data.relist?,
+      step: step_name(data)
     }
   end
+
+  defp step_name(%Data{steps: [%{name: name} | _rest]}), do: name
+  defp step_name(_data), do: nil
 
   defp apply_decision({:next, :preparing, changes}, _state, _kind, _reply, data),
     do: {:next_state, :preparing, data |> struct!(changes) |> fresh()}
@@ -482,6 +497,13 @@ defmodule Matara.Execution.LlmWorker do
     retry(data)
   end
 
+  defp apply_decision(:step_done, _state, _kind, _reply, %Data{steps: [_done]} = data),
+    do: set_up(%{data | steps: []})
+
+  defp apply_decision(:step_done, _state, _kind, _reply, %Data{steps: [_done | rest]} = data),
+    do: {:repeat_state, %{data | steps: rest}}
+
+  defp apply_decision(:start_over, _state, _kind, _reply, data), do: close(data, :start_over)
   defp apply_decision({:close, blocker}, _state, _kind, _reply, data), do: close(data, blocker)
   defp apply_decision(:replace, _state, _kind, _reply, data), do: replace(data)
 
@@ -691,9 +713,29 @@ defmodule Matara.Execution.LlmWorker do
         {:next_state, :starting_agent, %{data | link: link, mode: :fresh}}
 
       nil ->
-        link = AcpLinks.insert(data.workbench_id, data.work_item_id)
-        {:next_state, :starting_agent, %{data | link: link, mode: :fresh}}
+        if Workbenches.setup_started?(data.workbench_id),
+          do: close(data, :start_over),
+          else: begin_setup(data)
     end
+  end
+
+  defp begin_setup(data) do
+    case Setup.steps(data.work_item_id) do
+      {:ok, []} ->
+        set_up(data)
+
+      {:ok, steps} ->
+        Workbenches.update(data.workbench_id, setup_started: true)
+        {:next_state, :setting_up, %{data | steps: steps}}
+
+      {:error, :not_found} ->
+        close(data, Blockers.setup_unreadable())
+    end
+  end
+
+  defp set_up(data) do
+    link = AcpLinks.insert(data.workbench_id, data.work_item_id)
+    {:next_state, :starting_agent, %{data | link: link, mode: :fresh}}
   end
 
   defp cursor(%Data{mode: :fresh}), do: 0
@@ -981,6 +1023,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp closing_step(%Data{action: :done}), do: {:stop, :normal}
+  defp closing_step(%Data{action: :start_over}), do: {:stop, {:shutdown, :setup_interrupted}}
 
   defp retry(data),
     do:
