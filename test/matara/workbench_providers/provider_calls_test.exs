@@ -9,6 +9,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
   alias Matara.Access.Scope
   alias Matara.WorkbenchProviders
   alias Matara.WorkbenchProviders.Command
+  alias Matara.WorkbenchProviders.CommandResult
   alias Matara.WorkbenchProviders.Offer
   alias Matara.WorkbenchProviders.ProviderError
   alias Matara.WorkbenchProviders.Workbench
@@ -361,13 +362,17 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
       ScriptedWorkbenchProvider.script(
         provider,
         "workbench/exec",
-        {:ok, %{"exitCode" => 3, "stdout" => "o", "stderr" => "e", "truncated" => true}}
+        {:ok, %{"exitCode" => 3, "stdout" => "out!", "stderr" => "err!", "truncated" => true}}
       )
 
       command = %Command{command: ["true"], timeout_ms: 1_000}
 
-      assert {:ok, %{exit_code: 3, stdout: "o", stderr: "e", truncated: true}} =
+      assert {:ok, %CommandResult{exit_code: 3, truncated: true} = result} =
                call(:exec_workbench, @owner, ctx.id, "wb_1", command)
+
+      assert %{stdout: "out!", stderr: "err!"} = result
+      refute inspect(result) =~ "out!"
+      refute inspect(result) =~ "err!"
 
       assert_receive {:from_matara, "workbench/exec", params}
 

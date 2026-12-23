@@ -17,6 +17,12 @@ defmodule Matara.Execution.SetupTest do
     setup_execution()
   end
 
+  defp ready(provider, wb),
+    do:
+      ScriptedWorkbenchProvider.notify(provider, "workbench/changed", %{
+        "workbench" => ScriptedWorkbenchProvider.workbench(wb, "general", "ready", "r")
+      })
+
   defp place(ctx, opts \\ [], agent_opts \\ []) do
     id = work_item(ctx.provider, %{}, %{"model" => "m"}, Keyword.put_new(opts, :setup, @script))
     {agent, provider} = start_agent(ctx, agent_opts)
@@ -38,7 +44,7 @@ defmodule Matara.Execution.SetupTest do
   end
 
   test "the Station's script runs in the Workbench before the agent starts", ctx do
-    run = place(ctx, [], exec({:hold, "setup"}))
+    run = place(ctx, [floor_name: "Story Room"], exec({:hold, "setup"}))
     %{id: id, wb: wb} = run
 
     assert_receive {:from_matara, "workbench/exec", params}
@@ -51,16 +57,13 @@ defmodule Matara.Execution.SetupTest do
              "env" => env
            } = params
 
-    assert %{
-             "MATARA_WORK_ITEM_ID" => ^id,
-             "MATARA_FLOOR" => floor,
-             "MATARA_REVISION" => revision,
-             "MATARA_STATION" => station
-           } = env
+    assert env == %{
+             "MATARA_WORK_ITEM_ID" => id,
+             "MATARA_FLOOR" => "Story Room",
+             "MATARA_REVISION" => "1",
+             "MATARA_STATION" => "lead"
+           }
 
-    assert map_size(env) == 4
-    assert floor != "" and station != ""
-    assert {_number, ""} = Integer.parse(revision)
     refute_receive {:from_matara, "agent/start", _}, 100
 
     ScriptedWorkbenchProvider.reply(run.provider, "setup", exit_with(0, ""))
@@ -96,17 +99,16 @@ defmodule Matara.Execution.SetupTest do
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}, 3_000
     assert new != wb
 
-    ScriptedWorkbenchProvider.notify(provider, "workbench/changed", %{
-      "workbench" => ScriptedWorkbenchProvider.workbench(new, "general", "ready", "r")
-    })
-
+    ready(provider, new)
     assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}, 3_000
   end
 
   test "a script that times out blocks the Work Item", ctx do
-    %{id: id} = place(ctx, [], exec({:error, -32_007, "Command timed out"}))
+    %{id: id, wb: wb} = place(ctx, [], exec({:error, -32_007, "Command timed out"}))
 
     assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
+
+    assert_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
 
     assert [%{detail: "Setup failed at the Station's setup script: Command timed out"}] =
              blockers(ctx, id)
@@ -116,11 +118,15 @@ defmodule Matara.Execution.SetupTest do
     run = place(ctx, [], exec({:hold, "setup"}))
     assert_receive {:from_matara, "workbench/exec", _}
 
+    old = run.wb
     GenServer.stop(run.provider)
-    connect_agent(ctx, run.agent)
+    provider = connect_agent(ctx, run.agent)
 
-    assert_new_workbench(run.wb)
-    refute_received {:from_matara, "workbench/exec", _}
+    new = assert_new_workbench(old)
+    ready(provider, new)
+    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}, 3_000
+    assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^new}}, 3_000
+    refute_received {:from_matara, "workbench/exec", %{"workbenchId" => ^old}}
     assert blockers(ctx, run.id) == []
   end
 
@@ -132,7 +138,9 @@ defmodule Matara.Execution.SetupTest do
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", listing(wb))
     crash(LlmWorker.whereis(ctx.options, run.id), run.id)
 
-    assert_new_workbench(wb)
+    new = assert_new_workbench(wb)
+    ready(run.provider, new)
+    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}, 3_000
     refute_received {:from_matara, "workbench/exec", %{"workbenchId" => ^wb}}
     assert blockers(ctx, run.id) == []
   end
@@ -142,6 +150,7 @@ defmodule Matara.Execution.SetupTest do
     wb = run.wb
     assert_receive {:from_matara, "workbench/exec", _}
     assert_receive {:from_matara, "agent/start", _}
+    assert_receive {:from_matara, "agent/attach", _}
     assert_receive {:prompt, _}
 
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", listing(wb))
@@ -152,6 +161,58 @@ defmodule Matara.Execution.SetupTest do
     assert_receive {:from_matara, "agent/attach", _}
     refute_received {:from_matara, "workbench/exec", _}
     refute_received {:from_matara, "workbench/destroy", _}
+  end
+
+  test "an agent restarted in the same Workbench skips Setup", ctx do
+    run = place(ctx)
+    wb = run.wb
+    assert_receive {:from_matara, "workbench/exec", _}
+    assert_receive {:from_matara, "agent/start", _}
+    assert_receive {:from_matara, "agent/attach", _}
+    assert_receive {:prompt, _}
+
+    ScriptedWorkbenchProvider.script(run.provider, "agent/attach", unknown_agent_once())
+
+    send(
+      LlmWorker.whereis(ctx.options, run.id),
+      {:workbench_provider, ctx.provider.id, :connected}
+    )
+
+    assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}, 3_000
+    refute_received {:from_matara, "workbench/exec", _}
+    refute_received {:from_matara, "workbench/destroy", _}
+  end
+
+  test "a Work Item whose Station cannot be read is blocked instead of set up" do
+    data = %LlmWorker.Data{
+      options: nil,
+      work_item_id: to_string(Matara.Ids.new_work_item_id()),
+      workbench_id: to_string(Matara.Ids.new_workbench_id()),
+      provider_id: nil,
+      offer: "general",
+      harness: "claude-code",
+      settings: %{},
+      system: "prompt",
+      subscribed?: true,
+      delay: 1
+    }
+
+    data = %{data | options: Matara.Execution.TreeConfig.default()}
+
+    assert {:next_state, :closing, %{action: {:blocker, "setup_failed", _}}, []} =
+             LlmWorker.handle_event(:state_timeout, :go, :preparing, data)
+  end
+
+  defp unknown_agent_once do
+    counter = :counters.new(1, [])
+
+    fn _params ->
+      :counters.add(counter, 1, 1)
+
+      if :counters.get(counter, 1) == 1,
+        do: {:error, -32_005, "Unknown agent"},
+        else: :no_answer
+    end
   end
 
   defp listing(wb),

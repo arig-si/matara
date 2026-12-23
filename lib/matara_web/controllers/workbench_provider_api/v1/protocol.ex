@@ -2,6 +2,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
   @moduledoc false
 
   alias Matara.WorkbenchProviders.Command
+  alias Matara.WorkbenchProviders.CommandResult
   alias Matara.WorkbenchProviders.Offer
   alias Matara.WorkbenchProviders.ProviderError
   alias Matara.WorkbenchProviders.Workbench
@@ -101,7 +102,14 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
       })
       when is_integer(exit_code) and is_binary(stdout) and is_binary(stderr) and
              is_boolean(truncated),
-      do: {:ok, %{exit_code: exit_code, stdout: stdout, stderr: stderr, truncated: truncated}}
+      do:
+        {:ok,
+         %CommandResult{
+           exit_code: exit_code,
+           stdout: stdout,
+           stderr: stderr,
+           truncated: truncated
+         }}
 
   def result({:exec_workbench, _, _}, _), do: :error
   def result(command, %{}) when is_tuple(command), do: :ok

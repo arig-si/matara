@@ -4,7 +4,7 @@ defmodule Matara.ExecutionFixtures do
   import ExUnit.Assertions
   import ExUnit.Callbacks, only: [start_supervised!: 1]
   import Matara.WorkbenchProvidersFixtures
-  import Matara.WorkFixtures, only: [floor_fixture: 0, submit_work_order: 2]
+  import Matara.WorkFixtures, only: [floor_fixture: 0, floor_fixture: 1, submit_work_order: 2]
   import MataraWeb.ScriptedWorkbenchProvider, only: [offer: 3, workbench: 4]
 
   alias Matara.AcceptanceFixtures
@@ -31,7 +31,12 @@ defmodule Matara.ExecutionFixtures do
   end
 
   def work_item(provider, requires \\ %{}, settings \\ %{"model" => "m"}, opts \\ []) do
-    floor = floor_fixture()
+    floor =
+      case opts[:floor_name] do
+        nil -> floor_fixture()
+        name -> floor_fixture(name)
+      end
+
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, %{data: [station]}} = Revisions.list_stations(owner, floor.default_revision_id, %{})

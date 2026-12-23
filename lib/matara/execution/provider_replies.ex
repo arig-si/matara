@@ -113,7 +113,10 @@ defmodule Matara.Execution.ProviderReplies do
   defp error_reason(%ProviderError{code: code}),
     do: "the Workbench Provider answered with error #{code}"
 
-  defp error_reason(reason), do: inspect(reason)
+  defp error_reason(:invalid_response), do: "the Workbench Provider's answer was not valid"
+
+  defp error_reason(:invalid_request),
+    do: "the command could not be sent to the Workbench Provider"
 
   defp listed(nil), do: :replace
   defp listed(%{state: :ready}), do: {:next, :preparing, []}

@@ -35,6 +35,9 @@ defmodule Matara.Execution.BlockersTest do
   test "a step of Setup that failed" do
     assert {:blocker, "setup_failed", "Setup failed at the Station's setup script: boom"} =
              Blockers.setup_failed("the Station's setup script", "boom")
+
+    assert {:blocker, "setup_failed", "Setup failed at the Station's setup script: " <> _} =
+             Blockers.setup_unreadable()
   end
 
   test "the Turns an agent failed in a row" do

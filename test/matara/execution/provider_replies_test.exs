@@ -192,6 +192,14 @@ defmodule Matara.Execution.ProviderRepliesTest do
                "the Workbench Provider answered with error -32603"
     end
 
+    test "says in words why the answer could not be used" do
+      assert failed({:error, :invalid_response}) ==
+               "the Workbench Provider's answer was not valid"
+
+      assert failed({:error, :invalid_request}) ==
+               "the command could not be sent to the Workbench Provider"
+    end
+
     test "fails when the provider stays silent" do
       assert {:close, {:blocker, "setup_failed", "Setup failed at the step: Command timed out"}} =
                ProviderReplies.silence(:setup, @step)

@@ -729,7 +729,7 @@ defmodule Matara.Execution.LlmWorker do
         {:next_state, :setting_up, %{data | steps: steps}}
 
       {:error, :not_found} ->
-        retry(data)
+        close(data, Blockers.setup_unreadable())
     end
   end
 
