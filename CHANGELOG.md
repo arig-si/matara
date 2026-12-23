@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Let Extensions prepare a Workbench during Setup and run commands in it (#PR)
 - Connect to registered Extensions over WebSocket (#449)
 - Run a Station's setup script in the Workbench before the agent starts (#448)
 - Give Floors and Revisions typed IDs (#446)

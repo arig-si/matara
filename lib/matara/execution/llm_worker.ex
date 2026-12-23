@@ -207,12 +207,15 @@ defmodule Matara.Execution.LlmWorker do
     do: :keep_state_and_data
 
   def handle_event(:info, :workbench_provider_deleted, _state, data) do
-    Workbenches.delete(data.workbench_id)
+    delete_workbench(data)
     {:stop, {:shutdown, :provider_deleted}}
   end
 
   def handle_event(:info, {:workbench_provider, _id, :connected}, state, data),
     do: connected(state, data)
+
+  def handle_event(:info, {:workbench_provider, _id, :disconnected}, :setting_up, data),
+    do: close(data, :start_over)
 
   def handle_event(:info, {:workbench_provider, _id, :disconnected}, _state, _data),
     do: :keep_state_and_data
@@ -354,16 +357,27 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
-  defp go(:setting_up, %Data{steps: [step | _rest]} = data),
+  defp go(:setting_up, %Data{steps: [%{action: {:exec, command}} | _rest]} = data),
     do:
       issue(data, :setup, fn ->
         WorkbenchProviders.exec_workbench(
           Scope.system(),
           data.provider_id,
           data.workbench_id,
-          step.command
+          command
         )
       end)
+
+  defp go(:setting_up, %Data{steps: [%{action: {:prepare, identifier, params}} | _rest]} = data) do
+    %{tasks: tasks, extensions: hub} = data.options
+
+    issue(data, :prepare, fn ->
+      task =
+        Task.Supervisor.async_nolink(tasks, fn -> Setup.prepare(identifier, params, hub) end)
+
+      {:ok, task.ref}
+    end)
+  end
 
   defp go(:starting_agent, data),
     do:
@@ -532,7 +546,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp destroyed(data) do
-    with {:ok, workbench} <- Workbenches.delete(data.workbench_id) do
+    with {:ok, workbench} <- delete_workbench(data) do
       Telemetry.emit(
         data,
         [:workbench, :destroyed],
@@ -544,8 +558,10 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
+  defp delete_workbench(data), do: Workbenches.delete(data.workbench_id, data.options.extensions)
+
   defp replace(data) do
-    Workbenches.delete(data.workbench_id)
+    delete_workbench(data)
     {:stop, {:shutdown, :workbench_gone}}
   end
 
@@ -720,13 +736,19 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp begin_setup(data) do
-    case Setup.steps(data.work_item_id) do
+    workbench = Map.take(data, [:work_item_id, :workbench_id, :harness])
+
+    case Setup.steps(workbench, data.options.extensions) do
       {:ok, []} ->
+        Workbenches.update(data.workbench_id, state: :ready)
         set_up(data)
 
       {:ok, steps} ->
-        Workbenches.update(data.workbench_id, setup_started: true)
+        Workbenches.update(data.workbench_id, state: :ready, setup_started: true)
         {:next_state, :setting_up, %{data | steps: steps}}
+
+      :unhealthy ->
+        retry(data)
 
       {:error, :not_found} ->
         close(data, Blockers.setup_unreadable())

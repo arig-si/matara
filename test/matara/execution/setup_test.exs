@@ -183,9 +183,11 @@ defmodule Matara.Execution.SetupTest do
     refute_received {:from_matara, "workbench/destroy", _}
   end
 
-  test "a Work Item whose Station cannot be read is blocked instead of set up" do
+  test "a Work Item whose Station cannot be read is blocked instead of set up", ctx do
+    _synced = :sys.get_state(ctx.options.extensions)
+
     data = %LlmWorker.Data{
-      options: nil,
+      options: ctx.options,
       work_item_id: to_string(Matara.Ids.new_work_item_id()),
       workbench_id: to_string(Matara.Ids.new_workbench_id()),
       provider_id: nil,
@@ -196,8 +198,6 @@ defmodule Matara.Execution.SetupTest do
       subscribed?: true,
       delay: 1
     }
-
-    data = %{data | options: Matara.Execution.TreeConfig.default()}
 
     assert {:next_state, :closing, %{action: {:blocker, "setup_failed", _}}, []} =
              LlmWorker.handle_event(:state_timeout, :go, :preparing, data)
