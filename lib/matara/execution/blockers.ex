@@ -13,6 +13,8 @@ defmodule Matara.Execution.Blockers do
   def create_unanswered,
     do: blocker("workbench_failed", "The Workbench Provider did not answer create.")
 
+  def setup_failed(step, why), do: blocker("setup_failed", "Setup failed at #{step}: #{why}")
+
   def agent_exited(code),
     do: blocker("agent_exited", "The agent exited#{if code, do: " with code #{code}"}.")
 

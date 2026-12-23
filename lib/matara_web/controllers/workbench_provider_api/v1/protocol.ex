@@ -1,6 +1,7 @@
 defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
   @moduledoc false
 
+  alias Matara.WorkbenchProviders.Command
   alias Matara.WorkbenchProviders.Offer
   alias Matara.WorkbenchProviders.ProviderError
   alias Matara.WorkbenchProviders.Workbench
@@ -29,6 +30,22 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
     if text?(workbench_id),
       do: {:ok, {"workbench/destroy", %{workbenchId: workbench_id}}},
       else: :error
+  end
+
+  def request({:exec_workbench, workbench_id, %Command{} = command}) do
+    if text?(workbench_id) do
+      params = %{
+        workbenchId: workbench_id,
+        command: command.command,
+        env: command.env,
+        timeoutMs: command.timeout_ms
+      }
+
+      params = if command.stdin, do: Map.put(params, :stdin, command.stdin), else: params
+      {:ok, {"workbench/exec", params}}
+    else
+      :error
+    end
   end
 
   def request({:start_agent, workbench_id, harness}) do
@@ -75,6 +92,18 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
       when is_integer(last_received) and last_received >= 0, do: {:ok, last_received}
 
   def result({:attach_agent, _, _}, _), do: :error
+
+  def result({:exec_workbench, _, _}, %{
+        "exitCode" => exit_code,
+        "stdout" => stdout,
+        "stderr" => stderr,
+        "truncated" => truncated
+      })
+      when is_integer(exit_code) and is_binary(stdout) and is_binary(stderr) and
+             is_boolean(truncated),
+      do: {:ok, %{exit_code: exit_code, stdout: stdout, stderr: stderr, truncated: truncated}}
+
+  def result({:exec_workbench, _, _}, _), do: :error
   def result(command, %{}) when is_tuple(command), do: :ok
   def result(_command, _result), do: :error
 

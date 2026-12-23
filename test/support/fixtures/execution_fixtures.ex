@@ -43,7 +43,8 @@ defmodule Matara.ExecutionFixtures do
             "harness" => %{"claude-code" => settings},
             "workbench" => %{"requires" => requires}
           }
-        }
+        },
+        "setup" => opts[:setup]
       })
 
     for provider <- List.wrap(provider), do: grant(provider, floor.id)
@@ -150,6 +151,8 @@ defmodule Matara.ExecutionFixtures do
       "workbench/list" => {:ok, %{"workbenches" => []}},
       "workbench/create" => {:ok, %{}},
       "workbench/destroy" => {:ok, %{}},
+      "workbench/exec" =>
+        {:ok, %{"exitCode" => 0, "stdout" => "", "stderr" => "", "truncated" => false}},
       "agent/start" => {:ok, %{}},
       "agent/attach" =>
         Keyword.get(opts, :attach, fn %{"lastReceived" => last} ->

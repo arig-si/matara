@@ -11,6 +11,7 @@ defmodule Matara.WorkbenchProviders do
   alias Matara.Input
   alias Matara.Repo
   alias Matara.WorkbenchProviders.Calls
+  alias Matara.WorkbenchProviders.Command
   alias Matara.WorkbenchProviders.Connections
   alias Matara.WorkbenchProviders.Events
   alias Matara.WorkbenchProviders.Presence
@@ -88,6 +89,9 @@ defmodule Matara.WorkbenchProviders do
 
   def destroy_workbench(%Scope{}, id, workbench_id),
     do: Calls.start(id, {:destroy_workbench, workbench_id})
+
+  def exec_workbench(%Scope{}, id, workbench_id, %Command{} = command),
+    do: Calls.start(id, {:exec_workbench, workbench_id, command})
 
   def start_agent(%Scope{}, id, workbench_id, harness),
     do: Calls.start(id, {:start_agent, workbench_id, harness})
