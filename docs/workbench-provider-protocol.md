@@ -242,7 +242,7 @@ A destroyed Workbench leaves the list.
 | Direction | server to provider |
 | Params | `workbenchId`: string; `command`: list of strings; `stdin`: string, optional; `env`: object of strings, optional; `timeoutMs`: integer, 1 to 3,600,000 |
 | Result | `exitCode`: integer; `stdout`, `stderr`: strings; `truncated`: boolean |
-| Errors | "Unknown Workbench", "Command timed out", "Invalid params" |
+| Errors | "Unknown Workbench", "Command timed out", "Invalid params", "Internal error" |
 
 The server asks the provider to run a command in a ready Workbench:
 
@@ -258,6 +258,7 @@ The server asks the provider to run a command in a ready Workbench:
 
 Rules:
 
+- A Workbench that is not ready gets "Internal error".
 - The provider answers when the command has ended. A non-zero `exitCode` is a result, not an error.
 - The command runs as the same user, with the same home and in the same folder as the agent, so what it leaves on disk is what the agent finds.
 - `stdout` and `stderr` each keep their last 1,000,000 bytes; `truncated` says that something was cut.
