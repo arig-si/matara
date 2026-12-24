@@ -28,11 +28,12 @@ defmodule MataraOps.Secrets do
 
       case Enum.count(decrypted, &(elem(&1, 3) == :error)) do
         0 ->
-          for {row, salt, replace, {:ok, value}} <- decrypted do
-            replace.(row, Encryption.encrypt(value, salt))
-          end
+          replaced =
+            for {row, salt, replace, {:ok, value}} <- decrypted do
+              replace.(row, Encryption.encrypt(value, salt))
+            end
 
-          {:ok, length(rows)}
+          {:ok, Enum.sum(replaced)}
 
         unreadable ->
           {:error, unreadable}

@@ -314,7 +314,7 @@ A secret's value is never given to a user, and no user can write or delete a key
 | Limit | |
 | --- | --- |
 | A key | 1 to 256 bytes of UTF-8 |
-| A value | at most 65,536 bytes as JSON |
+| A value | at most 65,536 bytes as JSON, measured on the value as Matara encodes it, not as it was sent |
 | Keys of one Extension | at most 1,000; concurrent writes of new keys may exceed it by a few |
 
 A request over a limit is answered with "Invalid params" and a message that names the limit, such as `Invalid params: a key is 1 to 256 bytes of UTF-8`.

@@ -27,7 +27,12 @@ defmodule Matara.Extensions do
   def encrypted_keys, do: Repo.all(from e in Extension, select: {e, @salt})
 
   def replace_key_ciphertext(%Extension{} = extension, ciphertext) do
-    extension |> Ecto.Changeset.change(ciphertext: ciphertext) |> Repo.update!()
+    query =
+      from e in Extension,
+        where: e.identifier == ^extension.identifier and e.ciphertext == ^extension.ciphertext
+
+    {replaced, _} = Repo.update_all(query, [set: [ciphertext: ciphertext]], @private_query)
+    replaced
   end
 
   defdelegate encrypted_storage_values, to: Storage, as: :encrypted_values

@@ -45,8 +45,13 @@ defmodule Matara.Extensions.Storage do
 
   def encrypted_values, do: Repo.all(from(e in StorageEntry, select: {e, @salt}), @private_query)
 
-  def replace_ciphertext(%StorageEntry{} = entry, ciphertext) do
-    entry |> Ecto.Changeset.change(ciphertext: ciphertext) |> Repo.update!(@private_query)
+  def replace_ciphertext(%StorageEntry{} = read, ciphertext) do
+    query =
+      from e in entry(read.extension_identifier, read.key),
+        where: e.ciphertext == ^read.ciphertext
+
+    {replaced, _} = Repo.update_all(query, [set: [ciphertext: ciphertext]], @private_query)
+    replaced
   end
 
   defp handle(identifier, "storage/set", %{"key" => key, "value" => value} = params) do
@@ -116,8 +121,16 @@ defmodule Matara.Extensions.Storage do
 
     case Repo.insert_all(StorageEntry, source, options ++ @private_query) do
       {1, _} -> {:ok, %{}}
-      {0, _} -> invalid_params("an Extension stores at most #{@max_keys} keys")
+      {0, _} -> not_stored(identifier)
     end
+  end
+
+  defp not_stored(identifier) do
+    registered = from extension in Extension, where: extension.identifier == ^identifier
+
+    if Repo.exists?(registered, @private_query),
+      do: invalid_params("an Extension stores at most #{@max_keys} keys"),
+      else: @internal_error
   end
 
   defp entry(identifier, key),

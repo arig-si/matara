@@ -136,6 +136,23 @@ defmodule Matara.Extensions.StorageTest do
     assert set("one-more", 1, %{}, @other) == {:ok, %{}}
   end
 
+  test "a set for an Extension that is no longer registered fails as a timer's does" do
+    assert set("app", 1, %{}, "com.example.gone") == {:error, -32_603, "Internal error"}
+  end
+
+  test "re-encryption leaves a row that changed or is gone since it was read" do
+    set("changed", "old")
+    set("gone", "old")
+    read = Map.new(Storage.encrypted_values(), fn {entry, _salt} -> {entry.key, entry} end)
+    set("changed", "new")
+    call("storage/delete", %{"key" => "gone"})
+
+    assert Storage.replace_ciphertext(read["changed"], "stale") == 0
+    assert Storage.replace_ciphertext(read["gone"], "stale") == 0
+    assert get("changed") == {:ok, %{value: "new", secret: false}}
+    assert get("gone") == {:ok, nil}
+  end
+
   test "refuses params that do not fit" do
     invalid = {:error, -32_602, "Invalid params"}
 

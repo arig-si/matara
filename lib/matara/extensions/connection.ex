@@ -73,12 +73,23 @@ defmodule Matara.Extensions.Connection do
   @impl true
   def format_status(status) do
     Map.new(status, fn
-      {:state, state} -> {:state, Map.take(state, [:identifier, :stage])}
-      {:message, _message} -> {:message, :redacted}
+      {:state, state} -> {:state, %{state | conn: :redacted, websocket: :redacted}}
+      {:message, message} -> {:message, shown(message)}
       {:log, _log} -> {:log, []}
       other -> other
     end)
   end
+
+  # Socket messages and task replies may hold a secret an Extension stores.
+  defp shown({:"$gen_call", _from, _request} = message), do: message
+  defp shown({:"$gen_cast", _request} = message), do: message
+  defp shown(message) when message in [:connect, :close], do: message
+
+  defp shown({timer, _ref_or_id} = message)
+       when timer in [:connect_timeout, :initialize_timeout, :ping, :stable, :request_timeout],
+       do: message
+
+  defp shown(_message), do: :redacted
 
   @impl true
   def handle_continue(:connect, state), do: {:noreply, connect(state)}
