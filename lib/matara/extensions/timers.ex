@@ -30,7 +30,8 @@ defmodule Matara.Extensions.Timers do
   def handle_request(identifier, "timer/cancel", %{"timerId" => timer_id})
       when is_binary(timer_id) do
     with {:ok, _timer_id} <- Ids.parse_timer_id(timer_id),
-         cancelled when cancelled > 0 <- cancel(identifier, timer_id) do
+         cancelled when cancelled > 0 <-
+           cancel_jobs(%{identifier: identifier, timer_id: timer_id}) do
       {:ok, %{}}
     else
       _unknown -> {:error, @unknown_timer, "Unknown timer"}
@@ -38,8 +39,6 @@ defmodule Matara.Extensions.Timers do
   end
 
   def handle_request(_identifier, "timer/cancel", _params), do: invalid_params()
-
-  def cancel(identifier, timer_id), do: cancel_jobs(%{identifier: identifier, timer_id: timer_id})
 
   def cancel_all(identifier), do: cancel_jobs(%{identifier: identifier})
 

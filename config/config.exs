@@ -66,7 +66,7 @@ config :matara, Oban,
   engine: Oban.Engines.Basic,
   notifier: Oban.Notifiers.Postgres,
   repo: Matara.Repo,
-  queues: [default: 10],
+  queues: [default: 10, extension_timers: 10],
   plugins: [
     {Oban.Plugins.Cron, crontab: [{"*/10 * * * *", Matara.CrossContext.ScheduleFloorHardDeletes}]}
   ]
