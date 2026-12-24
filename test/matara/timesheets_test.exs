@@ -60,7 +60,9 @@ defmodule Matara.TimesheetsTest do
     assert lines(id) == [{:workbench_wait, @t1, @t3, "full"}, {:turn, @t2, nil, nil}]
   end
 
-  test "writes at the same moment lose no Line", %{id: id} do
+  test "writes at the same moment lose no Line, and their messages keep the order", %{id: id} do
+    Timesheets.subscribe_timesheets(@user, [id])
+
     on_exit(fn ->
       Sandbox.unboxed_run(Repo, fn ->
         Repo.delete_all(from t in Timesheet, where: t.work_item_id == ^id)
@@ -79,11 +81,18 @@ defmodule Matara.TimesheetsTest do
            |> Task.async_stream(& &1.(), max_concurrency: 8)
            |> Enum.all?(&(&1 == {:ok, :ok}))
 
-    lines = Sandbox.unboxed_run(Repo, fn -> Repo.get!(Timesheet, id).lines end)
+    lines =
+      Sandbox.unboxed_run(Repo, fn -> Repo.all(from l in Line, where: l.work_item_id == ^id) end)
+
     assert %{turn: 10, workbench_wait: 10} = Enum.frequencies_by(lines, & &1.kind)
 
     assert %{turn: 1, workbench_wait: 1} =
              lines |> Enum.filter(&is_nil(&1.ended_at)) |> Enum.frequencies_by(& &1.kind)
+
+    for count <- 1..20 do
+      assert_received {:updated, timesheet}
+      assert length(timesheet.lines) == count
+    end
   end
 
   test "every Work Item asked for has a Timesheet, in the order asked", %{id: id} do
@@ -96,20 +105,33 @@ defmodule Matara.TimesheetsTest do
     assert Enum.map([first, second], &to_string(&1.work_item_id)) == [other, id]
   end
 
-  test "a subscriber hears of each change to the Work Items it asked for", %{id: id} do
+  test "a Line that started earlier comes first, whenever it was written", %{id: id} do
+    Timesheets.subscribe_timesheets(@user, [id])
+    :ok = Timesheets.turn_started(@system, id, @t2)
+    :ok = Timesheets.workbench_wait_started(@system, id, "full", @t1)
+
+    assert [{:workbench_wait, @t1, nil, "full"}, {:turn, @t2, nil, nil}] = lines(id)
+    assert_received {:updated, %Timesheet{lines: [%Line{kind: :turn}]}}
+
+    assert_received {:updated,
+                     %Timesheet{lines: [%Line{kind: :workbench_wait}, %Line{kind: :turn}]}}
+  end
+
+  test "a subscriber gets the Timesheets it asked for as they change", %{id: id} do
     other = to_string(Ids.new_work_item_id())
-    :ok = Timesheets.subscribe(@user, [id])
+    :ok = Timesheets.subscribe_timesheets(@user, [id])
 
     :ok = Timesheets.turn_started(@system, other, @t1)
     :ok = Timesheets.turn_started(@system, id, @t1)
-    assert_received {:timesheet_changed, ^id}
-    refute_received {:timesheet_changed, _}
+    assert_received {:updated, timesheet}
+    assert {:ok, [^timesheet]} = Timesheets.list_timesheets(@user, [id])
+    refute_received {:updated, _}
 
     :ok = Timesheets.turn_ended(@system, id, @t2)
-    assert_received {:timesheet_changed, ^id}
+    assert_received {:updated, %Timesheet{lines: [%Line{ended_at: @t2}]}}
 
     :ok = Timesheets.turn_ended(@system, id, @t3)
-    refute_received {:timesheet_changed, _}
+    refute_received {:updated, _}
   end
 
   test "only Matara writes and only a user reads", %{id: id} do
@@ -125,6 +147,6 @@ defmodule Matara.TimesheetsTest do
 
     refused = {:error, {:forbidden, "Only a user can read Timesheets."}}
     assert Timesheets.list_timesheets(@system, [id]) == refused
-    assert Timesheets.subscribe(@system, [id]) == refused
+    assert Timesheets.subscribe_timesheets(@system, [id]) == refused
   end
 end

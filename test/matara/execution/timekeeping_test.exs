@@ -66,10 +66,10 @@ defmodule Matara.Execution.TimekeepingTest do
     assert [%{ended_at: nil} = wait] = lines(id, :workbench_wait)
     assert {:ok, wait.reason} == Execution.explain_wait(@owner, id, ctx.options)
 
-    Timesheets.subscribe(@owner, [id])
+    Timesheets.subscribe_timesheets(@owner, [id])
     Execution.ensure_work_item(id, ctx.options)
     Dispatcher.resync(ctx.options)
-    refute_received {:timesheet_changed, _}
+    refute_received {:updated, _}
     assert lines(id, :workbench_wait) == [wait]
 
     start_agent(ctx, [])

@@ -1,6 +1,6 @@
 defmodule Matara.Timesheets.Timesheet do
   @moduledoc false
-  use Ecto.Schema
+  use Matara.Schema
 
   import Ecto.Changeset
 
@@ -10,7 +10,10 @@ defmodule Matara.Timesheets.Timesheet do
   @primary_key {:work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid,
                 autogenerate: false}
   schema "timesheets" do
-    embeds_many :lines, Line
+    has_many :lines, Line,
+      foreign_key: :work_item_id,
+      references: :work_item_id,
+      preload_order: [:started_at, :id]
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -25,7 +28,7 @@ defmodule Matara.Timesheets.Timesheet do
     if goes_on?(timesheet, attrs),
       do: change(timesheet),
       else:
-        put_embed(
+        put_assoc(
           change(timesheet),
           :lines,
           end_open(timesheet, kind, at) ++ [Line.changeset(%Line{}, attrs)]
@@ -33,7 +36,7 @@ defmodule Matara.Timesheets.Timesheet do
   end
 
   def end_line(timesheet, kind, at),
-    do: timesheet |> change() |> put_embed(:lines, end_open(timesheet, kind, at))
+    do: timesheet |> change() |> put_assoc(:lines, end_open(timesheet, kind, at))
 
   defp goes_on?(timesheet, %{kind: :workbench_wait, reason: reason}),
     do: Enum.any?(timesheet.lines, &(open?(&1, :workbench_wait) and &1.reason == reason))

@@ -26,53 +26,56 @@ defmodule Matara.Timesheets do
       kept =
         from(timesheet in Timesheet, where: timesheet.work_item_id in ^work_item_ids)
         |> Repo.all()
+        |> Repo.preload(:lines)
         |> Map.new(&{to_string(&1.work_item_id), &1})
 
       {:ok, Enum.map(work_item_ids, &Map.get_lazy(kept, to_string(&1), fn -> empty(&1) end))}
     end
   end
 
-  def subscribe(scope, work_item_ids) do
+  def subscribe_timesheets(scope, work_item_ids) do
     with :ok <- Bodyguard.permit(Policy, :read, scope),
          do: Enum.each(work_item_ids, &Phoenix.PubSub.subscribe(Matara.PubSub, topic(&1)))
   end
 
   defp write(scope, work_item_id, change) do
     with :ok <- Bodyguard.permit(Policy, :write, scope),
-         {:ok, changed?} <- Repo.transact(fn -> save(work_item_id, change) end) do
-      if changed?, do: notify(work_item_id), else: :ok
-    end
+         {:ok, _timesheet} <- Repo.transact(fn -> save(work_item_id, change) end),
+         do: :ok
   end
 
   defp save(work_item_id, change) do
-    with {:ok, timesheet} <- fetch_locked(work_item_id),
-         changeset = change.(timesheet),
-         {:ok, _timesheet} <- Repo.update(changeset),
-         do: {:ok, changeset.changes != %{}}
+    with {:ok, timesheet} <- fetch_locked(work_item_id), do: update_timesheet(change.(timesheet))
   end
 
   defp fetch_locked(work_item_id) do
     new = Timesheet.changeset(%Timesheet{}, %{work_item_id: work_item_id})
 
-    with {:ok, _timesheet} <- Repo.insert(new, on_conflict: :nothing),
-         do: {:ok, Repo.get!(lock(Timesheet, "FOR UPDATE"), work_item_id)}
+    with {:ok, _timesheet} <- Repo.insert(new, on_conflict: :nothing) do
+      timesheet = Repo.get!(lock(Timesheet, "FOR UPDATE"), work_item_id)
+      {:ok, Repo.preload(timesheet, :lines)}
+    end
+  end
+
+  defp update_timesheet(%Ecto.Changeset{changes: changes, data: timesheet}) when changes == %{},
+    do: {:ok, timesheet}
+
+  defp update_timesheet(changeset) do
+    with {:ok, timesheet} <- Repo.update(changeset) do
+      timesheet = Repo.preload(timesheet, :lines, force: true)
+      broadcast_timesheet({:updated, timesheet})
+      {:ok, timesheet}
+    end
   end
 
   defp empty(work_item_id) do
-    %Timesheet{}
+    %Timesheet{lines: []}
     |> Timesheet.changeset(%{work_item_id: work_item_id})
     |> Ecto.Changeset.apply_changes()
   end
 
-  defp notify(work_item_id) do
-    work_item_id = to_string(work_item_id)
-
-    Phoenix.PubSub.broadcast(
-      Matara.PubSub,
-      topic(work_item_id),
-      {:timesheet_changed, work_item_id}
-    )
-  end
+  defp broadcast_timesheet({_action, timesheet} = message),
+    do: Phoenix.PubSub.broadcast(Matara.PubSub, topic(timesheet.work_item_id), message)
 
   defp topic(work_item_id), do: "timesheet:#{work_item_id}"
 end
