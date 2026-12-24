@@ -32,8 +32,8 @@ defmodule Matara.Execution.WorkbenchesTest do
     pid
   end
 
-  defp open_blockers(ctx, id) do
-    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
+  defp open_blockers(id) do
+    WorkSubscribers.run(WorkSubscribers.all())
     Work.get_work_item!(WorkerScope.scope(id), id).blockers
   end
 
@@ -68,7 +68,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     assert {:error, :not_found} = Execution.explain_wait(@owner, id, ctx.options)
     assert {:ok, [%{state: :creating, offer: "gpu"}]} = Execution.list_workbenches(@owner)
 
-    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
+    WorkSubscribers.run(WorkSubscribers.all())
 
     ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
       "workbench" => workbench(wb, "gpu", "ready", "docker:1")
@@ -93,7 +93,7 @@ defmodule Matara.Execution.WorkbenchesTest do
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
-    assert [%{reason: "workbench_failed", detail: "no disk"}] = open_blockers(ctx, id)
+    assert [%{reason: "workbench_failed", detail: "no disk"}] = open_blockers(id)
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 
@@ -105,7 +105,7 @@ defmodule Matara.Execution.WorkbenchesTest do
 
     assert_receive {:from_matara, "workbench/destroy", _}, 2_000
     assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
-    assert [%{reason: "workbench_failed"}] = open_blockers(ctx, id)
+    assert [%{reason: "workbench_failed"}] = open_blockers(id)
   end
 
   test "an agent that cannot be started destroys the Workbench and raises a Blocker", ctx do
@@ -115,7 +115,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     Execution.ensure_work_item(id, ctx.options)
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
 
-    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
+    WorkSubscribers.run(WorkSubscribers.all())
 
     ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
       "workbench" => workbench(wb, "a", "ready", "r")
@@ -123,7 +123,7 @@ defmodule Matara.Execution.WorkbenchesTest do
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
-    assert [%{reason: "agent_start_failed"}] = open_blockers(ctx, id)
+    assert [%{reason: "agent_start_failed"}] = open_blockers(id)
   end
 
   test "an offer's capacity counts the Workbenches Execution holds", ctx do

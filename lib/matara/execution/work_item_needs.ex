@@ -2,7 +2,6 @@ defmodule Matara.Execution.WorkItemNeeds do
   @moduledoc "What Execution reads about a Work Item before it places it."
 
   alias Matara.Access.Scope
-  alias Matara.Execution.WorkerScope
   alias Matara.Revisions
   alias Matara.Revisions.Station
   alias Matara.Work
@@ -38,24 +37,13 @@ defmodule Matara.Execution.WorkItemNeeds do
   defp fetch_item(work_item_id) do
     case Work.fetch_work_item(work_item_id) do
       {:ok, item} -> {:ok, item}
-      {:error, :not_found} -> {:later, "the Work Item is not readable yet"}
+      {:error, :not_found} -> :unwanted
     end
   end
 
   defp running(item), do: if(Work.work_item_ended?(item), do: :unwanted, else: :ok)
 
-  defp unblocked(%{worker: nil}), do: :ok
-
-  defp unblocked(%{id: id, worker: worker}) do
-    if worker == WorkerScope.dumped_principal(id) do
-      case Work.get_work_item!(WorkerScope.scope(id), to_string(id)) do
-        %{blockers: []} -> :ok
-        %{blockers: [_blocker | _rest]} -> :unwanted
-      end
-    else
-      {:later, "the Work Item is not readable yet"}
-    end
-  end
+  defp unblocked(item), do: if(Work.work_item_blocked?(item.id), do: :unwanted, else: :ok)
 
   defp fetch_station(item) do
     case Revisions.fetch_runtime_station(Scope.system(), item.station_id) do

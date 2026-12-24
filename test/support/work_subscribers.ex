@@ -2,12 +2,10 @@ defmodule Matara.WorkSubscribers do
   @moduledoc false
 
   alias Matara.EventStore
-  alias Matara.Execution.EventHandlers.WorkItemWakeups
-  alias Matara.Execution.TreeConfig
   alias Matara.Runtime.EventHandlers
   alias Matara.Work.Projections
 
-  def all(options \\ TreeConfig.default()) do
+  def all do
     [
       Projections.Asks.projection(),
       Projections.Attachments.projection(),
@@ -18,8 +16,7 @@ defmodule Matara.WorkSubscribers do
       Projections.WorkOrders.projection(),
       EventHandlers.ApprovalClosing.event_handler(),
       EventHandlers.RaisedBlockers.event_handler(),
-      EventHandlers.ClearedBlockers.event_handler(),
-      WorkItemWakeups.event_handler(options)
+      EventHandlers.ClearedBlockers.event_handler()
     ]
   end
 

@@ -304,7 +304,7 @@
       "Matara.Execution.Workbenches",
       "Matara.Execution.SetupDrops",
       "Matara.Execution.WorkerScope",
-      "Matara.Execution.EventHandlers.*"
+      "Matara.Execution.WorkItemWakeups"
     ],
     cross_context: [
       "Matara.CrossContext",

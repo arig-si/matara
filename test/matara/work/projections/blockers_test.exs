@@ -13,6 +13,21 @@ defmodule Matara.Work.Projections.BlockersTest do
   defp open_blockers(ctx), do: Repo.all(Blocker.open(where(Blocker, work_item_id: ^ctx.root)))
 
   describe "projection/0" do
+    test "tells who reads Blockers after one is raised and after it is cleared", ctx do
+      Work.subscribe_work_item_blockers()
+      id = ctx.root
+
+      {:ok, _, _version} = Work.raise_blocker(ctx.supplier, id, %{"reason" => "needs_access"})
+      refute_received {:work_item_blockers, ^id}
+      settle(ctx)
+      assert_received {:work_item_blockers, ^id}
+
+      [blocker] = open_blockers(ctx)
+      {:ok, _, _version} = Work.clear_blocker(ctx.supplier, id, to_string(blocker.id), %{})
+      settle(ctx)
+      assert_received {:work_item_blockers, ^id}
+    end
+
     test "replaying the Blockers projection keeps when each was raised and cleared", ctx do
       {:ok, _, _version} =
         Work.raise_blocker(ctx.supplier, ctx.root, %{"reason" => "needs_access"})

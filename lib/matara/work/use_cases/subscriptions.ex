@@ -5,6 +5,12 @@ defmodule Matara.Work.UseCases.Subscriptions do
   alias Matara.EventStore
   alias Matara.Work.Projections
 
+  def subscribe_work_item_views,
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.WorkItems.topic())
+
+  def subscribe_work_item_blockers,
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.Blockers.topic())
+
   def await_asks(work_order_id, version),
     do: await(Projections.Asks.projection(), work_order_id, version)
 

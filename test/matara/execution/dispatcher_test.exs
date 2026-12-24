@@ -11,10 +11,15 @@ defmodule Matara.Execution.DispatcherTest do
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.LlmWorker
   alias Matara.Execution.Workbenches
+  alias Matara.Execution.WorkerScope
+  alias Matara.Execution.WorkItemWakeups
   alias Matara.Extensions
   alias Matara.Ids
+  alias Matara.Work
   alias Matara.Work.Projections
+  alias Matara.Work.Views.WorkItem
   alias Matara.WorkFixtures
+  alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedExtension
 
   @owner %Scope{kind: :user, role: :owner}
@@ -26,17 +31,15 @@ defmodule Matara.Execution.DispatcherTest do
   test "a Work Item that is not projected yet is placed once it is", ctx do
     id = work_item(ctx.provider, %{}, %{"model" => "m"}, project: false)
     {_agent, _provider} = start_agent(ctx, [])
+    start_supervised!({WorkItemWakeups, ctx.options})
 
     Execution.ensure_work_item(id, ctx.options)
     Dispatcher.settle(ctx.options)
-
-    assert {:ok, "the Work Item is not readable yet"} =
-             Execution.explain_wait(@owner, id, ctx.options)
+    refute_received {:from_matara, "workbench/create", _}
 
     :ok = EventStore.run_in_sandbox(Projections.WorkItems.projection())
 
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}, 1_000
-    assert {:error, :not_found} = Execution.explain_wait(@owner, id, ctx.options)
   end
 
   test "no Work Item starts while the Extensions are not healthy", ctx do
@@ -56,11 +59,36 @@ defmodule Matara.Execution.DispatcherTest do
              Execution.explain_wait(@owner, id, ctx.options)
 
     refute_received {:from_matara, "workbench/create", _}
-    assert Matara.Work.get_work_item!(owner, id).blockers == []
+    assert Work.get_work_item!(owner, id).blockers == []
 
     ScriptedExtension.answer_initialize(socket, request)
 
     assert_receive {:extension_faults, []}, 2_000
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}, 1_000
+  end
+
+  test "a Work Item is placed again once its Blocker is projected as cleared", ctx do
+    id = work_item(ctx.provider)
+    :ok = WorkerScope.assign(id)
+    :ok = WorkerScope.raise_blocker(id, "agent_failed", "boom")
+    assert [%{id: blocker_id}] = blockers(id)
+    {_agent, _provider} = start_agent(ctx, [])
+    start_supervised!({WorkItemWakeups, ctx.options})
+
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    {:ok, _, _} = Work.clear_blocker(owner, id, to_string(blocker_id), %{})
+
+    blockers = Projections.Blockers.projection()
+
+    WorkSubscribers.all()
+    |> Enum.reject(&(&1.name == blockers.name))
+    |> WorkSubscribers.run()
+
+    Dispatcher.settle(ctx.options)
+    refute_received {:from_matara, "workbench/create", _}
+
+    :ok = EventStore.run_in_sandbox(blockers)
+
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}, 1_000
   end
 
@@ -122,7 +150,7 @@ defmodule Matara.Execution.DispatcherTest do
     id = work_item(ctx.provider)
     {_agent, provider} = start_agent(ctx, [])
     Execution.ensure_work_item(id, ctx.options)
-    wb = make_ready(ctx, provider)
+    wb = make_ready(provider)
     assert_receive {:prompt, _}
     assert {:ok, %{state: :attached}} = LlmWorker.status(ctx.options, id)
 
@@ -186,7 +214,8 @@ defmodule Matara.Execution.DispatcherTest do
   end
 
   test "a Work Item that is asked about again keeps one retry timer", ctx do
-    id = work_item(ctx.provider, %{}, %{"model" => "m"}, project: false)
+    id = work_item(ctx.provider)
+    Repo.update_all(where(WorkItem, id: ^id), set: [station_id: Ecto.UUID.generate()])
 
     for _ask <- 1..5, do: Execution.ensure_work_item(id, ctx.options)
     Dispatcher.settle(ctx.options)

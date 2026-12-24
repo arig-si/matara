@@ -55,6 +55,8 @@ defmodule Matara.Work do
   defdelegate get_work_item!(scope, id), to: UseCases.WorkItems
   defdelegate list_work_items(scope, work_order_id, page), to: UseCases.WorkItems
   defdelegate list_children(scope, parent_id, page), to: UseCases.WorkItems
+  defdelegate subscribe_work_item_views, to: UseCases.Subscriptions
+  defdelegate subscribe_work_item_blockers, to: UseCases.Subscriptions
   defdelegate fetch_budget(scope, work_item_id), to: UseCases.WorkItems
 
   defdelegate list_asks(scope, work_order_id, page), to: UseCases.Asks
@@ -114,6 +116,10 @@ defmodule Matara.Work do
   defdelegate new_blocker_id, to: Ids
 
   def blocker_raised?(id), do: Views.Blocker |> where(id: ^id) |> Repo.exists?()
+
+  def work_item_blocked?(id),
+    do: Views.Blocker.open() |> where(work_item_id: ^id) |> Repo.exists?()
+
   def fetch_work_item(work_item_id), do: Repo.fetch(Views.WorkItem, work_item_id)
 
   defdelegate partition_name, to: Matara.Work.Partition, as: :name
