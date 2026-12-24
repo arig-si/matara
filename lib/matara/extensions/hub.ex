@@ -125,6 +125,7 @@ defmodule Matara.Extensions.Hub do
     do: Registry.select(state.registry, [{{:"$1", :"$2", :"$3"}, [], [{{:"$1", :"$2", :"$3"}}]}])
 
   defp start_connection(state, _key, %{key: nil}), do: state
+  defp start_connection(state, _key, %{websocket_url: ""}), do: state
 
   defp start_connection(state, {identifier, _registered_at} = key, target) do
     spec =
@@ -175,6 +176,7 @@ defmodule Matara.Extensions.Hub do
   end
 
   defp missing_status(%{key: nil}), do: :down
+  defp missing_status(%{websocket_url: ""}), do: :down
   defp missing_status(_target), do: :connecting
 
   defp publish(name, faults, statuses, current) do

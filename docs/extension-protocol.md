@@ -22,6 +22,9 @@ Registering the same identifier again replaces the key and the `websocket_url`.
 Matara then closes the open connection and connects anew.
 Deleting an Extension closes its connection.
 
+An Extension registered before Matara connected to Extensions has an empty `websocket_url`.
+Matara does not connect to it, and it is unavailable until it is registered again.
+
 ## Opening the connection
 
 Matara opens the connection and the Extension listens.

@@ -320,7 +320,7 @@ defmodule Matara.Extensions.HubTest do
   test "an Extension registered before it had a websocket_url is unavailable" do
     Repo.insert!(%Extension{
       identifier: @identifier,
-      websocket_url: "wss://",
+      websocket_url: "",
       ciphertext: Matara.Encryption.encrypt(String.duplicate("A", 43), "extension-key:v1"),
       registered_at: DateTime.utc_now(:microsecond)
     })
@@ -331,6 +331,7 @@ defmodule Matara.Extensions.HubTest do
         assert_faults([@unavailable])
         Process.sleep(100)
         refute Extensions.healthy?(hub)
+        assert Registry.count(Module.concat(hub, Registry)) == 0
       end)
 
     assert log =~ @unavailable
