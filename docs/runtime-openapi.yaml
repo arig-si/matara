@@ -3028,7 +3028,7 @@ components:
           pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         setup:
-          description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Setup can pass environment values to the harness as NAME=value lines in MATARA_ENV_FILE.
+          description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Matara runs it in the Workbench before the agent starts.
           nullable: true
           type: string
         skills:

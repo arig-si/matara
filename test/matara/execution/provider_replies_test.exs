@@ -216,6 +216,7 @@ defmodule Matara.Execution.ProviderRepliesTest do
     test "fails with the provider's message" do
       error = %ProviderError{code: -32_007, message: "Command timed out"}
       assert failed({:error, error}) == "Command timed out"
+      assert failed({:error, %{error | message: "a\0b"}}) == "ab"
 
       assert failed({:error, %ProviderError{code: -32_603, message: nil}}) ==
                "the Workbench Provider answered with error -32603"

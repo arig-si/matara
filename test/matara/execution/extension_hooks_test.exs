@@ -276,6 +276,22 @@ defmodule Matara.Execution.ExtensionHooksTest do
     assert blockers(ctx, id) == []
   end
 
+  test "a provider connection that is replaced while an Extension prepares starts Setup over",
+       ctx do
+    alpha = extension(@alpha)
+    %{id: id, wb: wb, agent: agent} = place(healthy(ctx, 1))
+    prepare_of(alpha, wb)
+
+    new_provider = connect_agent(ctx, agent)
+
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}, 5_000
+    refute_received {:workbench_provider, _, :disconnected}
+    ready(new_provider, new)
+    prepare_of(alpha, new)
+    assert blockers(ctx, id) == []
+  end
+
   test "a resumed Workbench waits for healthy Extensions before its Setup", ctx do
     register(@alpha)
     {socket, request} = await_initialize(@alpha)

@@ -4,7 +4,17 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Removed
+
+- An Extension's `address`, the route that forwarded a Station's calls to Extensions, and variables that a Station's `setup` script exported to the agent. The script also no longer gets `MATARA_URL` or `MATARA_TOKEN`. (#449, #448)
+
+### Fixed
+
+- Start Setup over when a provider connection is replaced (#PRNUM)
+
 ### Changed
+
+- When upgrading: an Extension registered before the upgrade stops every Work Item from starting until it is registered again with a `websocket_url`, or deleted. (#449)
 
 - Let Extensions prepare a Workbench during Setup and run commands in it (#451)
 - Connect to registered Extensions over WebSocket (#449)

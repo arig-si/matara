@@ -679,6 +679,7 @@ defmodule Matara.Execution.LlmWorker do
     case WorkerEvents.connected(state, data.request) do
       :ask_again -> {:repeat_state, data, [{:state_timeout, :cancel}]}
       :ignore -> :keep_state_and_data
+      :start_over -> close(data, :start_over)
       {:next, :listing} -> {:next_state, :listing, data}
       {:next, :attaching} -> {:next_state, :attaching, %{data | mode: :rejoin}}
     end
