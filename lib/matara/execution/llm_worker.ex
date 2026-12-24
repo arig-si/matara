@@ -775,7 +775,7 @@ defmodule Matara.Execution.LlmWorker do
         set_up(data)
 
       {:ok, steps} ->
-        Workbenches.update(data.workbench_id, state: :ready, setup_started: true)
+        Workbenches.update(data.workbench_id, state: :ready, setup_started_at: DateTime.utc_now())
         {:next_state, :setting_up, %{data | steps: steps}}
 
       :unhealthy ->
