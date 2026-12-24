@@ -19,8 +19,8 @@ defmodule Matara.Execution.RecoveryTest do
 
   @owner %Scope{kind: :user, role: :owner}
 
-  setup do
-    setup_execution()
+  setup tags do
+    setup_execution(timings: Map.get(tags, :timings, []))
   end
 
   defp worker(ctx, id), do: LlmWorker.whereis(ctx.options, id)
@@ -228,6 +228,7 @@ defmodule Matara.Execution.RecoveryTest do
     assert Process.alive?(pid)
   end
 
+  @tag timings: [ready_after: 300]
   test "a provider that keeps reconnecting does not keep a Workbench from timing out", ctx do
     id = work_item(ctx.provider)
 

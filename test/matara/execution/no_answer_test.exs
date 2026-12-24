@@ -43,14 +43,19 @@ defmodule Matara.Execution.NoAnswerTest do
 
   test "a Work Item cancelled while its Workbench is not ready is closed", ctx do
     id = work_item(ctx.provider)
-    {_agent, _provider} = start_agent(ctx, [])
+    {_agent, provider} = start_agent(ctx, [])
     Execution.ensure_work_item(id, ctx.options)
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}, 2_000
     Matara.WorkSubscribers.run(Matara.WorkSubscribers.all(ctx.options))
     member = Matara.Accounts.scope_for_user(Matara.AcceptanceFixtures.user(:member))
     Matara.WorkFixtures.cancel_work_item(member, id, %{})
 
+    MataraWeb.ScriptedWorkbenchProvider.notify(provider, "workbench/changed", %{
+      "workbench" => MataraWeb.ScriptedWorkbenchProvider.workbench(wb, "general", "ready", "ref")
+    })
+
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
+    refute_received {:from_matara, "agent/start", _}
     assert [] = blockers(ctx, id)
   end
 end
