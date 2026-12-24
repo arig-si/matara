@@ -16,6 +16,9 @@ Something Matara tells *Extensions* without waiting for an answer and in no orde
 **Extension Hook**:
 A point in one of Matara's life cycles where it calls *Extensions* and waits for each answer. Extension Hooks are ordered.
 
+**Extension Route**:
+An HTTP route an *Extension* serves, which a User's browser reaches through Matara. The Extension declares none of them.
+
 **Extension Storage**:
 The values Matara keeps under keys for one *Extension*. Only that Extension writes them; an Owner can read them, except a secret's value.
 

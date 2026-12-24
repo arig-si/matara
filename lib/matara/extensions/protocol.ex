@@ -1,6 +1,8 @@
 defmodule Matara.Extensions.Protocol do
   @moduledoc "The messages of the Extension protocol."
 
+  alias Matara.Extensions.Announcement
+
   @version 1
 
   def version, do: @version
@@ -8,19 +10,11 @@ defmodule Matara.Extensions.Protocol do
   def initialize_params(identifier),
     do: %{protocolVersion: @version, extension: %{identifier: identifier}}
 
-  def announced(%{"protocolVersion" => @version, "hooks" => hooks} = result) do
-    events = Map.get(result, "events", [])
-    depends_on = Map.get(result, "dependsOn", [])
+  def announced(%{"protocolVersion" => @version} = result, identifier),
+    do: Announcement.parse(result, identifier)
 
-    if Enum.all?([hooks, events, depends_on], &names?/1),
-      do: {:ok, %{hooks: hooks, events: events, depends_on: depends_on}},
-      else: {:error, :malformed}
-  end
+  def announced(%{"protocolVersion" => version}, _identifier)
+      when is_integer(version) and version != @version, do: {:error, :unsupported_version}
 
-  def announced(%{"protocolVersion" => version}) when is_integer(version) and version != @version,
-    do: {:error, :unsupported_version}
-
-  def announced(_result), do: {:error, :malformed}
-
-  defp names?(names), do: is_list(names) and Enum.all?(names, &is_binary/1)
+  def announced(_result, _identifier), do: {:error, :malformed}
 end
