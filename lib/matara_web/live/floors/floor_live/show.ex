@@ -217,7 +217,6 @@ defmodule MataraWeb.Floors.FloorLive.Show do
       job: station.job,
       root: station.root?,
       group: station.group,
-      profiles: Enum.map(station.profiles, &Map.take(&1, [:name, :harness, :model])),
       skills: station.skills
     }
   end

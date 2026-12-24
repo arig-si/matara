@@ -80,7 +80,6 @@ defmodule Matara.Work.Projections.WorkItems do
         title: event.title,
         request_text_id: event.request_text_id,
         acceptance_text_id: event.acceptance_text_id,
-        profile: event.profile,
         budget_nano: event.budget_nano,
         state: to_string(event.state),
         created_at: event.created_at,

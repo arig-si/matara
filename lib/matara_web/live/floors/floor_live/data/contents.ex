@@ -62,7 +62,6 @@ defmodule MataraWeb.Floors.FloorLive.Data.Contents do
       title: station.title,
       job: station.job,
       root?: station.id == group.root_station_id,
-      profiles: station.profiles,
       worker: station.worker,
       skills: station.skills
     }

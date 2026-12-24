@@ -321,7 +321,6 @@ components:
         id: ""
         own_spend_nano: 0
         parent_id: ""
-        profile: ""
         push_back_count: 0
         result: ""
         returned_attachments:
@@ -379,11 +378,6 @@ components:
           nullable: true
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
-        profile:
-          maxLength: 64
-          nullable: true
-          pattern: ^[a-z][a-z0-9-]*$
-          type: string
         push_back_count:
           format: int64
           maximum: 9223372036854775807
@@ -437,7 +431,6 @@ components:
         - customer_station_id
         - title
         - acceptance
-        - profile
         - budget_nano
         - own_spend_nano
         - spent_nano
@@ -460,7 +453,6 @@ components:
         - customer_station_id
         - title
         - acceptance
-        - profile
         - budget_nano
         - own_spend_nano
         - spent_nano

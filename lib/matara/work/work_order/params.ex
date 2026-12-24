@@ -16,7 +16,6 @@ defmodule Matara.Work.WorkOrder.Params do
     title: :string,
     request: :string,
     acceptance: :string,
-    profile: :string,
     budget_nano: :integer
   }
 
@@ -36,7 +35,6 @@ defmodule Matara.Work.WorkOrder.Params do
     |> validate(:title, 1_000, :nonempty_string)
     |> validate(:request, 100_000, :nonempty_string)
     |> validate(:acceptance, 100_000)
-    |> validate(:profile, nil)
     |> validate_number(:budget_nano,
       greater_than: 0,
       less_than_or_equal_to: Input.max_bigint()
@@ -95,7 +93,6 @@ defmodule Matara.Work.WorkOrder.Params do
     title: :string,
     request: :string,
     acceptance: :string,
-    profile: :string,
     budget_nano: :integer,
     supplier: :string,
     supplying_station_id: Ecto.UUID
@@ -108,7 +105,6 @@ defmodule Matara.Work.WorkOrder.Params do
     |> validate(:title, 1_000, :nonempty_string)
     |> validate(:request, 100_000, :nonempty_string)
     |> validate(:acceptance, 100_000)
-    |> validate(:profile, nil)
     |> validate_number(:budget_nano,
       greater_than: 0,
       less_than_or_equal_to: Input.max_bigint()

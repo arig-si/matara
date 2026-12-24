@@ -1,6 +1,6 @@
 # A Station declares its Worker
 
-A Station states how its work is done under `worker`, which replaces `profiles`:
+A Station states how its work is done under `worker`:
 
 ```yaml
 stations:
@@ -14,4 +14,4 @@ stations:
           requires: { gpu: nvidia }
 ```
 
-`worker` is optional. Without it the Station gets the Ducktory Harness and no *Workbench* requirements; `workbench` is optional too. `llm` is the one key of `worker`, and `harness` has exactly one key, the *Harness*'s name, whose value is that *Harness*'s settings. These are one-ofs written as a key, as Kubernetes does for volume kinds, so a typed language reads each variant straight into its own type. Matara stores the settings as written and doesn't check them; a wrong one fails when the agent starts. A Station that names no model gets the *Harness*'s own default. `requires` holds labels, and an offer fits when it carries every one of them with the same value. A Station has one way to run: choosing between Profiles goes away. A *Harness*'s name is lowercase letters, digits and `-`, starts with a letter and has at most 64 characters. Profiles stay beside `worker` until the old run path is deleted.
+`worker` is optional. Without it the Station gets the Ducktory Harness and no *Workbench* requirements; `workbench` is optional too. `llm` is the one key of `worker`, and `harness` has exactly one key, the *Harness*'s name, whose value is that *Harness*'s settings. These are one-ofs written as a key, as Kubernetes does for volume kinds, so a typed language reads each variant straight into its own type. Matara stores the settings as written and doesn't check them; a wrong one fails when the agent starts. A Station that names no model gets the *Harness*'s own default. `requires` holds labels, and an offer fits when it carries every one of them with the same value. A Station has one way to run. A *Harness*'s name is lowercase letters, digits and `-`, starts with a letter and has at most 64 characters.

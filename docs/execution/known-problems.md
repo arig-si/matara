@@ -60,7 +60,7 @@ The old run path had a `remote-acp` *Harness*: the runner dialed an agent over a
 
 ## The old run path is still present
 
-A *Station* still has Profiles beside `worker`, and the Runtime with the old run path is still present but unused. A Runtime connected to the same Matara would also start Runs for the same *Work Items*. Both go when the old path is deleted.
+The Runtime with the old run path is still present but unused. A Runtime connected to the same Matara would also start Runs for the same *Work Items*. Both go when the old path is deleted.
 
 ## Not carried over from the old run path
 

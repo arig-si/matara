@@ -8,10 +8,9 @@ defmodule MataraWeb.WorkItemMcp.Tools.StationsTest do
   end
 
   test "lists the Stations the Work Item sends to ", ctx do
-    assert {:ok, %{"data" => [%{"name" => "build", "profiles" => profiles} = station]}} =
+    assert {:ok, %{"data" => [%{"name" => "build"} = station]}} =
              call_tool(Stations, ctx.supplier, %{})
 
-    assert is_list(profiles)
     assert Map.has_key?(station, "id")
     refute Map.has_key?(station, "load")
   end

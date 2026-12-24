@@ -250,16 +250,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
         station(ctx, id, top, "lead", %{
           "title" => "Team Lead",
           "job" => "Plan the delivery.\nThen check it.",
-          "prompt" => "Never show this prompt",
-          "profiles" => [
-            %{
-              "name" => "default",
-              "harness" => "codex",
-              "model" => "gpt-6.2-sol",
-              "when" => "Default",
-              "recommended" => true
-            }
-          ]
+          "prompt" => "Never show this prompt"
         })
 
       view = open(ctx)
@@ -272,11 +263,9 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
                "title" => "Team Lead",
                "job" => "Plan the delivery.\nThen check it.",
                "root" => false,
-               "skills" => [],
-               "profiles" => [profile]
+               "skills" => []
              } = opened(view)
 
-      assert profile == %{"name" => "default", "harness" => "codex", "model" => "gpt-6.2-sol"}
       refute inspect(props(view)) =~ "Never show this prompt"
 
       render_hook(view, "close_station", %{})

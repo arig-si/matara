@@ -35,7 +35,6 @@ defmodule Matara.Work.Queries.WorkItemStates do
         id: item.id,
         work_order_id: item.work_order_id,
         station_id: item.station_id,
-        profile: item.profile,
         state: item.state,
         since: since(item)
       }

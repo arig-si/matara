@@ -17,7 +17,6 @@ defmodule MataraWeb.Rest.Schemas do
   alias Matara.OpenApiSchema.HandoffDestinationResponse
   alias Matara.OpenApiSchema.IssuedTokenResponse
   alias Matara.OpenApiSchema.IssuedWorkbenchProviderTokenResponse
-  alias Matara.OpenApiSchema.ProfileResponse
   alias Matara.OpenApiSchema.RevisionResponse
   alias Matara.OpenApiSchema.RunnerApprovalRequestResponse
   alias Matara.OpenApiSchema.RunResponse
@@ -56,7 +55,6 @@ defmodule MataraWeb.Rest.Schemas do
     HandoffDestinationResponse,
     IssuedTokenResponse,
     IssuedWorkbenchProviderTokenResponse,
-    ProfileResponse,
     RevisionResponse,
     RunResponse,
     RunnerApprovalRequestResponse,
@@ -157,7 +155,6 @@ defmodule MataraWeb.Rest.Schemas do
       title: required_text(1_000),
       request: required_text(100_000),
       acceptance: nullable(text(100_000)),
-      profile: nullable(%{text(64) | pattern: "^[a-z][a-z0-9-]*$"}),
       budget_nano: integer(1),
       attachments: attachments()
     }
@@ -191,12 +188,10 @@ defmodule MataraWeb.Rest.Schemas do
   def station_input do
     properties = StationResponse.schema().properties
     mcp_server = properties.mcp_servers.items
-    profile = ProfileResponse.schema().properties
 
     properties
     |> Map.drop([:id, :revision_id])
     |> Map.put(:mcp_servers, array(%{mcp_server | required: [:name, :url]}))
-    |> Map.put(:profiles, array(object(profile, [:harness, :model, :name, :when])))
     |> Map.put(:worker, writable(properties.worker))
   end
 

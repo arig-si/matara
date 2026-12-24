@@ -19,7 +19,6 @@ defmodule Matara.Work.Views.WorkItem do
     field :title, :string
     belongs_to :request_text, Text, type: Ecto.UUID
     belongs_to :acceptance_text, Text, type: Ecto.UUID
-    field :profile, :string
     field :worker, :string
     field :budget_nano, :integer
     field :own_spend_nano, :integer, default: 0
@@ -64,7 +63,6 @@ defmodule Matara.Work.Views.WorkItem do
     source: [:acceptance_text, :body]
   )
 
-  open_api_property(key: :profile, schema: nullable(%{text(64) | pattern: "^[a-z][a-z0-9-]*$"}))
   open_api_property(key: :budget_nano, schema: integer(1))
   open_api_property(key: :own_spend_nano, schema: integer(0))
   open_api_property(key: :spent_nano, schema: integer(0))
@@ -94,7 +92,7 @@ defmodule Matara.Work.Views.WorkItem do
   open_api_property(key: :created_at, schema: timestamp())
   open_api_property(key: :state_changed_at, schema: timestamp())
 
-  @fields ~w(id work_order_id parent_id station_id customer_station_id title acceptance profile
+  @fields ~w(id work_order_id parent_id station_id customer_station_id title acceptance
              budget_nano own_spend_nano spent_nano state attempt push_back_count returned_attempt
              commitment result attachments returned_attachments blockers)a
 

@@ -27,16 +27,7 @@ defmodule MataraWeb.McpServer.ForwardTest do
 
     attrs = %{
       "group_id" => group,
-      "prompt" => "Look up the CRM record.",
-      "profiles" => [
-        %{
-          "name" => "default",
-          "harness" => "codex",
-          "model" => "gpt-6.2-sol",
-          "when" => "Default",
-          "recommended" => true
-        }
-      ]
+      "prompt" => "Look up the CRM record."
     }
 
     %{"id" => lead} =
