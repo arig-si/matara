@@ -81,6 +81,7 @@
       "Matara.Extensions.Announcement.Ui",
       "Matara.Extensions.RequestHandler",
       "Matara.Extensions.Timer",
+      "Matara.Extensions.UiFragment",
       "Matara.Extensions.StorageEntry",
       "Matara.OpenApiSchema.ExtensionRequest",
       "Matara.OpenApiSchema.ExtensionResponse",

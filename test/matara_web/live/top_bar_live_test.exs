@@ -26,7 +26,7 @@ defmodule MataraWeb.TopBarLiveTest do
              "faults" => [],
              "email" => nil,
              "homeHref" => "/",
-             "settingsHref" => "/users/settings",
+             "accountHref" => "/users/settings",
              "logInHref" => "/users/log-in",
              "logOutAction" => "/users/log-out"
            }
@@ -35,7 +35,8 @@ defmodule MataraWeb.TopBarLiveTest do
   test "marks the current section among the links beside the account", ctx do
     {:ok, view, _html} = top_bar(ctx.conn, "floors")
 
-    assert %{"links" => [orders, floors], "email" => email} = props(view)
+    assert %{"links" => [orders, floors, settings], "email" => email} = props(view)
+    assert %{"label" => "Settings", "href" => "/settings", "current" => false} = settings
     assert %{"label" => "Work Orders", "href" => "/orders", "current" => false} = orders
 
     assert %{"label" => "Floors", "href" => "/floors", "current" => true} = floors

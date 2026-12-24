@@ -24,6 +24,10 @@ defmodule Matara.Extensions do
 
   defdelegate identifier?(value), to: Extension
 
+  defdelegate parse_ui_fragment(fragment, identifier),
+    to: Matara.Extensions.UiFragment,
+    as: :parse
+
   def encrypted_keys, do: Repo.all(from e in Extension, select: {e, @salt})
 
   def replace_key_ciphertext(%Extension{} = extension, ciphertext) do

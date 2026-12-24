@@ -244,6 +244,62 @@ Rules:
 - It is sent for every Workbench that is destroyed, also one whose Setup failed, to every connected Extension that named it in `events`.
 - It is sent once and not kept: an Extension that is not connected at that moment does not get it. It is a hint for cleaning up early, and an Extension MUST still handle "Unknown Workbench".
 
+## UI fragments
+
+An Extension shows something in Matara's UI without a frontend of its own.
+It answers a UI fragment, markup built only from the tags below.
+Matara checks it and draws it with its own components.
+
+### Settings card
+
+The Settings page of a Matara instance, `/settings`, has a card for each connected Extension that declares `ui.settings`.
+Every signed-in user can open the page.
+The card is headed by the Extension's `title`, or its identifier when it has none.
+
+When the page opens, Matara sends `GET <ui.settings path>` to the Extension for the user looking at it.
+It does not ask again while the page stays open.
+
+| Answer | What the user sees |
+| --- | --- |
+| `200` with `Content-Type: application/vnd.matara.ui+xml` and a fragment that fits the rules | The card with the fragment |
+| `403` or `404` | No card |
+| Anything else, or no answer | The card saying `This Extension's settings could not be shown` |
+
+Matara logs why a card could not be shown, never the fragment's contents.
+
+### Fragment
+
+```xml
+<stack>
+  <badge tone="success">Connected</badge>
+  <facts>
+    <fact label="GitHub App">matara2</fact>
+    <fact label="Installed on">arig-si</fact>
+  </facts>
+  <button-link href="/connect">Connect another account</button-link>
+</stack>
+```
+
+| Tag | Attributes | Holds |
+| --- | --- | --- |
+| `stack` | none | any tag but `fact` |
+| `text` | `tone`, optional: `default`, `muted` | text |
+| `badge` | `tone`, optional: `neutral`, `success`, `warning`, `danger` | text |
+| `facts` | none | `fact` |
+| `fact` | `label`, required | text |
+| `button-link` | `href`, required | text |
+
+Rules:
+
+- The fragment is one tag, any but `fact`, and well-formed XML in UTF-8. An XML declaration that names another encoding is refused.
+- It is at most 65,536 bytes, and its tags nest at most 8 levels deep.
+- `<!DOCTYPE`, `<!ENTITY` and processing instructions are refused. The XML declaration is allowed.
+- Namespaces are refused.
+- Text is shown as text, never as markup.
+- `href` is a path under the Extension, starting with one `/`. Matara turns it into `/ext/<identifier><href>`.
+  A URL with a scheme or a host, a `.` or `..` segment, an encoded `/` or `\`, and a space, backslash or control character are refused.
+- A fragment that breaks a rule is refused whole.
+
 ## Timers
 
 An Extension asks Matara to call it at a time of its choosing.
