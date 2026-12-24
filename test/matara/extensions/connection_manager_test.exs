@@ -7,6 +7,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.Extensions
+  alias Matara.Extensions.Announcement
   alias Matara.Extensions.Extension
   alias Matara.Extensions.Supervisor, as: ExtensionsSupervisor
   alias MataraWeb.ScriptedExtension
@@ -115,13 +116,38 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     assert Extensions.healthy?(ctx.connection_manager)
 
     assert Extensions.connected(ctx.connection_manager) == [
-             %{
+             %Announcement{
                identifier: @identifier,
                hooks: ["workbench/prepare"],
                events: ["workbench/destroyed"],
-               depends_on: []
+               depends_on: [],
+               title: @identifier,
+               ui: %Announcement.Ui{settings: nil}
              }
            ]
+  end
+
+  test "keeps the title and the Settings path an Extension announces", ctx do
+    ctx = with_connection_manager(ctx)
+    register(ctx)
+
+    healthy(ctx, %{"title" => "Clone", "ui" => %{"settings" => "/settings"}})
+
+    assert [%{title: "Clone", ui: %{settings: "/settings"}}] =
+             Extensions.connected(ctx.connection_manager)
+  end
+
+  test "closes a connection whose title or ui does not fit", ctx do
+    ctx = with_connection_manager(ctx)
+    register(ctx)
+
+    capture_log(fn ->
+      for result <- [%{"title" => 1}, %{"ui" => "/x"}, %{"ui" => %{"settings" => 1}}] do
+        {socket, request} = connect()
+        ScriptedExtension.answer_initialize(socket, request, result)
+        assert_receive {:extension_closed, ^socket}, 2_000
+      end
+    end)
   end
 
   test "sends a request and gives its result or error", ctx do

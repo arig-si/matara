@@ -84,6 +84,28 @@ defmodule Matara.Extensions do
   def get_extension!(scope, identifier),
     do: Extension |> Extension.readable_by(scope) |> Repo.get!(identifier)
 
+  def route_target(scope, identifier, connection_manager \\ ConnectionManager) do
+    with :ok <- Bodyguard.permit(__MODULE__, :use_routes, scope),
+         {:ok, extension} <- fetch_enabled(identifier),
+         {:ok, _connection} <- connection(connection_manager, identifier),
+         key when is_function(key) <- decrypt_key(extension.ciphertext) do
+      {:ok, %{websocket_url: extension.websocket_url, key: key}}
+    else
+      nil -> {:error, :not_connected}
+      error -> error
+    end
+  end
+
+  defp fetch_enabled(identifier) do
+    with true <- identifier?(identifier),
+         %Extension{enabled: true} = extension <-
+           Repo.get(Extension, identifier, @private_query) do
+      {:ok, extension}
+    else
+      _none -> {:error, :not_found}
+    end
+  end
+
   def set_enabled(scope, %Extension{} = extension, attrs) do
     with :ok <- Bodyguard.permit(__MODULE__, :set_enabled, scope, extension),
          {:ok, updated} <-

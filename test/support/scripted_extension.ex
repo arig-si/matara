@@ -7,7 +7,8 @@ defmodule MataraWeb.ScriptedExtension do
   alias __MODULE__.Socket
 
   def start!(options \\ []) do
-    plug = {__MODULE__, {self(), Keyword.get(options, :status, 101)}}
+    http = Keyword.get(options, :http, &Plug.Conn.send_resp(&1, 200, "ok"))
+    plug = {__MODULE__, {self(), Keyword.get(options, :status, 101), http}}
 
     server =
       start_supervised!(
@@ -34,7 +35,28 @@ defmodule MataraWeb.ScriptedExtension do
   def init(options), do: options
 
   @impl Plug
-  def call(conn, {owner, status}) do
+  def call(conn, {owner, status, http}) do
+    if Plug.Conn.get_req_header(conn, "upgrade") == [],
+      do: answer_http(conn, owner, http),
+      else: upgrade(conn, owner, status)
+  end
+
+  defp answer_http(conn, owner, http) do
+    send(
+      owner,
+      {:extension_request,
+       %{
+         method: conn.method,
+         path: conn.request_path,
+         query: conn.query_string,
+         headers: conn.req_headers
+       }}
+    )
+
+    http.(conn)
+  end
+
+  defp upgrade(conn, owner, status) do
     authorization = Plug.Conn.get_req_header(conn, "authorization")
     send(owner, {:extension_upgrade, conn.request_path, authorization})
 

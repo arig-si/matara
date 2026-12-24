@@ -319,7 +319,7 @@ defmodule Matara.Extensions.Connection do
   defp message(state, %Notification{}), do: state
 
   defp message(%{stage: :initializing, initialize_id: id} = state, %Result{id: id} = result) do
-    case Protocol.announced(result.result) do
+    case Protocol.announced(result.result, state.identifier) do
       {:ok, announced} ->
         initialized(state, announced)
 
