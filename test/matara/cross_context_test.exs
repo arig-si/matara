@@ -293,7 +293,9 @@ defmodule Matara.CrossContextTest do
       {:ok, _} = Planning.upsert_work_plan(ctx.supplier, work_item, %{"parts" => parts})
       return = &CrossContext.act_on_item(&1, ctx.root, "return", %{"result" => "Ready"})
 
-      assert {:error, {:rule, "Work Part core is not done" <> _}} = return.(ctx.supplier)
+      assert {:error, {:rule, "These Work Parts are not done or cancelled: core." <> _}} =
+               return.(ctx.supplier)
+
       assert {:error, {:forbidden, _}} = return.(stranger_scope(ctx.root))
     end
 

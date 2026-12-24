@@ -255,7 +255,7 @@ defmodule Matara.PlanningTest do
       assert check(ctx.supplier, ctx) ==
                {:error,
                 {:rule,
-                 "Work Parts core, build and release are not done or cancelled. Update them with upsert_work_plan, then call return_result again."}}
+                 "These Work Parts are not done or cancelled: core, build, release. Update them with upsert_work_plan, then call return_result again."}}
 
       {:ok, _} =
         upsert(ctx, [
@@ -266,7 +266,7 @@ defmodule Matara.PlanningTest do
       assert check(ctx.supplier, ctx) ==
                {:error,
                 {:rule,
-                 "Work Part release is not done or cancelled. Update it with upsert_work_plan, then call return_result again."}}
+                 "These Work Parts are not done or cancelled: release. Update them with upsert_work_plan, then call return_result again."}}
 
       {:ok, _} = upsert(ctx, [%{"key" => "release", "state" => "done"}])
       assert check(ctx.supplier, ctx) == :ok

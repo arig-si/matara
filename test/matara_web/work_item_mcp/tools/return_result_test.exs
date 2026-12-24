@@ -23,7 +23,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.ReturnResultTest do
              call_tool(ReturnResult, ctx.supplier, %{"result" => "Ready."})
 
     assert message ==
-             "Work Parts build and docs are not done or cancelled. Update them with upsert_work_plan, then call return_result again."
+             "These Work Parts are not done or cancelled: build, docs. Update them with upsert_work_plan, then call return_result again."
 
     ended = [%{"key" => "build", "state" => "done"}, %{"key" => "docs", "state" => "cancelled"}]
     {:ok, _} = call_tool(UpsertWorkPlan, ctx.supplier, %{"parts" => ended})

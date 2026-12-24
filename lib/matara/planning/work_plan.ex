@@ -41,19 +41,11 @@ defmodule Matara.Planning.WorkPlan do
       [] ->
         :ok
 
-      [key] ->
-        rule(
-          "Work Part #{key} is not done or cancelled. " <>
-            "Update it with upsert_work_plan, then call return_result again."
-        )
-
       keys ->
-        {last, rest} = List.pop_at(keys, -1)
-
-        rule(
-          "Work Parts #{Enum.join(rest, ", ")} and #{last} are not done or cancelled. " <>
-            "Update them with upsert_work_plan, then call return_result again."
-        )
+        {:error,
+         {:rule,
+          "These Work Parts are not done or cancelled: #{Enum.join(keys, ", ")}. " <>
+            "Update them with upsert_work_plan, then call return_result again."}}
     end
   end
 
@@ -134,6 +126,4 @@ defmodule Matara.Planning.WorkPlan do
 
   defp key(part), do: get_field(part, :key)
   defp depends_on(part), do: get_field(part, :depends_on)
-
-  defp rule(message), do: {:error, {:rule, message}}
 end
