@@ -3,7 +3,8 @@ defmodule Matara.Repo.Migrations.CreatePlanningWorkParts do
 
   def change do
     create table(:planning_work_parts) do
-      add :work_item_id, :uuid, null: false
+      add :work_plan_id, references(:planning_work_plans, on_delete: :delete_all), null: false
+      add :position, :integer, null: false
       add :key, :string, null: false
       add :title, :text, null: false
       add :state, :string, null: false
@@ -14,6 +15,6 @@ defmodule Matara.Repo.Migrations.CreatePlanningWorkParts do
       timestamps(type: :utc_datetime)
     end
 
-    create unique_index(:planning_work_parts, [:work_item_id, :key])
+    create unique_index(:planning_work_parts, [:work_plan_id, :key])
   end
 end

@@ -2,7 +2,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.ReturnResultTest do
   use MataraWeb.WorkItemMcpCase, async: true
 
   alias MataraWeb.WorkItemMcp.Tools.ReturnResult
-  alias MataraWeb.WorkItemMcp.Tools.UpsertWorkParts
+  alias MataraWeb.WorkItemMcp.Tools.UpsertWorkPlan
 
   setup do
     supplier_fixture()
@@ -17,16 +17,16 @@ defmodule MataraWeb.WorkItemMcp.Tools.ReturnResultTest do
 
   test "waits until every Work Part is done or cancelled", ctx do
     parts = [%{"key" => "build", "title" => "Build"}, %{"key" => "docs", "title" => "Docs"}]
-    {:ok, _} = call_tool(UpsertWorkParts, ctx.supplier, %{"parts" => parts})
+    {:ok, _} = call_tool(UpsertWorkPlan, ctx.supplier, %{"parts" => parts})
 
     assert {:error, %{"message" => message}} =
              call_tool(ReturnResult, ctx.supplier, %{"result" => "Ready."})
 
     assert message ==
-             "Work Parts build and docs are not done or cancelled. Update them with upsert_work_parts, then call return_result again."
+             "Work Parts build and docs are not done or cancelled. Update them with upsert_work_plan, then call return_result again."
 
     ended = [%{"key" => "build", "state" => "done"}, %{"key" => "docs", "state" => "cancelled"}]
-    {:ok, _} = call_tool(UpsertWorkParts, ctx.supplier, %{"parts" => ended})
+    {:ok, _} = call_tool(UpsertWorkPlan, ctx.supplier, %{"parts" => ended})
 
     assert {:ok, %{"state" => "in_review"}} =
              call_tool(ReturnResult, ctx.supplier, %{"result" => "Ready."})

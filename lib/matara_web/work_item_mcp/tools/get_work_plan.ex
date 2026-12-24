@@ -1,0 +1,23 @@
+defmodule MataraWeb.WorkItemMcp.Tools.GetWorkPlan do
+  @moduledoc "Get the Work Plan of your Work Item: its Work Parts, each after the ones it depends on."
+
+  use Anubis.Server.Component, type: :tool
+
+  import MataraWeb.OpenApiRender, only: [render: 2]
+  import MataraWeb.WorkItemMcp.ToolResponse, only: [reply: 2]
+
+  alias Matara.OpenApiSchema.WorkPlanResponse
+  alias Matara.Planning
+
+  schema do
+    %{}
+  end
+
+  @impl true
+  def execute(_params, frame) do
+    reply(frame, fn scope ->
+      with {:ok, work_plan} <- Planning.fetch_work_plan(scope, scope.subject_id),
+           do: {:ok, render(work_plan, WorkPlanResponse)}
+    end)
+  end
+end

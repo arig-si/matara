@@ -13,7 +13,7 @@ defmodule Matara.Execution.Prompts do
       line("Your job: ", station.job),
       "\n\n" <> work_item_tools(),
       "\n\n" <> asks(),
-      "\n\n" <> work_parts(),
+      "\n\n" <> work_plan(),
       "\n\n" <> handoff_rules(),
       stations(view.stations),
       prompt(station.prompt)
@@ -42,10 +42,10 @@ defmodule Matara.Execution.Prompts do
     ])
   end
 
-  defp work_parts do
+  defp work_plan do
     paragraph([
-      "You can keep the steps of your work as Work Parts.",
-      "upsert_work_parts adds and changes them, and list_work_parts reads them.",
+      "You can keep the steps of your work as the Work Parts of a Work Plan.",
+      "upsert_work_plan adds and changes them, and get_work_plan reads them.",
       "A Work Part is planned, started, done or cancelled.",
       "Before you call return_result, set every Work Part to done or cancelled."
     ])

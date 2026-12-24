@@ -220,8 +220,11 @@
     ],
     planning_domain: [
       "Matara.Planning.WorkPart",
+      "Matara.Planning.WorkPlan",
       "Matara.OpenApiSchema.WorkPartRequest",
-      "Matara.OpenApiSchema.WorkPartResponse"
+      "Matara.OpenApiSchema.WorkPartResponse",
+      "Matara.OpenApiSchema.WorkPlanRequest",
+      "Matara.OpenApiSchema.WorkPlanResponse"
     ],
     planning_app: ["Matara.Planning"],
     runtime_domain: [
@@ -555,6 +558,7 @@
          "Matara.Work.Policy",
          "Matara.Work.Text",
          "Matara.Planning.WorkPart",
+         "Matara.Planning.WorkPlan",
          "Matara.Runtime.ApprovalRequest",
          "Matara.OpenApiSchema.ApprovalRequestRequest",
          "Matara.OpenApiSchema.ApprovalRequestResponse",

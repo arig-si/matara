@@ -1,13 +1,14 @@
-defmodule MataraWeb.WorkItemMcp.Tools.UpsertWorkParts do
-  @moduledoc "Add and change Work Parts of your Work Item. A key you have not used creates a Work Part, which needs a title. A key you have used updates that Work Part, only in the fields you give. Work Parts you do not mention stay as they are. Returns all Work Parts, as list_work_parts does."
+defmodule MataraWeb.WorkItemMcp.Tools.UpsertWorkPlan do
+  @moduledoc "Add and change Work Parts in the Work Plan of your Work Item. A key you have not used creates a Work Part, which needs a title. A key you have used updates that Work Part, only in the fields you give. Work Parts you do not mention stay as they are. Returns the whole Work Plan, as get_work_plan does."
 
   use Anubis.Server.Component, type: :tool
 
+  import MataraWeb.OpenApiRender, only: [render: 2]
   import MataraWeb.WorkItemMcp.ToolResponse, only: [reply: 2]
 
+  alias Matara.OpenApiSchema.WorkPlanResponse
   alias Matara.Planning
   alias MataraWeb.WorkItemMcp.Arguments
-  alias MataraWeb.WorkItemMcp.WorkParts
 
   schema do
     embeds_many :parts,
@@ -34,9 +35,9 @@ defmodule MataraWeb.WorkItemMcp.Tools.UpsertWorkParts do
   @impl true
   def execute(params, frame) do
     reply(frame, fn scope ->
-      with {:ok, work_parts} <-
-             Planning.upsert_work_parts(scope, scope.subject_id, Arguments.to_attrs(params)),
-           do: {:ok, WorkParts.render(work_parts)}
+      with {:ok, work_plan} <-
+             Planning.upsert_work_plan(scope, scope.subject_id, Arguments.to_attrs(params)),
+           do: {:ok, render(work_plan, WorkPlanResponse)}
     end)
   end
 end

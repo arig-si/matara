@@ -18,8 +18,8 @@ defmodule MataraWeb.WorkItemMcp.Server do
   component Tools.AmendWorkItem
   component Tools.CreateRepository
   component Tools.Repositories
-  component Tools.UpsertWorkParts
-  component Tools.ListWorkParts
+  component Tools.UpsertWorkPlan
+  component Tools.GetWorkPlan
   component Tools.ReturnResult
   component Tools.Accept
   component Tools.Reject

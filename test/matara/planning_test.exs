@@ -2,7 +2,6 @@ defmodule Matara.PlanningTest do
   use Matara.DataCase, async: true
 
   alias Matara.Planning
-  alias Matara.Planning.WorkPart
 
   setup :assigned_work_order
 
@@ -12,20 +11,25 @@ defmodule Matara.PlanningTest do
   end
 
   defp upsert(ctx, parts),
-    do: Planning.upsert_work_parts(ctx.supplier, ctx.root, %{"parts" => parts})
+    do: Planning.upsert_work_plan(ctx.supplier, ctx.root, %{"parts" => parts})
 
-  defp list(ctx) do
-    {:ok, work_parts} = Planning.list_work_parts(ctx.supplier, ctx.root)
-    work_parts
+  defp parts(ctx) do
+    {:ok, work_plan} = Planning.fetch_work_plan(ctx.supplier, ctx.root)
+    work_plan.parts
   end
 
-  defp summary(work_parts), do: Enum.map(work_parts, &{&1.key, &1.title, &1.state, &1.depends_on})
+  defp keys(ctx), do: Enum.map(parts(ctx), & &1.key)
+
+  defp summary(parts), do: Enum.map(parts, &{&1.key, &1.title, &1.state, &1.depends_on})
+
+  defp part(key, depends_on \\ []),
+    do: %{"key" => key, "title" => "Title of #{key}", "depends_on" => depends_on}
 
   defp check(scope, ctx), do: Planning.check_all_work_parts_ended(scope, ctx.root)
 
-  describe "upsert_work_parts/3" do
+  describe "upsert_work_plan/3" do
     test "creates parts and changes only the fields given", ctx do
-      assert list(ctx) == []
+      assert parts(ctx) == []
 
       {:ok, _} =
         upsert(ctx, [
@@ -33,7 +37,7 @@ defmodule Matara.PlanningTest do
           %{"key" => "build", "title" => "Build on it", "depends_on" => ["core"]}
         ])
 
-      {:ok, answer} =
+      {:ok, %{parts: answer}} =
         upsert(ctx, [
           %{"key" => "core", "state" => "done"},
           %{"key" => "assemble", "title" => "Assemble it", "state" => "started"}
@@ -45,34 +49,45 @@ defmodule Matara.PlanningTest do
                {"assemble", "Assemble it", :started, []}
              ]
 
-      assert list(ctx) == answer
+      assert summary(parts(ctx)) == summary(answer)
     end
 
-    test "keeps the parts of one call in the order they were given", ctx do
+    test "keeps the order the parts were given in where no part waits for a later one", ctx do
       keys = for n <- 100..1//-1, do: "part-#{n}"
-      {:ok, _} = upsert(ctx, for(key <- keys, do: %{"key" => key, "title" => key}))
+      {:ok, _} = upsert(ctx, Enum.map(keys, &part/1))
 
-      assert Enum.map(list(ctx), & &1.key) == keys
+      assert keys(ctx) == keys
+    end
+
+    test "puts each part after the ones it depends on", ctx do
+      {:ok, _} = upsert(ctx, [part("release", ["build"]), part("build", ["core"]), part("core")])
+      assert keys(ctx) == ~w(core build release)
+
+      {:ok, %{parts: answer}} =
+        upsert(ctx, [part("docs"), %{"key" => "release", "depends_on" => ["build", "docs"]}])
+
+      assert Enum.map(answer, & &1.key) == ~w(core build docs release)
+      assert keys(ctx) == ~w(core build docs release)
     end
 
     test "records when a part started and ended", ctx do
-      {:ok, [part]} = upsert(ctx, [%{"key" => "core", "title" => "Core"}])
+      {:ok, %{parts: [part]}} = upsert(ctx, [%{"key" => "core", "title" => "Core"}])
       assert %{started_at: nil, ended_at: nil, inserted_at: %DateTime{}} = part
 
-      {:ok, [part]} = upsert(ctx, [%{"key" => "core", "state" => "started"}])
+      {:ok, %{parts: [part]}} = upsert(ctx, [%{"key" => "core", "state" => "started"}])
       assert %{started_at: %DateTime{} = started_at, ended_at: nil} = part
 
-      {:ok, [part]} = upsert(ctx, [%{"key" => "core", "state" => "done"}])
+      {:ok, %{parts: [part]}} = upsert(ctx, [%{"key" => "core", "state" => "done"}])
       assert %{started_at: ^started_at, ended_at: %DateTime{}} = part
 
-      {:ok, [part]} = upsert(ctx, [%{"key" => "core", "state" => "started"}])
+      {:ok, %{parts: [part]}} = upsert(ctx, [%{"key" => "core", "state" => "started"}])
       assert %{started_at: ^started_at, ended_at: nil} = part
     end
 
     test "leaves the start of a part that was never started empty", ctx do
       part = %{"key" => "core", "title" => "Core", "state" => "cancelled"}
 
-      assert {:ok, [%{started_at: nil, ended_at: %DateTime{}}]} = upsert(ctx, [part])
+      assert {:ok, %{parts: [%{started_at: nil, ended_at: %DateTime{}}]}} = upsert(ctx, [part])
     end
 
     test "saves nothing of a call it refuses", ctx do
@@ -81,20 +96,48 @@ defmodule Matara.PlanningTest do
       assert upsert(ctx, [core, %{"key" => "build"}]) ==
                {:error, {:rule, "Work Part build is new, so it needs a title."}}
 
-      assert {:error, {:rule, _}} = upsert(ctx, [Map.put(core, "depends_on", ["idea"])])
-      assert list(ctx) == []
+      assert parts(ctx) == []
     end
 
-    test "checks dependencies against the parts it already has", ctx do
-      {:ok, _} = upsert(ctx, [%{"key" => "core", "title" => "Core"}])
-
+    test "takes the last of the changes one call makes to a part", ctx do
       {:ok, _} =
-        upsert(ctx, [%{"key" => "build", "title" => "Build", "depends_on" => ["core"]}])
+        upsert(ctx, [
+          part("core"),
+          %{"key" => "core", "state" => "done"},
+          %{"key" => "core", "state" => "planned"}
+        ])
 
-      assert upsert(ctx, [%{"key" => "core", "depends_on" => ["build"]}]) ==
+      assert [%{state: :planned, ended_at: nil}] = parts(ctx)
+    end
+
+    test "refuses a dependency on a key the Work Plan does not have", ctx do
+      {:ok, _} = upsert(ctx, [part("build")])
+
+      assert upsert(ctx, [part("build", ["core"])]) ==
                {:error,
                 {:rule,
-                 "Work Parts cannot depend on each other in a loop: core -> build -> core."}}
+                 "Work Part build cannot depend on core: your Work Item has no Work Part with that key."}}
+
+      assert [%{depends_on: []}] = parts(ctx)
+    end
+
+    test "refuses a loop and names only the parts in it", ctx do
+      {:ok, _} = upsert(ctx, [part("idea"), part("core", ["idea"]), part("build", ["core"])])
+
+      for {parts, loop} <- [
+            {[part("core", ["core"])], "core -> core"},
+            {[part("core", ["build"])], "core -> build -> core"},
+            {[
+               part("release", ["check"]),
+               part("check", ["docs"]),
+               part("docs", ["idea", "check"])
+             ], "check -> docs -> check"}
+          ] do
+        assert upsert(ctx, parts) ==
+                 {:error, {:rule, "Work Parts cannot depend on each other in a loop: #{loop}."}}
+      end
+
+      assert keys(ctx) == ~w(idea core build)
     end
 
     test "names the part and the field it refuses", ctx do
@@ -133,31 +176,29 @@ defmodule Matara.PlanningTest do
       assert upsert(ctx, reopen) ==
                {:error,
                 {:rule,
-                 "Work Item #{ctx.root} is in_review. You can only upsert_work_parts while it is in_handoff or pushed_back or in_work."}}
+                 "Work Item #{ctx.root} is in_review. You can only upsert_work_plan while it is in_handoff or pushed_back or in_work."}}
 
       {:ok, _, _version} = reject_work_item(ctx.member, ctx.root, %{"reason" => "Again"})
-      assert {:ok, [%{state: :started}]} = upsert(ctx, reopen)
+      assert {:ok, %{parts: [%{state: :started}]}} = upsert(ctx, reopen)
     end
   end
 
   test "Work Parts stay as they are after the Work Item is cancelled", ctx do
-    {:ok, work_parts} = upsert(ctx, [%{"key" => "core", "title" => "Core"}])
+    {:ok, _} = upsert(ctx, [part("core")])
     {:ok, _, _version} = cancel_work_item(ctx.member, ctx.root, %{})
 
-    assert list(ctx) == work_parts
+    assert [%{key: "core", state: :planned}] = parts(ctx)
   end
 
-  test "Work Parts are for the Worker of the Work Item only", ctx do
+  test "a Work Plan is for the Worker of the Work Item only", ctx do
     for scope <- [ctx.member, ctx.owner, stranger_scope(ctx.root)] do
-      assert Planning.list_work_parts(scope, ctx.root) ==
+      assert Planning.fetch_work_plan(scope, ctx.root) ==
                {:error,
-                {:forbidden,
-                 "Only the Worker of Work Item #{ctx.root} can list the Work Parts of it."}}
+                {:forbidden, "Only the Worker of Work Item #{ctx.root} can read its Work Plan."}}
 
-      assert Planning.upsert_work_parts(scope, ctx.root, %{"parts" => []}) ==
+      assert Planning.upsert_work_plan(scope, ctx.root, %{"parts" => []}) ==
                {:error,
-                {:forbidden,
-                 "Only the Worker of Work Item #{ctx.root} can change the Work Parts of it."}}
+                {:forbidden, "Only the Worker of Work Item #{ctx.root} can change its Work Plan."}}
     end
   end
 
@@ -177,7 +218,7 @@ defmodule Matara.PlanningTest do
       assert check(ctx.supplier, ctx) ==
                {:error,
                 {:rule,
-                 "Work Parts core, build and release are not done or cancelled. Update them with upsert_work_parts, then call return_result again."}}
+                 "Work Parts core, build and release are not done or cancelled. Update them with upsert_work_plan, then call return_result again."}}
 
       {:ok, _} =
         upsert(ctx, [
@@ -188,7 +229,7 @@ defmodule Matara.PlanningTest do
       assert check(ctx.supplier, ctx) ==
                {:error,
                 {:rule,
-                 "Work Part release is not done or cancelled. Update it with upsert_work_parts, then call return_result again."}}
+                 "Work Part release is not done or cancelled. Update it with upsert_work_plan, then call return_result again."}}
 
       {:ok, _} = upsert(ctx, [%{"key" => "release", "state" => "done"}])
       assert check(ctx.supplier, ctx) == :ok
@@ -204,43 +245,6 @@ defmodule Matara.PlanningTest do
 
       assert Planning.check_all_work_parts_ended(ctx.supplier, missing_work_item_id()) ==
                :ok
-    end
-  end
-
-  describe "WorkPart.check_dependencies/1" do
-    defp part(key, depends_on), do: %WorkPart{key: key, depends_on: depends_on}
-
-    test "allows parts that depend on earlier, later and several parts" do
-      assert :ok =
-               WorkPart.check_dependencies([
-                 part("release", ["build", "docs"]),
-                 part("build", ["core"]),
-                 part("docs", ["core"]),
-                 part("core", [])
-               ])
-    end
-
-    test "refuses a key the Work Item does not have" do
-      assert WorkPart.check_dependencies([part("build", ["core"])]) ==
-               {:error,
-                {:rule,
-                 "Work Part build cannot depend on core: your Work Item has no Work Part with that key."}}
-    end
-
-    test "refuses a loop and names only the parts in it" do
-      for {parts, loop} <- [
-            {[part("core", ["core"])], "core -> core"},
-            {[part("core", ["build"]), part("build", ["core"])], "core -> build -> core"},
-            {[
-               part("release", ["build"]),
-               part("build", ["docs"]),
-               part("docs", ["idea", "build"]),
-               part("idea", [])
-             ], "build -> docs -> build"}
-          ] do
-        assert WorkPart.check_dependencies(parts) ==
-                 {:error, {:rule, "Work Parts cannot depend on each other in a loop: #{loop}."}}
-      end
     end
   end
 end
