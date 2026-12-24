@@ -9,6 +9,7 @@ defmodule Matara.Extensions.Storage do
   alias Matara.Extensions.Extension
   alias Matara.Extensions.Redacted
   alias Matara.Extensions.StorageEntry
+  alias Matara.Ids
   alias Matara.Repo
 
   require Logger
@@ -49,8 +50,7 @@ defmodule Matara.Extensions.Storage do
 
   def replace_ciphertext(%StorageEntry{} = read, ciphertext) do
     query =
-      from e in entry(read.extension_identifier, read.key),
-        where: e.ciphertext == ^read.ciphertext
+      from e in StorageEntry, where: e.id == ^read.id and e.ciphertext == ^read.ciphertext
 
     {replaced, _} = Repo.update_all(query, [set: [ciphertext: ciphertext]], @private_query)
     replaced
@@ -104,11 +104,14 @@ defmodule Matara.Extensions.Storage do
     existing = from entry in stored, where: entry.key == ^key
     count = from entry in stored, select: count()
 
+    id = TypeID.uuid(Ids.new_extension_storage_entry_id())
+
     source =
       from extension in Extension,
         where: extension.identifier == ^identifier,
         where: exists(existing) or subquery(count) < @max_keys,
         select: %{
+          id: type(^id, Ecto.UUID),
           extension_identifier: extension.identifier,
           key: type(^key, :string),
           secret: type(^secret, :boolean),

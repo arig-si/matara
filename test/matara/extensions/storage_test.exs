@@ -130,6 +130,7 @@ defmodule Matara.Extensions.StorageTest do
     rows =
       for number <- 1..1_000 do
         %{
+          id: Matara.Ids.new_extension_storage_entry_id(),
           extension_identifier: @identifier,
           key: "key-#{number}",
           secret: false,

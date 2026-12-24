@@ -2,12 +2,13 @@ defmodule Matara.Extensions.StorageEntry do
   @moduledoc false
   use Matara.OpenApi
 
+  alias Matara.Ids
   alias OpenApiSpex.Schema
 
-  @primary_key false
+  @primary_key {:id, TypeID, prefix: Ids.extension_storage_entry_prefix(), type: :uuid}
   schema "extension_storage_entries" do
-    field :extension_identifier, :string, primary_key: true
-    field :key, :string, primary_key: true
+    field :extension_identifier, :string
+    field :key, :string
     field :secret, :boolean
     field :ciphertext, :binary, redact: true
     field :updated_at, :utc_datetime_usec
