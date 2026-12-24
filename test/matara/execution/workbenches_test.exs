@@ -1,6 +1,7 @@
 defmodule Matara.Execution.WorkbenchesTest do
   use Matara.DataCase, async: true
 
+  import Matara.ExecutionEvents, only: [eventually: 1]
   import Matara.ExecutionFixtures
 
   import MataraWeb.ScriptedWorkbenchProvider,
@@ -18,8 +19,8 @@ defmodule Matara.Execution.WorkbenchesTest do
 
   @owner %Scope{kind: :user, role: :owner}
 
-  setup do
-    setup_execution()
+  setup tags do
+    setup_execution(timings: Map.get(tags, :timings, []))
   end
 
   defp connect(ctx, offers) do
@@ -47,14 +48,11 @@ defmodule Matara.Execution.WorkbenchesTest do
 
     pid = connect(ctx, [offer("plain", %{}, 1)])
 
-    waited =
-      Enum.find_value(1..50, fn _try ->
-        Dispatcher.settle(ctx.options)
-        reason = Execution.explain_wait(@owner, id, ctx.options)
-        reason == {:ok, "no offer carries gpu=nvidia"} || (Process.sleep(20) && nil)
-      end)
+    eventually(fn ->
+      Dispatcher.settle(ctx.options)
 
-    assert waited
+      Execution.explain_wait(@owner, id, ctx.options) == {:ok, "no offer carries gpu=nvidia"}
+    end)
 
     ScriptedWorkbenchProvider.script(
       pid,
@@ -92,18 +90,19 @@ defmodule Matara.Execution.WorkbenchesTest do
     })
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}
     assert [%{reason: "workbench_failed", detail: "no disk"}] = open_blockers(ctx, id)
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 
+  @tag timings: [ready_after: 300]
   test "a Workbench that is not ready in time raises a Blocker", ctx do
     id = work_item(ctx.provider)
     connect(ctx, [offer("a", %{}, 1)])
     Execution.ensure_work_item(id, ctx.options)
 
-    assert_receive {:from_matara, "workbench/destroy", _}, 2_000
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
+    assert_receive {:from_matara, "workbench/destroy", _}
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}
     assert [%{reason: "workbench_failed"}] = open_blockers(ctx, id)
   end
 
@@ -121,7 +120,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     })
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}
     assert [%{reason: "agent_start_failed"}] = open_blockers(ctx, id)
   end
 

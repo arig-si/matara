@@ -59,7 +59,7 @@ defmodule Matara.Execution.EventsTest do
     WorkFixtures.cancel_work_item(member, id, %{})
     Matara.WorkSubscribers.run(Matara.WorkSubscribers.all(ctx.options))
 
-    assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 3_000
+    assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}
 
     assert_receive {:telemetry, [:workbench, :destroyed], %{lifetime: _}, %{by: :worker}}
     refute_received {:execution_work_item, ^id, {:blocker_raised, _}}

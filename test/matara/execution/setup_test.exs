@@ -37,8 +37,8 @@ defmodule Matara.Execution.SetupTest do
     do: {:ok, %{"exitCode" => code, "stdout" => "", "stderr" => stderr, "truncated" => false}}
 
   defp assert_new_workbench(old) do
-    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^old}}, 3_000
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}, 3_000
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^old}}
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}
     assert new != old
     new
   end
@@ -81,7 +81,7 @@ defmodule Matara.Execution.SetupTest do
     %{id: id, wb: wb, provider: provider} =
       place(ctx, [], exec(exit_with(1, "reading\nE: Unable to locate package\n")))
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}
     assert_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     refute_received {:from_matara, "agent/start", _}
 
@@ -96,17 +96,17 @@ defmodule Matara.Execution.SetupTest do
     {:ok, _, _} = Work.clear_blocker(owner, id, to_string(blocker.id), %{})
     assert blockers(ctx, id) == []
 
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}, 3_000
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}
     assert new != wb
 
     ready(provider, new)
-    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}, 3_000
+    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}
   end
 
   test "a script that times out blocks the Work Item", ctx do
     %{id: id, wb: wb} = place(ctx, [], exec({:error, -32_007, "Command timed out"}))
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}
 
     assert_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
 
@@ -124,8 +124,8 @@ defmodule Matara.Execution.SetupTest do
 
     new = assert_new_workbench(old)
     ready(provider, new)
-    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}, 3_000
-    assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^new}}, 3_000
+    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}
+    assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^new}}
     refute_received {:from_matara, "workbench/exec", %{"workbenchId" => ^old}}
     assert blockers(ctx, run.id) == []
   end
@@ -140,7 +140,7 @@ defmodule Matara.Execution.SetupTest do
 
     new = assert_new_workbench(wb)
     ready(run.provider, new)
-    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}, 3_000
+    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}
     refute_received {:from_matara, "workbench/exec", %{"workbenchId" => ^wb}}
     assert blockers(ctx, run.id) == []
   end
@@ -178,7 +178,7 @@ defmodule Matara.Execution.SetupTest do
       {:workbench_provider, ctx.provider.id, :connected}
     )
 
-    assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}, 3_000
+    assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}
     refute_received {:from_matara, "workbench/exec", _}
     refute_received {:from_matara, "workbench/destroy", _}
   end

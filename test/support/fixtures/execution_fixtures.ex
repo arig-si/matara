@@ -123,22 +123,11 @@ defmodule Matara.ExecutionFixtures do
   end
 
   def shutdown_workers(options) do
-    wait_for_tasks(options, 100)
+    Matara.ExecutionEvents.eventually(fn -> Task.Supervisor.children(options.tasks) == [] end)
 
     for {_, pid, _, _} <- DynamicSupervisor.which_children(options.workers) do
       _ = :sys.get_state(pid)
       DynamicSupervisor.terminate_child(options.workers, pid)
-    end
-  end
-
-  defp wait_for_tasks(_options, 0), do: :ok
-
-  defp wait_for_tasks(options, tries) do
-    if Task.Supervisor.children(options.tasks) == [] do
-      :ok
-    else
-      Process.sleep(20)
-      wait_for_tasks(options, tries - 1)
     end
   end
 

@@ -52,14 +52,6 @@ defmodule Matara.Execution.ReviewTest do
     )
   end
 
-  defp await(fun, tries \\ 150) do
-    cond do
-      fun.() -> :ok
-      tries == 0 -> flunk("the condition did not hold")
-      true -> Process.sleep(20) && await(fun, tries - 1)
-    end
-  end
-
   defp spent(ctx, id) do
     Matara.WorkSubscribers.run(Matara.WorkSubscribers.all(ctx.options))
     {:ok, item} = Matara.Work.fetch_work_item(id)
@@ -72,8 +64,8 @@ defmodule Matara.Execution.ReviewTest do
 
     lose(ctx, run)
 
-    assert_receive {:from_matara, "agent/stop", _}, 1_000
-    assert_receive {:prompt, [%{"text" => text}]}, 3_000
+    assert_receive {:from_matara, "agent/stop", _}
+    assert_receive {:prompt, [%{"text" => text}]}
     assert text =~ "restarted"
     assert {:ok, %{turn: :prompting}} = LlmWorker.status(ctx.options, run.id)
   end
@@ -82,12 +74,12 @@ defmodule Matara.Execution.ReviewTest do
     run = running_agent(ctx)
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
 
-    await(fn -> match?({_state, %{dirty?: false}}, :sys.get_state(worker(ctx, run.id))) end)
+    eventually(fn -> match?({_state, %{dirty?: false}}, :sys.get_state(worker(ctx, run.id))) end)
     Repo.delete_all(from(l in AcpLink, where: l.workbench_id == ^run.wb))
     crash(worker(ctx, run.id), run.id)
 
-    assert_receive {:from_matara, "agent/stop", _}, 3_000
-    assert_receive {:prompt, [%{"text" => text}]}, 3_000
+    assert_receive {:from_matara, "agent/stop", _}
+    assert_receive {:prompt, [%{"text" => text}]}
     assert text =~ "restarted"
   end
 
@@ -133,10 +125,9 @@ defmodule Matara.Execution.ReviewTest do
 
     await_replacement(run.id)
 
-    assert_receive {:telemetry, [:turn, :stop], _, %{outcome: :failed, cause: {:rpc, _, _}}},
-                   3_000
+    assert_receive {:telemetry, [:turn, :stop], _, %{outcome: :failed, cause: {:rpc, _, _}}}
 
-    await(fn ->
+    eventually(fn ->
       match?({:ok, %{retries: retries}} when retries > 0, LlmWorker.status(ctx.options, run.id))
     end)
 
@@ -152,7 +143,7 @@ defmodule Matara.Execution.ReviewTest do
     ScriptedAgent.set_cost(run.agent, %{"amount" => 0.3, "currency" => "USD"})
     lose(ctx, run)
 
-    assert_receive {:prompt, [%{"text" => text}]}, 3_000
+    assert_receive {:prompt, [%{"text" => text}]}
     assert text =~ "restarted"
     await_cost(id, 300_000_000)
     assert spent(ctx, id) == 800_000_000
@@ -205,7 +196,7 @@ defmodule Matara.Execution.ReviewTest do
     Execution.ensure_work_item(id, ctx.options)
     first = make_ready(ctx, provider)
 
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => second}}, 3_000
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => second}}
     assert second != first
     assert [] = blockers(ctx, id)
   end
@@ -215,7 +206,7 @@ defmodule Matara.Execution.ReviewTest do
     assert %{generation: 0} = AcpLinks.fetch(run.wb)
 
     lose(ctx, run)
-    assert_receive {:prompt, _}, 3_000
+    assert_receive {:prompt, _}
     assert %{generation: 1} = AcpLinks.fetch(run.wb)
   end
 
@@ -236,7 +227,7 @@ defmodule Matara.Execution.ReviewTest do
       "workbench" => Map.put(workbench(run.wb, "general", "failed", "r"), "message", "disk gone")
     })
 
-    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => wb}}, 2_000
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => wb}}
     assert wb == run.wb
 
     await_blocker(run.id)

@@ -19,8 +19,8 @@ defmodule Matara.Execution.RecoveryTest do
 
   @owner %Scope{kind: :user, role: :owner}
 
-  setup do
-    setup_execution()
+  setup tags do
+    setup_execution(timings: Map.get(tags, :timings, []))
   end
 
   defp worker(ctx, id), do: LlmWorker.whereis(ctx.options, id)
@@ -51,14 +51,6 @@ defmodule Matara.Execution.RecoveryTest do
     to_string(wb)
   end
 
-  defp await(fun, tries \\ 100) do
-    cond do
-      fun.() -> :ok
-      tries == 0 -> flunk("the condition did not hold")
-      true -> Process.sleep(20) && await(fun, tries - 1)
-    end
-  end
-
   defp keep_reconnecting(ctx, id, wb, until) do
     receive do
       {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}} -> :ok
@@ -75,9 +67,9 @@ defmodule Matara.Execution.RecoveryTest do
           catch
             :exit, _ -> :ok
           end
-
-          keep_reconnecting(ctx, id, wb, until)
         end
+
+        keep_reconnecting(ctx, id, wb, until)
     end
   end
 
@@ -101,7 +93,7 @@ defmodule Matara.Execution.RecoveryTest do
 
     dispatcher = Process.whereis(ctx.options.dispatcher)
     crash(dispatcher, ctx.options.dispatcher)
-    await(fn -> Process.whereis(ctx.options.dispatcher) not in [nil, dispatcher] end)
+    eventually(fn -> Process.whereis(ctx.options.dispatcher) not in [nil, dispatcher] end)
     Dispatcher.settle(ctx.options)
 
     assert worker(ctx, run.id) == old
@@ -128,7 +120,7 @@ defmodule Matara.Execution.RecoveryTest do
 
     assert {count, _at} = :sys.get_state(ctx.options.dispatcher).failures[run.id]
     assert count >= 3
-    await(fn -> worker(ctx, run.id) != nil end)
+    eventually(fn -> worker(ctx, run.id) != nil end)
     assert {:ok, [_one]} = Execution.list_workbenches(@owner)
   end
 
@@ -147,8 +139,8 @@ defmodule Matara.Execution.RecoveryTest do
       capture_log(fn ->
         ScriptedWorkbenchProvider.notify(provider, "agent/exited", %{"workbenchId" => wb})
 
-        for _try <- 1..3, do: assert_receive(:destroy_tried, 1_000)
-        assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
+        for _try <- 1..3, do: assert_receive(:destroy_tried)
+        assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}
       end)
 
     assert log =~ "Could not destroy Workbench #{wb}"
@@ -191,7 +183,7 @@ defmodule Matara.Execution.RecoveryTest do
     WorkbenchProviders.subscribe_to_workbench_provider(idle.id)
     start_agent(%{ctx | provider: idle, token: token}, [])
 
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => ^wb}}, 2_000
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => ^wb}}
   end
 
   test "a resume that gets an error from the provider is tried again", ctx do
@@ -206,7 +198,7 @@ defmodule Matara.Execution.RecoveryTest do
     {_agent, _provider} = start_agent(ctx, script: %{"workbench/list" => flaky})
 
     Dispatcher.resync(ctx.options)
-    assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}, 2_000
+    assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}
   end
 
   test "a stale end of session and a stale timer change nothing", ctx do
@@ -228,10 +220,11 @@ defmodule Matara.Execution.RecoveryTest do
     assert Process.alive?(pid)
   end
 
+  @tag timings: [ready_after: 300]
   test "a provider that keeps reconnecting does not keep a Workbench from timing out", ctx do
     id = work_item(ctx.provider)
 
-    {_agent, provider} = start_agent(ctx, [])
+    {_agent, provider} = start_agent(ctx, script: %{"workbench/create" => {:hold, "create"}})
     Execution.ensure_work_item(id, ctx.options)
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
     pid = worker(ctx, id)
@@ -243,8 +236,9 @@ defmodule Matara.Execution.RecoveryTest do
     )
 
     assert Process.alive?(pid)
-    keep_reconnecting(ctx, id, wb, System.monotonic_time(:millisecond) + 3_000)
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
+    ScriptedWorkbenchProvider.reply(provider, "create", {:ok, %{}})
+    keep_reconnecting(ctx, id, wb, System.monotonic_time(:millisecond) + limit())
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}
   end
 
   test "a Workbench is not cleanup_finished twice at once", ctx do
@@ -301,7 +295,7 @@ defmodule Matara.Execution.RecoveryTest do
       {:ok, %{"workbenches" => [workbench(stray, "general", "ready", "r")]}}
     )
 
-    assert_receive {:telemetry, [:workbench_cleanup, :stop], _, _}, 3_000
+    assert_receive {:telemetry, [:workbench_cleanup, :stop], _, _}
     refute_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^stray}}
   end
 
