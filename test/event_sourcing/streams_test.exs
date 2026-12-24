@@ -22,6 +22,11 @@ defmodule EventSourcing.StreamsTest do
 
   defp read(stream_name), do: Streams.read(Repo, stream_name, 0, 1000)
 
+  defp read_partition(partition) do
+    {:ok, partition_id} = Streams.partition_id(Repo, partition)
+    Streams.read_partition(Repo, partition_id, 0, 1000)
+  end
+
   defp numbers(stream_name) do
     {:ok, events} = read(stream_name)
     Enum.map(events, & &1.data["n"])
@@ -48,14 +53,21 @@ defmodule EventSourcing.StreamsTest do
       {:ok, _} = append("stock-1", 0, [event(3)], inventory())
       {:ok, _} = append("order-2", 0, [event(4)])
 
-      {:ok, billing} = read("$all:billing")
+      billing = read_partition("billing")
       assert Enum.map(billing, & &1.event_number) == [1, 2, 3]
 
       assert Enum.map(billing, &{&1.stream_name, &1.stream_version}) ==
                [{"order-1", 1}, {"order-1", 2}, {"order-2", 1}]
 
-      assert {:ok, [%{event_number: 1, data: %{"n" => 3}}]} =
-               read("$all:inventory")
+      assert [%{event_number: 1, data: %{"n" => 3}}] = read_partition("inventory")
+    end
+
+    test "leaves the shared partition's row alone in the SQL sandbox" do
+      opts = billing()
+      {:ok, _} = append("order-1", 0, events(1..2), opts)
+
+      assert Streams.partition_version(Repo, opts[:partition_id]) == 0
+      assert length(read_partition("billing")) == 2
     end
 
     test "keeps a stream in the partition it was created in" do

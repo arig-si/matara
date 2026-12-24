@@ -57,17 +57,9 @@ defmodule Matara.RetiredEventsTest do
           Projections.Inbox.projection()
         ] do
       projection = %{projection | name: "#{projection.name}_retired"}
+      start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]))
 
-      start_supervised!(
-        EventStore.subscriber_spec(EventStore.in_sandbox(projection), callers: [self()])
-      )
-
-      assert :ok =
-               EventStore.await_subscriber(
-                 EventStore.in_sandbox(projection),
-                 ctx.work_order_id,
-                 version
-               )
+      assert :ok = EventStore.await_subscriber(projection, ctx.work_order_id, version)
     end
   end
 

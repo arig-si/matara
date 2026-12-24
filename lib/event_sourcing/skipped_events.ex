@@ -5,13 +5,14 @@ defmodule EventSourcing.SkippedEvents do
   alias Ecto.Multi
   alias EventSourcing.EventHandler
   alias EventSourcing.Projection
+  alias EventSourcing.Sandbox
   alias EventSourcing.SkippedEvent
   alias EventSourcing.Stream, as: StoredStream
   alias EventSourcing.Streams
   alias EventSourcing.Subscription
 
   def list(repo, subscriber),
-    do: repo.all(from(skipped in of(subscriber), order_by: skipped.event_number))
+    do: repo.all(from(skipped in of(repo, subscriber), order_by: skipped.event_number))
 
   def retry(repo, subscriber, event_number) do
     with {:ok, skipped, partition_id} <- fetch(repo, subscriber, event_number) do
@@ -47,7 +48,7 @@ defmodule EventSourcing.SkippedEvents do
 
   def discard(repo, subscriber, event_number) do
     case repo.delete_all(
-           from(skipped in of(subscriber), where: skipped.event_number == ^event_number)
+           from(skipped in of(repo, subscriber), where: skipped.event_number == ^event_number)
          ) do
       {1, _} -> :ok
       {0, _} -> {:error, :not_found}
@@ -55,7 +56,7 @@ defmodule EventSourcing.SkippedEvents do
   end
 
   defp fetch(repo, subscriber, event_number) do
-    from(skipped in of(subscriber),
+    from(skipped in of(repo, subscriber),
       join: subscription in Subscription,
       on: subscription.id == skipped.subscription_id,
       where: skipped.event_number == ^event_number,
@@ -68,8 +69,9 @@ defmodule EventSourcing.SkippedEvents do
     end
   end
 
-  defp of(subscriber) do
-    partition = StoredStream.partition_name(subscriber.partition)
+  defp of(repo, subscriber) do
+    partition =
+      repo |> Sandbox.partition(subscriber.partition) |> StoredStream.partition_name()
 
     from(skipped in SkippedEvent,
       join: subscription in Subscription,

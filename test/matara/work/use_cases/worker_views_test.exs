@@ -58,9 +58,7 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
       | name: "work_item_inbox_#{System.unique_integer([:positive])}"
     }
 
-    start_supervised!(
-      EventStore.subscriber_spec(EventStore.in_sandbox(projection), callers: [self()])
-    )
+    start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]))
 
     %{
       owner: owner,
@@ -80,13 +78,7 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
 
   defp settle(ctx) do
     {:ok, events} = EventStore.read(ctx.stream)
-
-    :ok =
-      EventStore.await_subscriber(
-        EventStore.in_sandbox(ctx.projection),
-        ctx.stream,
-        length(events)
-      )
+    :ok = EventStore.await_subscriber(ctx.projection, ctx.stream, length(events))
   end
 
   describe "fetch_worker_view/2" do

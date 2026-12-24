@@ -16,5 +16,7 @@ defmodule EventSourcing.Stream do
   def partition_name(partition) when is_binary(partition) and partition != "",
     do: @partition_prefix <> partition
 
+  def partition(@partition_prefix <> partition), do: partition
+
   def partition_name?(stream_name), do: String.starts_with?(stream_name, @partition_prefix)
 end

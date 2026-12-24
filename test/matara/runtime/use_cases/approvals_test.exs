@@ -113,13 +113,7 @@ defmodule Matara.Runtime.UseCases.ApprovalsTest do
 
   defp settle(ctx) do
     {:ok, events} = EventStore.read(ctx.work_order_id)
-
-    :ok =
-      EventStore.await_subscriber(
-        EventStore.in_sandbox(ctx.handler),
-        ctx.work_order_id,
-        length(events)
-      )
+    :ok = EventStore.await_subscriber(ctx.handler, ctx.work_order_id, length(events))
   end
 
   defp history(kind),
@@ -468,10 +462,7 @@ defmodule Matara.Runtime.UseCases.ApprovalsTest do
         | name: "work_item_approval_closing_#{System.unique_integer([:positive])}"
       }
 
-      start_supervised!(
-        EventStore.subscriber_spec(EventStore.in_sandbox(handler), callers: [self()])
-      )
-
+      start_supervised!(EventStore.subscriber_spec(handler, callers: [self()]))
       %{handler: handler}
     end
 
