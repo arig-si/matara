@@ -53,7 +53,7 @@ defmodule Matara.Execution.ResumeTest do
     )
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^stray}}
-    assert_receive {:telemetry, [:workbench_cleanup, :stop], _, _}, 3_000
+    assert_receive {:telemetry, [:workbench_cleanup, :stop], _, _}
     refute_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
   end
 

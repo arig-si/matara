@@ -1,6 +1,7 @@
 defmodule Matara.Execution.DispatcherTest do
   use Matara.DataCase, async: true
 
+  import Matara.ExecutionEvents, only: [eventually: 1]
   import Matara.ExecutionFixtures
 
   alias Matara.AcceptanceFixtures
@@ -35,7 +36,7 @@ defmodule Matara.Execution.DispatcherTest do
 
     :ok = EventStore.run_in_sandbox(Projections.WorkItems.projection())
 
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}, 1_000
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}
     assert {:error, :not_found} = Execution.explain_wait(@owner, id, ctx.options)
   end
 
@@ -47,7 +48,7 @@ defmodule Matara.Execution.DispatcherTest do
 
     {:ok, _} = Extensions.register(owner, "com.example.clone", %{"websocket_url" => url})
 
-    assert_receive {:from_matara, socket, %{"method" => "initialize"} = request}, 2_000
+    assert_receive {:from_matara, socket, %{"method" => "initialize"} = request}
     id = work_item(ctx.provider)
     Execution.ensure_work_item(id, ctx.options)
     Dispatcher.settle(ctx.options)
@@ -60,8 +61,8 @@ defmodule Matara.Execution.DispatcherTest do
 
     ScriptedExtension.answer_initialize(socket, request)
 
-    assert_receive {:extension_faults, []}, 2_000
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}, 1_000
+    assert_receive {:extension_faults, []}
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}
   end
 
   test "a running Work Item nobody woke the Dispatcher for is placed by its next resync", ctx do
@@ -73,7 +74,7 @@ defmodule Matara.Execution.DispatcherTest do
 
     send(ctx.options.dispatcher, :tick)
 
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}, 1_000
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}
     assert {:ok, %{work_item_id: placed}} = Execution.fetch_workbench_for_work_item(@owner, id)
     assert to_string(placed) == id
   end
@@ -107,13 +108,13 @@ defmodule Matara.Execution.DispatcherTest do
     Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
 
     wb = to_string(wb)
-    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 1_000
-    assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 1_000
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
+    assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}
 
     assert_receive {:telemetry, [:workbench, :destroyed], %{lifetime: _},
                     %{by: :workbench_cleanup}}
 
-    assert_receive {:telemetry, [:workbench_cleanup, :stop], _, %{destroyed: 1}}, 3_000
+    assert_receive {:telemetry, [:workbench_cleanup, :stop], _, %{destroyed: 1}}
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 
@@ -135,8 +136,8 @@ defmodule Matara.Execution.DispatcherTest do
 
     Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
 
-    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 1_000
-    assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 1_000
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
+    assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 
@@ -159,7 +160,7 @@ defmodule Matara.Execution.DispatcherTest do
     {_agent, _provider} = start_agent(ctx, script: %{"workbench/destroy" => {:hold, "destroy"}})
 
     wb = to_string(wb)
-    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     assert %{^id => task} = :sys.get_state(ctx.options.dispatcher).releasing
 
     down = Process.monitor(task)
@@ -200,39 +201,30 @@ defmodule Matara.Execution.DispatcherTest do
     id = work_item(ctx.provider)
     Execution.ensure_work_item(id, ctx.options)
 
-    MataraWeb.ScriptedWorkbenchProvider.connect!(ctx.port, ctx.token,
-      script: %{
-        "offers/list" => fn _ ->
-          Process.sleep(400)
-          {:ok, %{"offers" => []}}
-        end
-      }
-    )
+    provider =
+      MataraWeb.ScriptedWorkbenchProvider.connect!(ctx.port, ctx.token,
+        script: %{"offers/list" => {:hold, "offers"}}
+      )
 
     assert_receive {:workbench_provider, _, :connected}
+    assert_receive {:from_matara, "offers/list", _}
 
-    assert eventually(fn ->
-             match?({:ok, "no Workbench Provider offers" <> _}, reason(ctx, id))
-           end)
+    eventually(fn ->
+      match?({:ok, "no Workbench Provider offers" <> _}, reason(ctx, id))
+    end)
 
     assert {:ok, reason} = reason(ctx, id)
     assert reason =~ "has not reported its offers yet"
 
-    assert eventually(fn ->
-             reason(ctx, id) == {:ok, "no Workbench Provider offers a Workbench"}
-           end)
+    MataraWeb.ScriptedWorkbenchProvider.reply(provider, "offers", {:ok, %{"offers" => []}})
+
+    eventually(fn ->
+      reason(ctx, id) == {:ok, "no Workbench Provider offers a Workbench"}
+    end)
   end
 
   defp reason(ctx, id) do
     Dispatcher.settle(ctx.options)
     Execution.explain_wait(@owner, id, ctx.options)
-  end
-
-  defp eventually(fun, tries \\ 100) do
-    cond do
-      fun.() -> true
-      tries == 0 -> false
-      true -> Process.sleep(20) && eventually(fun, tries - 1)
-    end
   end
 end

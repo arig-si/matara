@@ -3,7 +3,7 @@ defmodule Matara.ExecutionEvents do
 
   import ExUnit.Assertions
 
-  def await_blocker(id, timeout \\ 5_000) do
+  def await_blocker(id, timeout \\ limit()) do
     receive do
       {:execution_work_item, ^id, {:blocker_raised, reason}} -> reason
     after
@@ -11,7 +11,7 @@ defmodule Matara.ExecutionEvents do
     end
   end
 
-  def await_turn_end(id, timeout \\ 5_000) do
+  def await_turn_end(id, timeout \\ limit()) do
     receive do
       {:execution_work_item, ^id, {:turn_ended, outcome}} -> outcome
     after
@@ -19,7 +19,7 @@ defmodule Matara.ExecutionEvents do
     end
   end
 
-  def await_cost(id, nano, timeout \\ 5_000) do
+  def await_cost(id, nano, timeout \\ limit()) do
     receive do
       {:execution_work_item, ^id, {:cost_reported, ^nano}} -> :ok
     after
@@ -27,7 +27,7 @@ defmodule Matara.ExecutionEvents do
     end
   end
 
-  def await_rejoined(id, timeout \\ 5_000) do
+  def await_rejoined(id, timeout \\ limit()) do
     receive do
       {:execution_work_item, ^id, :agent_rejoined} -> :ok
     after
@@ -35,11 +35,29 @@ defmodule Matara.ExecutionEvents do
     end
   end
 
-  def await_replacement(id, timeout \\ 5_000) do
+  def await_replacement(id, timeout \\ limit()) do
     receive do
       {:execution_work_item, ^id, {:worker_started, _}} -> :ok
     after
       timeout -> flunk("#{id} got no new worker")
+    end
+  end
+
+  def eventually(fun), do: poll(fun, System.monotonic_time(:millisecond) + limit())
+
+  def limit, do: Application.fetch_env!(:ex_unit, :assert_receive_timeout)
+
+  defp poll(fun, deadline) do
+    cond do
+      fun.() ->
+        :ok
+
+      System.monotonic_time(:millisecond) > deadline ->
+        flunk("the condition did not hold")
+
+      true ->
+        Process.sleep(20)
+        poll(fun, deadline)
     end
   end
 

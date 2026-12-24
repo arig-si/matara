@@ -37,7 +37,7 @@ config :logger, level: :warning
 
 config :matara, Matara.Execution,
   timings: [
-    ready_after: 300,
+    ready_after: to_timeout(second: 16),
     wake_retry: 20,
     create: to_timeout(second: 16),
     list: to_timeout(second: 16),
