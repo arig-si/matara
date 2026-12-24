@@ -67,6 +67,7 @@
   } from '@lucide/svelte'
   import Panel from './Panel.svelte'
   import { pondLanes, pondTasks } from './fixtures'
+  import { endedLanes, endedTasks, runningLanes, runningNow, runningTasks } from './run-fixtures'
   import { workGaps, workLanes, workNow, workTasks } from './work-fixtures'
 
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -333,6 +334,31 @@
       segmentLabels={{ 'on-hold': 'Blocked' }}
       slotMinutes={5}
       slotWidth={100}
+      laneIcons={false}
+      cornerLabel="UTC"
+    />
+  </Panel>
+
+  <Panel label="Gantt: a real run, ended" class="lg:col-span-2">
+    <Gantt
+      label="Three postcards"
+      lanes={endedLanes}
+      tasks={endedTasks}
+      slotMinutes={0.25}
+      slotWidth={56}
+      laneIcons={false}
+      cornerLabel="UTC"
+    />
+  </Panel>
+
+  <Panel label="Gantt: a real run, 40 seconds in" class="lg:col-span-2">
+    <Gantt
+      label="Six postcards"
+      lanes={runningLanes}
+      tasks={runningTasks}
+      now={runningNow}
+      slotMinutes={0.25}
+      slotWidth={56}
       laneIcons={false}
       cornerLabel="UTC"
     />
