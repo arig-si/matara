@@ -42,7 +42,7 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
     assert Enum.sort(Map.keys(answer_fields)) == ~w(answer ask_id)
 
     assert Enum.sort(Enum.map(tools, & &1["name"])) ==
-             ~w(accept add_budget amend_work_item answer ask budget cancel commit_work_item create_repository create_work_item inbox push_back reject repositories retry return_result stations work_item work_order)
+             ~w(accept add_budget amend_work_item answer ask budget cancel commit_work_item create_repository create_work_item inbox list_work_parts push_back reject repositories retry return_result stations upsert_work_parts work_item work_order)
 
     call = fn name, args, error? ->
       params = %{"name" => name, "arguments" => JSON.decode!(args)}

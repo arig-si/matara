@@ -23,8 +23,11 @@ defmodule Matara.Work.WorkOrder do
   alias Matara.Work.Events.WorkItemWorkerAssigned
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
+  alias Matara.Work.Events.WorkPartCreated
+  alias Matara.Work.Events.WorkPartUpdated
   alias Matara.Work.WorkOrder.Ask
   alias Matara.Work.WorkOrder.WorkItem
+  alias Matara.Work.WorkOrder.WorkPart
 
   @work_item_changes [
     WorkItemAccepted,
@@ -51,7 +54,8 @@ defmodule Matara.Work.WorkOrder do
     status: :new,
     work_items: %{},
     asks: %{},
-    blockers: %{}
+    blockers: %{},
+    work_parts: %{}
   ]
 
   def submit_work_order(%__MODULE__{status: :new} = work_order, params) do
@@ -95,8 +99,22 @@ defmodule Matara.Work.WorkOrder do
   def return_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :return),
+         :ok <- work_order |> work_parts(item.id) |> WorkPart.check_closed(),
          :ok <- WorkItem.check_attachments(item, attachments(params)) do
       {:ok, [work_item_returned(work_order, item, params)]}
+    end
+  end
+
+  def upsert_work_parts(%__MODULE__{} = work_order, params) do
+    with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- WorkItem.check(item, :upsert_work_parts),
+         {:ok, events} <- upsert_each_part(work_order, item, params),
+         :ok <-
+           work_order
+           |> apply_events(events)
+           |> work_parts(item.id)
+           |> WorkPart.check_dependencies() do
+      {:ok, events}
     end
   end
 
@@ -250,6 +268,40 @@ defmodule Matara.Work.WorkOrder do
     end
   end
 
+  defp work_parts(work_order, work_item_id), do: Map.get(work_order.work_parts, work_item_id, [])
+
+  defp upsert_each_part(work_order, item, params) do
+    Enum.reduce_while(params.parts, {:ok, []}, fn given, {:ok, events} ->
+      parts = work_order |> apply_events(events) |> work_parts(item.id)
+
+      case upsert_part(work_order, item, parts, given, params.at) do
+        {:ok, new_events} -> {:cont, {:ok, events ++ new_events}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp upsert_part(work_order, item, parts, given, at) do
+    case Enum.find(parts, &(&1.key == given.key)) do
+      nil -> create_part(work_order, item, length(parts), given, at)
+      part -> {:ok, update_part(work_order, item, part, given, at)}
+    end
+  end
+
+  defp create_part(work_order, item, position, %{title: _title} = given, at) do
+    created = work_part_created(work_order, item, position, given, at)
+    part = WorkPart.apply_event(%WorkPart{}, created)
+    {:ok, [created | update_part(work_order, item, part, given, at)]}
+  end
+
+  defp create_part(_work_order, _item, _position, given, _at),
+    do: {:error, {:rule, "Work Part #{given.key} is new, so it needs a title."}}
+
+  defp update_part(work_order, item, part, given, at) do
+    changes = WorkPart.changes(part, given)
+    if changes == %{}, do: [], else: [work_part_updated(work_order, item, part, changes, at)]
+  end
+
   defp check_parent_not_paused(_work_order, %{parent_id: nil}), do: :ok
 
   defp check_parent_not_paused(work_order, item),
@@ -379,7 +431,7 @@ defmodule Matara.Work.WorkOrder do
   end
 
   defp check_budget(work_order, item, events, at, opts \\ []) do
-    after_events = Enum.reduce(events, work_order, &apply_event(&2, &1))
+    after_events = apply_events(work_order, events)
     [target | ancestors] = lineage(after_events, item.id)
 
     budget_events =
@@ -581,6 +633,30 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
+  defp work_part_created(work_order, item, position, given, at) do
+    %WorkPartCreated{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      key: given.key,
+      title: given.title,
+      depends_on: Map.get(given, :depends_on, []),
+      position: position,
+      created_at: at
+    }
+  end
+
+  defp work_part_updated(work_order, item, part, changes, at) do
+    struct!(
+      %WorkPartUpdated{
+        work_item_id: item.id,
+        work_order_id: work_order.id,
+        key: part.key,
+        updated_at: at
+      },
+      changes
+    )
+  end
+
   defp customer_station(item, nil), do: item.customer_station_id
   defp customer_station(_item, _user_id), do: nil
 
@@ -673,6 +749,8 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
+  defp apply_events(work_order, events), do: Enum.reduce(events, work_order, &apply_event(&2, &1))
+
   def apply_event(%__MODULE__{} = work_order, :retired), do: work_order
 
   def apply_event(%__MODULE__{} = work_order, %WorkOrderCreated{} = event) do
@@ -735,6 +813,20 @@ defmodule Matara.Work.WorkOrder do
 
   def apply_event(%__MODULE__{} = work_order, %BlockerCleared{} = event),
     do: put_in(work_order.blockers[event.blocker_id].open?, false)
+
+  def apply_event(%__MODULE__{} = work_order, %WorkPartCreated{work_item_id: id} = event) do
+    part = WorkPart.apply_event(%WorkPart{}, event)
+    put_in(work_order.work_parts[id], work_parts(work_order, id) ++ [part])
+  end
+
+  def apply_event(
+        %__MODULE__{} = work_order,
+        %WorkPartUpdated{work_item_id: id, key: key} = event
+      ) do
+    update_in(work_order.work_parts[id], fn parts ->
+      Enum.map(parts, &if(&1.key == key, do: WorkPart.apply_event(&1, event), else: &1))
+    end)
+  end
 
   defp add_child(work_order, nil, _child_id), do: work_order
 

@@ -53,7 +53,8 @@ defmodule Matara.RetiredEventsTest do
           Projections.Attachments.projection(),
           Projections.Blockers.projection(),
           Projections.History.projection(),
-          Projections.Inbox.projection()
+          Projections.Inbox.projection(),
+          Projections.WorkParts.projection()
         ] do
       projection = %{projection | name: "#{projection.name}_retired"}
       start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]))

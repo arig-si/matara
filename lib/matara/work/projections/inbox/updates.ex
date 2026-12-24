@@ -4,18 +4,32 @@ defmodule Matara.Work.Projections.Inbox.Updates do
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.BlockerRaised
+  alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemBudgetChanged
   alias Matara.Work.Events.WorkItemCancelled
   alias Matara.Work.Events.WorkItemCommitted
   alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemPaused
   alias Matara.Work.Events.WorkItemPushedBack
   alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Text
   alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended()
+  @state_changes [
+    WorkItemAccepted,
+    WorkItemAmended,
+    WorkItemCancelled,
+    WorkItemCommitted,
+    WorkItemPaused,
+    WorkItemPushedBack,
+    WorkItemRejected,
+    WorkItemResumed,
+    WorkItemReturned
+  ]
   @own_entries [WorkItemAmended, WorkItemBudgetChanged, WorkItemRejected]
   @child_entries [WorkItemCommitted, WorkItemPushedBack, WorkItemReturned, WorkItemCancelled]
   @kinds %{
@@ -60,7 +74,7 @@ defmodule Matara.Work.Projections.Inbox.Updates do
 
   def updates_for(%BlockerRaised{} = event, data), do: entry(data[:parent], event, nil)
 
-  def updates_for(%type{} = event, data) when is_map_key(event, :state) or type in @own_entries,
+  def updates_for(%type{} = event, data) when type in @state_changes or type in @own_entries,
     do: own(data[:item], event) ++ child(data[:item], event, data[:parent])
 
   def updates_for(_event, _data), do: []

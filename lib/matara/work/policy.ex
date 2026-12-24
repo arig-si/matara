@@ -22,6 +22,8 @@ defmodule Matara.Work.Policy do
     read_input: "read the input Files of it.",
     create_repository: "create a Repository on it.",
     raise_blocker: "raise a Blocker on it.",
+    upsert_work_parts: "change the Work Parts of it.",
+    list_work_parts: "list the Work Parts of it.",
     read_worker_view: "read the Worker's view of it.",
     read_wake: "read the wake of it."
   }

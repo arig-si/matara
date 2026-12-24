@@ -25,7 +25,8 @@ defmodule Matara.Work.Supervisor do
         EventStore.subscriber_spec(Projections.Inbox.projection()),
         EventStore.subscriber_spec(Projections.History.projection()),
         EventStore.subscriber_spec(Projections.WorkItems.projection()),
-        EventStore.subscriber_spec(Projections.WorkOrders.projection())
+        EventStore.subscriber_spec(Projections.WorkOrders.projection()),
+        EventStore.subscriber_spec(Projections.WorkParts.projection())
       ]
     end
   end

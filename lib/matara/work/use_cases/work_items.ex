@@ -329,7 +329,7 @@ defmodule Matara.Work.UseCases.WorkItems do
          do: {:ok, item}
   end
 
-  defp authorize_item(scope, action, work_item_id) do
+  def authorize_item(scope, action, work_item_id) do
     with {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
          :ok <- Bodyguard.permit(Work, action, scope, item),
          do: {:ok, item}

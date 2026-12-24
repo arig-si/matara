@@ -85,6 +85,10 @@ defmodule Matara.Work do
   defdelegate act(scope, work_item_id, action, attrs), to: UseCases.WorkItems
   defdelegate acted_work_item(work_item_id), to: UseCases.WorkItems
 
+  defdelegate upsert_work_parts(scope, work_item_id, attrs), to: UseCases.WorkParts
+  defdelegate list_work_parts(scope, work_item_id), to: UseCases.WorkParts
+  defdelegate await_work_parts(work_order_id, version), to: UseCases.Subscriptions
+
   defdelegate list_unread_entries(scope, work_item_id), to: UseCases.Inbox
   defdelegate mark_entries_read(scope, work_item_id, position), to: UseCases.Inbox
   defdelegate read_inbox(scope, work_item_id), to: UseCases.Inbox
