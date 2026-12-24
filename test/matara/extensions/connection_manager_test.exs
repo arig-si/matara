@@ -7,6 +7,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.Extensions
+  alias Matara.Extensions.Announcement
   alias Matara.Extensions.Extension
   alias Matara.Extensions.Supervisor, as: ExtensionsSupervisor
   alias MataraWeb.ScriptedExtension
@@ -115,13 +116,13 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     assert Extensions.healthy?(ctx.connection_manager)
 
     assert Extensions.connected(ctx.connection_manager) == [
-             %{
+             %Announcement{
                identifier: @identifier,
                hooks: ["workbench/prepare"],
                events: ["workbench/destroyed"],
                depends_on: [],
                title: @identifier,
-               settings_path: nil
+               ui: %Announcement.Ui{settings: nil}
              }
            ]
   end
@@ -132,7 +133,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
 
     healthy(ctx, %{"title" => "Clone", "ui" => %{"settings" => "/settings"}})
 
-    assert [%{title: "Clone", settings_path: "/settings"}] =
+    assert [%{title: "Clone", ui: %{settings: "/settings"}}] =
              Extensions.connected(ctx.connection_manager)
   end
 

@@ -423,7 +423,8 @@ An Extension MAY serve HTTP next to its WebSocket, at the host and port of its `
 A signed-in user's browser reaches it through Matara, so the Extension needs no published port of its own.
 The Extension declares no routes.
 
-A request for `/ext/<identifier>/<rest>`, with any method, is sent to `<rest>`, and the query string, as a [path](#paths).
+A `GET` or `HEAD` request for `/ext/<identifier>/<rest>` is sent to `<rest>`, and the query string, as a [path](#paths).
+A `HEAD` request is sent as `GET`.
 Matara passes the status, headers and body of the answer back to the browser.
 It does not follow redirects; the browser gets them as they are.
 
@@ -451,43 +452,35 @@ Matara adds these headers:
 | `Matara-User-Role` | `owner`, `admin`, `member` or `viewer` |
 | `Matara-Base-Url` | The public address of the Extension Routes, such as `https://matara.example.com/ext/com.example.clone/` |
 
-Matara removes the browser's `Cookie`, `Authorization`, `X-CSRF-Token` and `Matara-*` headers, also those written with `_` for `-`, and hop-by-hop headers.
+Matara removes the browser's `Cookie`, `Authorization` and `Matara-*` headers, and hop-by-hop headers.
 
 Rules:
 
 - The Extension MUST refuse a request without its key.
 - The Extension MUST check `Matara-User-Role` in every route a user may reach.
   A request with `Matara-User-Id` comes from a user's browser, one without it from Matara itself.
-- A request from a browser that is not `GET`, `HEAD` or `OPTIONS` needs Matara's CSRF token, in the `x-csrf-token` header or the `_csrf_token` form field, as any form in Matara does.
-  The body reaches the Extension as it was sent, the `_csrf_token` field included.
+- The Extension MUST NOT read the `Matara-*` headers under other spellings, such as with `_` for `-`.
 
 ### Answers
 
-Matara removes hop-by-hop headers and the headers that would act on all of Matara's address:
-`Accept-CH`, `Alt-Svc`, `Clear-Site-Data`, `Critical-CH`, `Expect-CT`, `NEL`, `Origin-Agent-Cluster`, `Public-Key-Pins`, `Public-Key-Pins-Report-Only`, `Report-To`, `Reporting-Endpoints`, `Service-Worker-Allowed`, `Set-Cookie`, `Set-Cookie2` and `Strict-Transport-Security`.
-A header Matara already set on the answer stays Matara's, `Cache-Control` among them: every answer is `max-age=0, private, must-revalidate`.
-Matara adds this to every answer:
+Matara removes `Set-Cookie` and hop-by-hop headers, and adds this to every answer:
 
 ```http
 Content-Security-Policy: sandbox allow-forms allow-top-navigation
 ```
 
 A page of an Extension therefore runs no script and has an origin of its own.
-It cannot send a form back to the Extension Routes, since it has neither the CSRF token nor, in the browser, the user's session on such a request.
 
-Matara answers itself, without calling the Extension:
+Matara answers itself:
 
 | Case | Answer |
 | --- | --- |
 | The user is not signed in | Redirect to log-in |
-| A change without the CSRF token | `403` |
-| The method is `TRACE`, `TRACK` or `CONNECT` | `405` |
+| Any other method than `GET` and `HEAD` | `405` |
 | No such Extension, or it is disabled | `404` |
-| The path has a `.` or `..` segment, or an empty segment before or in `<identifier>` | `404` |
-| The request body is over 1 MiB | `413` |
+| The path has a `.` or `..` segment | `404` |
 | The Extension is not connected, or the request to it fails | `502` |
-| The body of the answer is over 10 MiB | `502` |
-| The Extension has not answered in full after 30 seconds | `504` |
+| The Extension does not answer within 30 seconds | `504` |
 
 ## Keeping the connection open
 

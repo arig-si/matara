@@ -42,8 +42,6 @@ defmodule MataraWeb.ScriptedExtension do
   end
 
   defp answer_http(conn, owner, http) do
-    {:ok, body, conn} = Plug.Conn.read_body(conn, length: 2_000_000)
-
     send(
       owner,
       {:extension_request,
@@ -51,8 +49,7 @@ defmodule MataraWeb.ScriptedExtension do
          method: conn.method,
          path: conn.request_path,
          query: conn.query_string,
-         headers: conn.req_headers,
-         body: body
+         headers: conn.req_headers
        }}
     )
 
