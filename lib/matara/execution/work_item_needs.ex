@@ -14,10 +14,10 @@ defmodule Matara.Execution.WorkItemNeeds do
   end
 
   def fetch(work_item_id) do
-    with {:ok, item} <- fetch_item(work_item_id),
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          :ok <- running(item),
          :ok <- unblocked(item),
-         {:ok, station} <- fetch_station(item) do
+         {:ok, station} <- Revisions.fetch_runtime_station(Scope.system(), item.station_id) do
       floor_id = Revisions.station_launch_details([item.station_id])[item.station_id].floor_id
 
       {:ok,
@@ -31,24 +31,13 @@ defmodule Matara.Execution.WorkItemNeeds do
          harness: Station.harness_name(station),
          settings: Station.harness_settings(station)
        }}
-    end
-  end
-
-  defp fetch_item(work_item_id) do
-    case Work.fetch_work_item(work_item_id) do
-      {:ok, item} -> {:ok, item}
+    else
       {:error, :not_found} -> :unwanted
+      :unwanted -> :unwanted
     end
   end
 
   defp running(item), do: if(Work.work_item_ended?(item), do: :unwanted, else: :ok)
 
   defp unblocked(item), do: if(Work.work_item_blocked?(item.id), do: :unwanted, else: :ok)
-
-  defp fetch_station(item) do
-    case Revisions.fetch_runtime_station(Scope.system(), item.station_id) do
-      {:ok, station} -> {:ok, station}
-      {:error, :not_found} -> {:later, "the Station of the Work Item is not readable yet"}
-    end
-  end
 end

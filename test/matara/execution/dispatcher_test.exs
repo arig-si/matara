@@ -17,7 +17,6 @@ defmodule Matara.Execution.DispatcherTest do
   alias Matara.Ids
   alias Matara.Work
   alias Matara.Work.Projections
-  alias Matara.Work.Views.WorkItem
   alias Matara.WorkFixtures
   alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedExtension
@@ -211,18 +210,6 @@ defmodule Matara.Execution.DispatcherTest do
     after
       :sys.resume(ctx.options.dispatcher)
     end
-  end
-
-  test "a Work Item that is asked about again keeps one retry timer", ctx do
-    id = work_item(ctx.provider)
-    Repo.update_all(where(WorkItem, id: ^id), set: [station_id: Ecto.UUID.generate()])
-
-    for _ask <- 1..5, do: Execution.ensure_work_item(id, ctx.options)
-    Dispatcher.settle(ctx.options)
-
-    assert %{^id => timer} = :sys.get_state(ctx.options.dispatcher).timers
-    assert is_reference(timer)
-    assert map_size(:sys.get_state(ctx.options.dispatcher).timers) == 1
   end
 
   test "a provider whose offers are not known yet is told apart from one with none", ctx do
