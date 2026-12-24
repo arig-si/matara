@@ -1,4 +1,4 @@
-defmodule Matara.Extensions.HubTest do
+defmodule Matara.Extensions.ConnectionManagerTest do
   use Matara.DataCase, async: true
 
   import ExUnit.CaptureLog
@@ -36,18 +36,21 @@ defmodule Matara.Extensions.HubTest do
     }
   end
 
-  defp start_hub(options \\ []) do
-    hub = :"extensions_#{System.unique_integer([:positive])}"
-    Extensions.subscribe_to_faults(hub)
-    options = Keyword.merge([name: hub, callers: [self()], timings: @timings], options)
+  defp start_connection_manager(options \\ []) do
+    connection_manager = :"extensions_#{System.unique_integer([:positive])}"
+    Extensions.subscribe_to_faults(connection_manager)
+
+    options =
+      Keyword.merge([name: connection_manager, callers: [self()], timings: @timings], options)
+
     start_supervised!({ExtensionsSupervisor, options})
-    hub
+    connection_manager
   end
 
-  defp with_hub(ctx, options \\ []) do
-    hub = start_hub(options)
+  defp with_connection_manager(ctx, options \\ []) do
+    connection_manager = start_connection_manager(options)
     assert_faults([])
-    Map.put(ctx, :hub, hub)
+    Map.put(ctx, :connection_manager, connection_manager)
   end
 
   defp healthy(ctx, result \\ %{}) do
@@ -57,9 +60,9 @@ defmodule Matara.Extensions.HubTest do
     Map.put(ctx, :socket, socket)
   end
 
-  defp connection(hub, identifier) do
+  defp connection(connection_manager, identifier) do
     [{pid, _status}] =
-      Registry.select(Module.concat(hub, Registry), [
+      Registry.select(Module.concat(connection_manager, Registry), [
         {{{identifier, :_}, :"$1", :"$2"}, [], [{{:"$1", :"$2"}}]}
       ])
 
@@ -92,8 +95,8 @@ defmodule Matara.Extensions.HubTest do
   defp assert_faults(expected), do: assert_receive({:extension_faults, ^expected}, 2_000)
 
   test "dials with the key, initializes and is healthy", ctx do
-    ctx = with_hub(ctx)
-    assert Extensions.healthy?(ctx.hub)
+    ctx = with_connection_manager(ctx)
+    assert Extensions.healthy?(ctx.connection_manager)
     key = register(ctx)
 
     assert_receive {:extension_upgrade, "/matara", ["Bearer " <> ^key]}, 2_000
@@ -101,7 +104,7 @@ defmodule Matara.Extensions.HubTest do
 
     assert %{"jsonrpc" => "2.0", "params" => %{"protocolVersion" => 1}} = request
     assert_faults([@unavailable])
-    refute Extensions.healthy?(ctx.hub)
+    refute Extensions.healthy?(ctx.connection_manager)
 
     ScriptedExtension.answer_initialize(socket, request, %{
       "hooks" => ["workbench/prepare"],
@@ -109,9 +112,9 @@ defmodule Matara.Extensions.HubTest do
     })
 
     assert_faults([])
-    assert Extensions.healthy?(ctx.hub)
+    assert Extensions.healthy?(ctx.connection_manager)
 
-    assert Extensions.connected(ctx.hub) == [
+    assert Extensions.connected(ctx.connection_manager) == [
              %{
                identifier: @identifier,
                hooks: ["workbench/prepare"],
@@ -122,7 +125,7 @@ defmodule Matara.Extensions.HubTest do
   end
 
   test "sends a request and gives its result or error", ctx do
-    ctx = with_hub(ctx)
+    ctx = with_connection_manager(ctx)
     register(ctx)
     {socket, request} = connect()
     ScriptedExtension.answer_initialize(socket, request)
@@ -130,7 +133,9 @@ defmodule Matara.Extensions.HubTest do
     assert_faults([])
 
     task =
-      Task.async(fn -> Extensions.request(@identifier, "x/y", %{a: 1}, 2_000, ctx.hub) end)
+      Task.async(fn ->
+        Extensions.request(@identifier, "x/y", %{a: 1}, 2_000, ctx.connection_manager)
+      end)
 
     assert_receive {:from_matara, ^socket,
                     %{"method" => "x/y", "id" => id, "params" => %{"a" => 1}}}
@@ -138,7 +143,11 @@ defmodule Matara.Extensions.HubTest do
     ScriptedExtension.push(socket, %{"jsonrpc" => "2.0", "id" => id, "result" => %{"b" => 2}})
     assert Task.await(task) == {:ok, %{"b" => 2}}
 
-    task = Task.async(fn -> Extensions.request(@identifier, "x/y", %{}, 2_000, ctx.hub) end)
+    task =
+      Task.async(fn ->
+        Extensions.request(@identifier, "x/y", %{}, 2_000, ctx.connection_manager)
+      end)
+
     assert_receive {:from_matara, ^socket, %{"method" => "x/y", "id" => id}}
 
     ScriptedExtension.push(socket, %{
@@ -148,9 +157,11 @@ defmodule Matara.Extensions.HubTest do
     })
 
     assert {:error, %Error{code: -1, message: "no"}} = Task.await(task)
-    assert Extensions.request(@identifier, "x/y", %{}, 20, ctx.hub) == {:error, :timeout}
 
-    assert Extensions.request("com.example.none", "x/y", %{}, 20, ctx.hub) ==
+    assert Extensions.request(@identifier, "x/y", %{}, 20, ctx.connection_manager) ==
+             {:error, :timeout}
+
+    assert Extensions.request("com.example.none", "x/y", %{}, 20, ctx.connection_manager) ==
              {:error, :not_connected}
 
     ScriptedExtension.push(socket, %{"jsonrpc" => "2.0", "id" => 9, "method" => "x/z"})
@@ -158,7 +169,7 @@ defmodule Matara.Extensions.HubTest do
   end
 
   test "connects again after a lost connection", ctx do
-    ctx = with_hub(ctx)
+    ctx = with_connection_manager(ctx)
     register(ctx)
     {socket, request} = connect()
     ScriptedExtension.answer_initialize(socket, request)
@@ -179,7 +190,7 @@ defmodule Matara.Extensions.HubTest do
   end
 
   test "names the unknown names an Extension asks for", ctx do
-    ctx = with_hub(ctx)
+    ctx = with_connection_manager(ctx)
     register(ctx)
     {socket, request} = connect()
 
@@ -201,7 +212,7 @@ defmodule Matara.Extensions.HubTest do
   end
 
   test "closes the connection of a replaced or deleted registration", ctx do
-    ctx = with_hub(ctx)
+    ctx = with_connection_manager(ctx)
     register(ctx)
     {socket, request} = connect()
     ScriptedExtension.answer_initialize(socket, request)
@@ -215,11 +226,11 @@ defmodule Matara.Extensions.HubTest do
     extension = Extensions.get_extension!(ctx.owner, @identifier)
     {:ok, _} = Extensions.delete_extension(ctx.owner, extension)
     assert_receive {:extension_closed, ^socket}, 2_000
-    assert Extensions.connected(ctx.hub) == []
+    assert Extensions.connected(ctx.connection_manager) == []
   end
 
   test "an Extension that cannot be reached is unavailable", ctx do
-    ctx = with_hub(ctx)
+    ctx = with_connection_manager(ctx)
     identifier = "com.example.unreached"
     text = "Extension #{identifier} is unavailable"
 
@@ -235,16 +246,16 @@ defmodule Matara.Extensions.HubTest do
 
   test "connects to the registered Extensions when it starts", ctx do
     register(ctx)
-    hub = start_hub()
+    connection_manager = start_connection_manager()
 
     assert_faults([@unavailable])
-    ctx = healthy(Map.put(ctx, :hub, hub))
-    assert [%{identifier: @identifier}] = Extensions.connected(ctx.hub)
+    ctx = healthy(Map.put(ctx, :connection_manager, connection_manager))
+    assert [%{identifier: @identifier}] = Extensions.connected(ctx.connection_manager)
   end
 
   test "retries at once, then waits twice as long each time, also on 401", ctx do
     url = ScriptedExtension.start!(status: 401)
-    ctx = with_hub(ctx, timings: @slow_retries)
+    ctx = with_connection_manager(ctx, timings: @slow_retries)
 
     capture_log(fn ->
       register(%{ctx | url: url})
@@ -256,11 +267,11 @@ defmodule Matara.Extensions.HubTest do
       assert fourth - third >= 290
     end)
 
-    refute Extensions.healthy?(ctx.hub)
+    refute Extensions.healthy?(ctx.connection_manager)
   end
 
   test "keeps backing off while an Extension answers initialize and drops", ctx do
-    ctx = with_hub(ctx, timings: @slow_retries)
+    ctx = with_connection_manager(ctx, timings: @slow_retries)
     register(ctx)
 
     capture_log(fn ->
@@ -281,7 +292,7 @@ defmodule Matara.Extensions.HubTest do
   end
 
   test "starts the waits over once a connection has stayed up", ctx do
-    ctx = with_hub(ctx, timings: [stable: 50] ++ @slow_retries)
+    ctx = with_connection_manager(ctx, timings: [stable: 50] ++ @slow_retries)
     register(ctx)
 
     capture_log(fn ->
@@ -299,7 +310,7 @@ defmodule Matara.Extensions.HubTest do
   end
 
   test "closes and retries when initialize is refused", ctx do
-    ctx = with_hub(ctx)
+    ctx = with_connection_manager(ctx)
     register(ctx)
     {socket, %{"id" => id}} = connect()
 
@@ -314,7 +325,7 @@ defmodule Matara.Extensions.HubTest do
       connect()
     end)
 
-    refute Extensions.healthy?(ctx.hub)
+    refute Extensions.healthy?(ctx.connection_manager)
   end
 
   test "an Extension registered before it had a websocket_url is unavailable" do
@@ -327,18 +338,18 @@ defmodule Matara.Extensions.HubTest do
 
     log =
       capture_log(fn ->
-        hub = start_hub()
+        connection_manager = start_connection_manager()
         assert_faults([@unavailable])
         Process.sleep(100)
-        refute Extensions.healthy?(hub)
-        assert Registry.count(Module.concat(hub, Registry)) == 0
+        refute Extensions.healthy?(connection_manager)
+        assert Registry.count(Module.concat(connection_manager, Registry)) == 0
       end)
 
     assert log =~ @unavailable
   end
 
   test "a crashed connection comes back without touching the others", ctx do
-    ctx = with_hub(ctx)
+    ctx = with_connection_manager(ctx)
     register(ctx)
     ctx = healthy(ctx)
     other = "com.example.other"
@@ -347,8 +358,8 @@ defmodule Matara.Extensions.HubTest do
     ScriptedExtension.answer_initialize(other_socket, request)
     assert_faults(["Extension #{other} is unavailable"])
     assert_faults([])
-    crashing = connection(ctx.hub, @identifier)
-    kept = connection(ctx.hub, other)
+    crashing = connection(ctx.connection_manager, @identifier)
+    kept = connection(ctx.connection_manager, other)
     refute inspect(:sys.get_state(crashing), limit: :infinity) =~ "Bearer"
 
     log =
@@ -359,34 +370,37 @@ defmodule Matara.Extensions.HubTest do
       end)
 
     assert log =~ "The connection with Extension #{@identifier} crashed: :killed"
-    assert connection(ctx.hub, other) == kept
+    assert connection(ctx.connection_manager, other) == kept
     refute_received {:extension_closed, ^other_socket}
   end
 
   test "keeps the key out of what can be inspected", ctx do
-    ctx = with_hub(ctx)
+    ctx = with_connection_manager(ctx)
     key = register(ctx)
     ctx = healthy(ctx)
 
-    state = :sys.get_state(connection(ctx.hub, @identifier))
+    state = :sys.get_state(connection(ctx.connection_manager, @identifier))
     refute inspect(state, limit: :infinity, printable_limit: :infinity) =~ key
 
-    refute inspect(:sys.get_state(ctx.hub), limit: :infinity, printable_limit: :infinity) =~ key
+    refute inspect(:sys.get_state(ctx.connection_manager),
+             limit: :infinity,
+             printable_limit: :infinity
+           ) =~ key
   end
 
-  test "a restarted Hub finds the connections it left", ctx do
-    ctx = with_hub(ctx)
+  test "a restarted ConnectionManager finds the connections it left", ctx do
+    ctx = with_connection_manager(ctx)
     register(ctx)
     ctx = healthy(ctx)
-    hub = Process.whereis(ctx.hub)
-    kept = connection(ctx.hub, @identifier)
+    connection_manager = Process.whereis(ctx.connection_manager)
+    kept = connection(ctx.connection_manager, @identifier)
 
-    Process.exit(hub, :kill)
-    wait_until(fn -> Process.whereis(ctx.hub) not in [nil, hub] end)
-    :sys.get_state(ctx.hub)
+    Process.exit(connection_manager, :kill)
+    wait_until(fn -> Process.whereis(ctx.connection_manager) not in [nil, connection_manager] end)
+    :sys.get_state(ctx.connection_manager)
 
-    assert Extensions.healthy?(ctx.hub)
-    assert connection(ctx.hub, @identifier) == kept
+    assert Extensions.healthy?(ctx.connection_manager)
+    assert connection(ctx.connection_manager, @identifier) == kept
     socket = ctx.socket
     refute_received {:extension_closed, ^socket}
   end
@@ -403,9 +417,9 @@ defmodule Matara.Extensions.HubTest do
 
     log =
       capture_log(fn ->
-        hub = start_hub(read: read)
-        assert Extensions.faults(hub) == [@unread]
-        refute Extensions.healthy?(hub)
+        connection_manager = start_connection_manager(read: read)
+        assert Extensions.faults(connection_manager) == [@unread]
+        refute Extensions.healthy?(connection_manager)
         assert_receive {:extension_faults, [@unavailable]}, 3_000
       end)
 
@@ -413,14 +427,14 @@ defmodule Matara.Extensions.HubTest do
     assert log =~ "no database"
   end
 
-  test "without a Hub the Extensions are not healthy and say why" do
+  test "without a ConnectionManager the Extensions are not healthy and say why" do
     refute Extensions.healthy?(:extensions_not_started)
     assert Extensions.faults(:extensions_not_started) == [@unread]
   end
 
   test "hands an Extension's request to the handler of its method", ctx do
     handlers = Map.new(~w(echo/say echo/refuse echo/crash), &{&1, Echo})
-    ctx = with_hub(ctx, handlers: handlers)
+    ctx = with_connection_manager(ctx, handlers: handlers)
     register(ctx)
     %{socket: socket} = healthy(ctx)
 
@@ -449,26 +463,26 @@ defmodule Matara.Extensions.HubTest do
   end
 
   test "sends a notification to a connected Extension", ctx do
-    ctx = with_hub(ctx)
+    ctx = with_connection_manager(ctx)
     register(ctx)
     %{socket: socket} = healthy(ctx)
 
-    assert Extensions.notify(@identifier, "x/happened", %{a: 1}, ctx.hub) == :ok
+    assert Extensions.notify(@identifier, "x/happened", %{a: 1}, ctx.connection_manager) == :ok
     assert_receive {:from_matara, ^socket, %{"method" => "x/happened"} = message}
     refute Map.has_key?(message, "id")
 
-    assert Extensions.notify("com.example.none", "x/happened", %{}, ctx.hub) ==
+    assert Extensions.notify("com.example.none", "x/happened", %{}, ctx.connection_manager) ==
              {:error, :not_connected}
   end
 
   test "sending a notification does not wait for the connection", ctx do
-    ctx = with_hub(ctx)
+    ctx = with_connection_manager(ctx)
     register(ctx)
     %{socket: socket} = healthy(ctx)
-    connection = :ets.lookup_element(ctx.hub, :connections, 2)[@identifier]
+    connection = :ets.lookup_element(ctx.connection_manager, :connections, 2)[@identifier]
 
     :sys.suspend(connection)
-    assert Extensions.notify(@identifier, "x/happened", %{}, ctx.hub) == :ok
+    assert Extensions.notify(@identifier, "x/happened", %{}, ctx.connection_manager) == :ok
     :sys.resume(connection)
 
     assert_receive {:from_matara, ^socket, %{"method" => "x/happened"}}

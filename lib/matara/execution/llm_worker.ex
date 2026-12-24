@@ -379,8 +379,13 @@ defmodule Matara.Execution.LlmWorker do
          :setting_up,
          %Data{steps: [%{action: {:prepare, identifier, params}} = step | rest]} = data
        ) do
-    %{tasks: tasks, extensions: hub} = data.options
-    task = Task.Supervisor.async_nolink(tasks, fn -> Setup.prepare(identifier, params, hub) end)
+    %{tasks: tasks, extensions: connection_manager} = data.options
+
+    task =
+      Task.Supervisor.async_nolink(tasks, fn ->
+        Setup.prepare(identifier, params, connection_manager)
+      end)
+
     data = %{data | steps: [%{step | task: task.pid} | rest]}
 
     issue(data, :prepare, fn -> {:ok, task.ref} end)
