@@ -34,6 +34,7 @@ defmodule Matara.ExtensionsTest do
     test "with an invalid websocket_url returns an error", %{owner: owner} do
       for url <- [
             nil,
+            "",
             "wss://",
             "ws:///matara",
             "https://tickets.example",
@@ -48,6 +49,13 @@ defmodule Matara.ExtensionsTest do
         assert %{websocket_url: ["must be a ws:// or wss:// URL with a host"]} =
                  errors_on(changeset)
       end
+    end
+
+    test "without a websocket_url returns an error", %{owner: owner} do
+      assert {:error, changeset} = Extensions.register(owner, @identifier, %{})
+
+      assert %{websocket_url: ["must be a ws:// or wss:// URL with a host"]} =
+               errors_on(changeset)
     end
 
     test "replaces the key on each registration", %{owner: owner} do
