@@ -54,7 +54,7 @@ defmodule Matara.Planning.WorkPart do
     with :ok <- check_known(work_parts), do: check_loops(work_parts)
   end
 
-  def check_done_or_cancelled(work_parts) do
+  def check_all_ended(work_parts) do
     case for work_part <- work_parts, work_part.state in @open_states, do: work_part.key do
       [] ->
         :ok

@@ -213,7 +213,7 @@ defmodule Matara.CrossContext do
   end
 
   defp check_work_parts(scope, item_id, "return"),
-    do: Planning.check_work_parts_done_or_cancelled(scope, item_id)
+    do: Planning.check_all_work_parts_ended(scope, item_id)
 
   defp check_work_parts(_scope, _item_id, _action), do: :ok
 

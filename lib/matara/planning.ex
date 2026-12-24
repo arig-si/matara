@@ -33,10 +33,10 @@ defmodule Matara.Planning do
   def upsert_work_parts(%Scope{}, _work_item_id, _attrs),
     do: Input.invalid_input(:parts, "must be an array of at most #{@upsert_limit} parts")
 
-  def check_work_parts_done_or_cancelled(scope, work_item_id) do
+  def check_all_work_parts_ended(scope, work_item_id) do
     with {:ok, %{state: "in_work"} = item} <- Work.fetch_work_item(work_item_id),
          true <- Work.worker?(item, scope) do
-      item.id |> work_parts() |> WorkPart.check_done_or_cancelled()
+      item.id |> work_parts() |> WorkPart.check_all_ended()
     else
       _left_to_work -> :ok
     end

@@ -21,7 +21,7 @@ defmodule Matara.PlanningTest do
 
   defp summary(work_parts), do: Enum.map(work_parts, &{&1.key, &1.title, &1.state, &1.depends_on})
 
-  defp check(scope, ctx), do: Planning.check_work_parts_done_or_cancelled(scope, ctx.root)
+  defp check(scope, ctx), do: Planning.check_all_work_parts_ended(scope, ctx.root)
 
   describe "upsert_work_parts/3" do
     test "creates parts and changes only the fields given", ctx do
@@ -161,7 +161,7 @@ defmodule Matara.PlanningTest do
     end
   end
 
-  describe "check_work_parts_done_or_cancelled/2" do
+  describe "check_all_work_parts_ended/2" do
     test "names the parts that are planned or started", ctx do
       in_work(ctx)
       assert check(ctx.supplier, ctx) == :ok
@@ -202,7 +202,7 @@ defmodule Matara.PlanningTest do
       assert {:error, {:rule, _}} = check(ctx.supplier, ctx)
       assert check(ctx.member, ctx) == :ok
 
-      assert Planning.check_work_parts_done_or_cancelled(ctx.supplier, missing_work_item_id()) ==
+      assert Planning.check_all_work_parts_ended(ctx.supplier, missing_work_item_id()) ==
                :ok
     end
   end
