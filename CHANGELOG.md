@@ -28,6 +28,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Turn an Extension off without deleting it (#457)
 - Offer timers to Extensions (#450)
 - Describe workbench/exec in the Workbench Provider protocol (#447)
 - Run Work Items on Workbenches that providers offer (#440)
