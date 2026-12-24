@@ -77,7 +77,7 @@ number and whether the turn finished in the Work Item's home volume. Codex
 keeps its native history under `MATARUNNER_HOME/codex/<item-id>`.
 
 A replacement with the same home and work volumes uses `session/resume`,
-reapplies the Profile and continues the turn count. After an interrupted turn
+continues the turn count. After an interrupted turn
 it asks the agent to read its Work Item and inbox before continuing. Between
 turns it returns to inbox handling. A missing checkpoint or a harness report
 that the saved conversation is missing starts a fresh session. Other resume
@@ -154,14 +154,11 @@ Subtract the Work Item's `push_back_count` from the Revision's `handoff_rounds` 
 rounds remaining. The Floor name is current. The wake stream carries the inbox count.
 
 - The Station has `id,revision_id,group_id,name,title,job,prompt,position,skills,
-  extensions,setup,profiles,mcp_server_names`. The server names follow declaration
+  extensions,setup,mcp_server_names`. The server names follow declaration
   order. `setup` is a script string or null. The runner uses it on initial assignment
   and keeps it out of model input. Only the Runner of a Work Item reads its Station.
-- The selected Profile is the one in the Station's `profiles` named by the Work Item's
-  `profile`, or none when that is null. Reading the Station fails when the selected
-  Profile's stored `harness_settings` are no longer supported.
 - `/runner/stations` lists the allowed destinations in position and ID order. Each has
-  `id,name,title,job,profiles`. Their profiles have no `harness_settings`.
+  `id,name,title,job`.
 - Work Item `attachments` entries have `label` and either `url` or `file_sha256`. For a
   File, request `/worker/v1/attachments/{file_sha256}` from the configured Matara
   origin with the item bearer and redirects disabled. Check the SHA-256 before writing
@@ -187,7 +184,7 @@ during setup.
 Cancellation or shutdown stops and reaps the setup process group.
 
 The setup shell and local Codex and Claude Code harnesses and tool shells
-receive these values. These values take precedence over Profile environment.
+receive these values.
 
 | Variable | Source |
 | --- | --- |
@@ -458,28 +455,7 @@ Use the same item bearer as for `matara`.
 For Claude Code, append an HTTP entry to both `session/new` and
 `session/resume` with the item bearer in the private Authorization
 header. For Codex, generate a native `[mcp_servers.crm]` table with that
-URL and `bearer_token_env_var = "MATARA_TOKEN"`. The following Codex Profile settings apply to the `crm` server.
-
-```json
-{
-  "mcp_approvals": {
-    "crm": {
-      "default_tools_approval_mode": "prompt",
-      "tools": {
-        "lookup": {"approval_mode": "approve"}
-      }
-    }
-  }
-}
-```
-
-The server-level default and each named tool's approval mode use Codex's
-native `auto`, `writes`, `prompt` or `approve` values. The default and
-the tools map are optional. Each named tool requires an `approval_mode`.
-The built-in `matara` entry retains its `approve` default. Harness
-permission requests still use the approval callbacks above. Station
-declarations are supported for Codex and Claude Code. A Station with
-any `remote-acp` Profile cannot declare external MCP servers.
+URL and `bearer_token_env_var = "MATARA_TOKEN"`.
 
 Matara serves GET, POST and DELETE on the declared server route. The
 item bearer selects the Station in the Work Order's frozen Revision.

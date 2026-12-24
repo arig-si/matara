@@ -219,14 +219,12 @@ defmodule Matara.Work.UseCases.WorkOrders do
              Revisions.freeze_for_order(scope, params.floor_id, params.revision_id),
            :ok <- Revisions.check_extension_references(revision_id),
            :ok <- Revisions.check_secret_references(floor_id, revision_id),
-           {:ok, profile} <- Revisions.select_profile(revision_id, station_id, params.profile),
            {:ok, attachments} <- UseCases.Attachments.floor_references(floor_id, entries) do
         {:ok,
          params
          |> Map.merge(%{
            floor_id: floor_id,
            revision_id: revision_id,
-           profile: profile,
            attachments: attachments
          })
          |> Map.put(:station_id, station_id)}

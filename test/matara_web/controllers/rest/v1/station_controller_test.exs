@@ -12,16 +12,7 @@ defmodule MataraWeb.Rest.V1.StationControllerTest do
   }
   @create_attrs %{
     "name" => "sales",
-    "mcp_servers" => [@crm],
-    "profiles" => [
-      %{
-        "name" => "codex",
-        "harness" => "codex",
-        "model" => "example",
-        "when" => "By default",
-        "recommended" => true
-      }
-    ]
+    "mcp_servers" => [@crm]
   }
   @update_attrs %{"job" => "Clerk"}
   @invalid_attrs %{"name" => nil, "mcp_servers" => nil}

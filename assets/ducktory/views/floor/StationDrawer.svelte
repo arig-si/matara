@@ -6,14 +6,13 @@
     job: string | null
     root: boolean
     group: string
-    profiles: { name: string; harness: string; model: string }[]
     skills: string[]
   }
 </script>
 
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { Badge, BlockStack, Card, CardSection, Drawer, DrawerContent, DrawerTitle, Fact, Facts, InlineStack, SecondaryText } from '../../design-system'
+  import { Badge, BlockStack, CardSection, Drawer, DrawerContent, DrawerTitle, InlineStack, SecondaryText } from '../../design-system'
 
   let { station, onClose }: { station: Station | null; onClose: () => void } = $props()
 
@@ -40,19 +39,6 @@
 
         <CardSection title="Job" text={shown.job ?? undefined}>
           {#if !shown.job}<SecondaryText>No job</SecondaryText>{/if}
-        </CardSection>
-
-        <CardSection title="Profiles">
-          {#each shown.profiles as profile (profile.name)}
-            <Card title={profile.name}>
-              <Facts>
-                <Fact label="Harness" value={profile.harness} />
-                <Fact label="Model" value={profile.model} />
-              </Facts>
-            </Card>
-          {:else}
-            <SecondaryText>No Profiles</SecondaryText>
-          {/each}
         </CardSection>
 
         <CardSection title="Skills">

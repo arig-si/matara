@@ -25,7 +25,7 @@ defmodule Matara.Work.UseCases.WorkerViews do
   defp view(scope, item) do
     item = Repo.preload(item, [:request_text, :acceptance_text, :commitment_text, :result_text])
 
-    with {:ok, config} <- Revisions.agent_configuration(scope, item.station_id, item.profile) do
+    with {:ok, config} <- Revisions.agent_configuration(scope, item.station_id) do
       {:ok,
        Map.merge(
          %{
@@ -45,9 +45,7 @@ defmodule Matara.Work.UseCases.WorkerViews do
            attachments: attachments(config.floor_id, item.id),
            unread: unread_count(item.id),
            station: config.station,
-           profile: config.profile,
-           stations:
-             Enum.map(config.stations, &Map.take(&1, [:id, :name, :title, :job, :profiles]))
+           stations: Enum.map(config.stations, &Map.take(&1, [:id, :name, :title, :job]))
          },
          customer(item)
        )}

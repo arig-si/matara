@@ -2496,15 +2496,6 @@ components:
         id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
         job: ""
         name: a
-        profiles:
-          - cost_hint: ""
-            effort: ""
-            harness: a
-            harness_settings: {}
-            model: a
-            name: a
-            recommended: false
-            when: a
         title: ""
       properties:
         id:
@@ -2519,10 +2510,6 @@ components:
           minLength: 1
           pattern: ^[a-z][a-z0-9-]*$
           type: string
-        profiles:
-          items:
-            $ref: "#/components/schemas/Profile"
-          type: array
         title:
           maxLength: 200
           nullable: true
@@ -2533,7 +2520,6 @@ components:
         - name
         - title
         - job
-        - profiles
       title: HandoffDestinationResponse
       type: object
       x-order:
@@ -2541,7 +2527,6 @@ components:
         - name
         - title
         - job
-        - profiles
     IssuedToken:
       additionalProperties: false
       description: A bearer credential as its issue returns it.
@@ -2564,69 +2549,6 @@ components:
       x-order:
         - id
         - token
-    Profile:
-      additionalProperties: false
-      description: A way a Station's agent can run.
-      example:
-        cost_hint: ""
-        effort: ""
-        harness: a
-        harness_settings: {}
-        model: a
-        name: a
-        recommended: false
-        when: a
-      properties:
-        cost_hint:
-          maxLength: 200
-          nullable: true
-          type: string
-        effort:
-          maxLength: 32
-          nullable: true
-          type: string
-        harness:
-          maxLength: 64
-          minLength: 1
-          type: string
-        harness_settings:
-          description: Opaque JSON object of up to 65,536 bytes.
-          type: object
-        model:
-          maxLength: 200
-          minLength: 1
-          type: string
-        name:
-          maxLength: 64
-          minLength: 1
-          pattern: ^[a-z][a-z0-9-]*$
-          type: string
-        recommended:
-          type: boolean
-        when:
-          maxLength: 500
-          minLength: 1
-          type: string
-      readOnly: true
-      required:
-        - name
-        - harness
-        - model
-        - when
-        - effort
-        - cost_hint
-        - recommended
-      title: ProfileResponse
-      type: object
-      x-order:
-        - name
-        - harness
-        - model
-        - when
-        - effort
-        - cost_hint
-        - recommended
-        - harness_settings
     Revision:
       additionalProperties: false
       description: A version of a Floor's configuration.
@@ -2962,15 +2884,6 @@ components:
           - a
         name: a
         position: 0
-        profiles:
-          - cost_hint: ""
-            effort: ""
-            harness: a
-            harness_settings: {}
-            model: a
-            name: a
-            recommended: false
-            when: a
         prompt: ""
         revision_id: ""
         setup: ""
@@ -2987,7 +2900,7 @@ components:
         extensions:
           additionalProperties:
             type: object
-          description: Opaque JSON objects keyed by Extension identifier. Each key must satisfy the ExtensionIdentifier schema. Replaces the whole map on update. Unsupported with any remote-acp Profile except to clear existing data.
+          description: Opaque JSON objects keyed by Extension identifier. Each key must satisfy the ExtensionIdentifier schema. Replaces the whole map on update.
           type: object
         group_id:
           format: uuid
@@ -3016,10 +2929,6 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           type: integer
-        profiles:
-          items:
-            $ref: "#/components/schemas/Profile"
-          type: array
         prompt:
           maxLength: 10000
           nullable: true
@@ -3028,7 +2937,7 @@ components:
           pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         setup:
-          description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Matara runs it in the Workbench before the agent starts.
+          description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Matara runs it in the Workbench before the agent starts.
           nullable: true
           type: string
         skills:
@@ -3118,7 +3027,6 @@ components:
         - skills
         - extensions
         - setup
-        - profiles
         - worker
         - mcp_server_names
       title: RuntimeStationResponse
@@ -3135,7 +3043,6 @@ components:
         - skills
         - extensions
         - setup
-        - profiles
         - worker
         - mcp_server_names
     StationSetup:
@@ -3268,7 +3175,6 @@ components:
         id: ""
         own_spend_nano: 0
         parent_id: ""
-        profile: ""
         push_back_count: 0
         request: a
         result: ""
@@ -3327,11 +3233,6 @@ components:
           nullable: true
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
-        profile:
-          maxLength: 64
-          nullable: true
-          pattern: ^[a-z][a-z0-9-]*$
-          type: string
         push_back_count:
           format: int64
           maximum: 9223372036854775807
@@ -3389,7 +3290,6 @@ components:
         - customer_station_id
         - title
         - acceptance
-        - profile
         - budget_nano
         - own_spend_nano
         - spent_nano
@@ -3413,7 +3313,6 @@ components:
         - customer_station_id
         - title
         - acceptance
-        - profile
         - budget_nano
         - own_spend_nano
         - spent_nano

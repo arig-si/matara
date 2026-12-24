@@ -152,7 +152,7 @@ defmodule Matara.Work.CodecTest do
     end
   end
 
-  test "stores references to attachments and the profile change, and loads them back" do
+  test "stores references to attachments, and loads them back" do
     ids = %{work_order_id: Ids.new_work_order_id(), work_item_id: Ids.new_work_item_id()}
 
     attachments = [

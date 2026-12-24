@@ -1,5 +1,5 @@
 defmodule MataraWeb.WorkItemMcp.Tools.CreateWorkItem do
-  @moduledoc "Create a child Work Item for a Station you send to, using your budget. Without a profile, the supplier's recommended Profile is used. Returns the new Work Item; keep its id as work_item_id for the tools that act on it."
+  @moduledoc "Create a child Work Item for a Station you send to, using your budget. Returns the new Work Item; keep its id as work_item_id for the tools that act on it."
 
   use Anubis.Server.Component, type: :tool
 
@@ -33,10 +33,6 @@ defmodule MataraWeb.WorkItemMcp.Tools.CreateWorkItem do
       max: 9_223_372_036_854_775_807,
       description:
         "Positive budget in nanodollars (1 USD is 1 billion), taken from your own budget."
-
-    field :profile, :string,
-      regex: ~r/^[a-z][a-z0-9-]{0,63}$/,
-      description: "Name of a Profile of the supplier. Defaults to its recommended Profile."
 
     embeds_many :attachments,
       description:

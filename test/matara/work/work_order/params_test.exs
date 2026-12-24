@@ -28,7 +28,6 @@ defmodule Matara.Work.WorkOrder.ParamsTest do
                 title: "Delivery",
                 request: "Prepare the delivery",
                 acceptance: nil,
-                profile: nil,
                 budget_nano: 100
               }} = Params.submit_work_order(attrs)
 
@@ -161,7 +160,6 @@ defmodule Matara.Work.WorkOrder.ParamsTest do
                 title: "Packing",
                 request: "Pack the delivery",
                 acceptance: nil,
-                profile: nil,
                 budget_nano: 40,
                 supplier: "packer",
                 supplying_station_id: nil

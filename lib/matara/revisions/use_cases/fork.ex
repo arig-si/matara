@@ -30,8 +30,7 @@ defmodule Matara.Revisions.UseCases.Fork do
       next_number = Repo.aggregate(revisions, :max, :number) + 1
       fork = struct(Revision, Map.put(config, :number, next_number))
 
-      with :ok <- UseCases.Profiles.validate_revision_profiles(source.id),
-           {:ok, fork} <- Repo.insert(fork),
+      with {:ok, fork} <- Repo.insert(fork),
            :ok <- UseCases.Skills.copy_skills(source.id, fork.id) do
         clone_topology(source.id, fork.id)
         {:ok, revision_projection(fork)}
@@ -67,7 +66,6 @@ defmodule Matara.Revisions.UseCases.Fork do
             Map.merge(fields, %{
               revision_id: fork_id,
               group_id: Map.fetch!(group_ids, station.group_id),
-              profiles: Enum.map(station.profiles, &%{&1 | id: nil}),
               worker: station.worker
             })
           )

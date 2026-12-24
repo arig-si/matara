@@ -1,5 +1,5 @@
 defmodule MataraWeb.WorkItemMcp.Tools.Stations do
-  @moduledoc "List the Stations you send to, with their Profiles. Use a station name as the supplier of create_work_item."
+  @moduledoc "List the Stations you send to. Use a station name as the supplier of create_work_item."
 
   use Anubis.Server.Component, type: :tool
 

@@ -30,10 +30,6 @@ defmodule MataraWeb.CustomerMcp.Tools.CreateWorkOrder do
       description:
         "Id (rev_...) of a Revision on this Floor. Defaults to the Floor default Revision."
 
-    field :profile, :string,
-      regex: ~r/^[a-z][a-z0-9-]{0,63}$/,
-      description: "Root Station Profile name. Defaults to the recommended Profile when present."
-
     field :acceptance, :string,
       description: "Criteria for accepting the result. Maximum 100000 grapheme clusters."
 

@@ -40,7 +40,6 @@ defmodule Matara.Work.WorkOrderTest do
       title: "Delivery",
       request_text_id: Ecto.UUID.generate(),
       acceptance_text_id: nil,
-      profile: "default",
       budget_nano: 100,
       root_work_item_id: Ids.new_work_item_id(),
       submitted_by_user_id: Ecto.UUID.generate(),
@@ -71,7 +70,6 @@ defmodule Matara.Work.WorkOrderTest do
             title: "Delivery",
             request: "Prepare the delivery",
             acceptance: "Delivered",
-            profile: "default",
             budget_nano: 100,
             root_work_item_id: root,
             submitted_by_user_id: Ecto.UUID.generate()
@@ -163,7 +161,6 @@ defmodule Matara.Work.WorkOrderTest do
             title: "Delivery",
             request: "Prepare the delivery",
             acceptance: "Delivered",
-            profile: "default",
             budget_nano: 100,
             root_work_item_id: root,
             submitted_by_user_id: Ecto.UUID.generate()
@@ -189,7 +186,6 @@ defmodule Matara.Work.WorkOrderTest do
         title: "Packing",
         request: "Pack the delivery",
         acceptance: nil,
-        profile: "default",
         budget_nano: 40
       },
       edits
@@ -225,7 +221,6 @@ defmodule Matara.Work.WorkOrderTest do
             title: "Delivery",
             request: "Prepare the delivery",
             acceptance: "Delivered",
-            profile: "default",
             budget_nano: 100,
             root_work_item_id: root,
             submitted_by_user_id: Ecto.UUID.generate()
@@ -251,7 +246,6 @@ defmodule Matara.Work.WorkOrderTest do
       title: "Packing",
       request: "Pack the delivery",
       acceptance: nil,
-      profile: "default",
       budget_nano: budget
     }
   end
@@ -299,7 +293,6 @@ defmodule Matara.Work.WorkOrderTest do
             title: "Delivery",
             request: "Prepare the delivery",
             acceptance: "Delivered",
-            profile: "default",
             budget_nano: 100,
             root_work_item_id: parent,
             submitted_by_user_id: Ecto.UUID.generate()
@@ -319,7 +312,6 @@ defmodule Matara.Work.WorkOrderTest do
         title: "Packing",
         request: "Pack the delivery",
         acceptance: nil,
-        profile: "default",
         budget_nano: 40
       })
 
@@ -424,7 +416,6 @@ defmodule Matara.Work.WorkOrderTest do
             title: "Delivery",
             request: "Prepare the delivery",
             acceptance: "Delivered",
-            profile: "default",
             budget_nano: 100,
             root_work_item_id: root,
             submitted_by_user_id: submitted_by
@@ -445,7 +436,6 @@ defmodule Matara.Work.WorkOrderTest do
         title: "Packing",
         request: "Pack the delivery",
         acceptance: nil,
-        profile: "default",
         budget_nano: 40
       })
 
@@ -505,7 +495,6 @@ defmodule Matara.Work.WorkOrderTest do
             title: "Delivery",
             request: "Prepare the delivery",
             acceptance: nil,
-            profile: "default",
             budget_nano: 100,
             root_work_item_id: root,
             submitted_by_user_id: Ecto.UUID.generate(),
@@ -552,7 +541,6 @@ defmodule Matara.Work.WorkOrderTest do
                   title: "Delivery",
                   request_text_id: ^request,
                   acceptance_text_id: nil,
-                  profile: "default",
                   budget_nano: 100,
                   created_at: ~U[2026-12-21 10:00:00.000000Z]
                 }
@@ -779,7 +767,6 @@ defmodule Matara.Work.WorkOrderTest do
                   title: "Packing",
                   request_text_id: ^request,
                   acceptance_text_id: nil,
-                  profile: "default",
                   budget_nano: 40
                 }
               ], work_order} = act(ctx.work_order, :create_child_work_item, params)

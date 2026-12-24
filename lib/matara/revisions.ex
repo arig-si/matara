@@ -24,8 +24,6 @@ defmodule Matara.Revisions do
   defdelegate revision_counts(floor_ids), to: UseCases.Revisions
   defdelegate station_counts(revision_ids), to: UseCases.Stations
 
-  defdelegate select_profile(revision_id, station_id, name), to: UseCases.Profiles
-
   defdelegate create_first_revision(scope, floor), to: UseCases.Revisions
   defdelegate get_revision!(scope, id), to: UseCases.Revisions
   defdelegate fetch_revision(scope, id), to: UseCases.Revisions
@@ -53,9 +51,8 @@ defmodule Matara.Revisions do
   defdelegate delete_station(scope, station), to: UseCases.Stations
   defdelegate list_extension_references(scope, revision_id, page), to: UseCases.Stations
   defdelegate list_secret_references(scope, revision_id, page), to: UseCases.Stations
-  defdelegate agent_configuration(scope, station_id, profile_name), to: UseCases.Stations
+  defdelegate agent_configuration(scope, station_id), to: UseCases.Stations
   defdelegate fetch_runtime_station(scope, id), to: UseCases.Stations
-  defdelegate fetch_runner_station(scope, station_id, profile_name), to: UseCases.Stations
   defdelegate list_handoff_destinations(scope, station_id), to: UseCases.Stations
   defdelegate station_mcp_server(scope, station_id, name), to: UseCases.Stations
 

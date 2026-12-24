@@ -79,7 +79,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       job: nil,
       root: false,
       group: "pond",
-      profiles: [],
       skills: []
     }
 
@@ -88,7 +87,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     dialog = html |> LazyHTML.from_fragment() |> LazyHTML.query(~s([role="dialog"]))
     text = LazyHTML.text(dialog)
 
-    for shown <- ["Group", "Job", "No job", "Profiles", "No Profiles", "Skills", "No Skills"] do
+    for shown <- ["Group", "Job", "No job", "Skills", "No Skills"] do
       assert text =~ shown
     end
   end
@@ -127,7 +126,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       job: nil,
       root: false,
       group: "pond",
-      profiles: [],
       skills: []
     }
 
@@ -248,7 +246,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       job: "Plan the delivery.",
       root: true,
       group: "pond",
-      profiles: [%{name: "default", harness: "codex", model: "gpt-6.2-sol"}],
       skills: ["playbook"]
     }
 
@@ -257,7 +254,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     dialog = html |> LazyHTML.from_fragment() |> LazyHTML.query(~s([role="dialog"]))
     text = LazyHTML.text(dialog)
 
-    for shown <- ["Team Lead", "Plan the delivery.", "codex", "gpt-6.2-sol", "playbook"] do
+    for shown <- ["Team Lead", "Plan the delivery.", "playbook"] do
       assert text =~ shown
     end
   end

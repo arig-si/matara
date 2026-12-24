@@ -31,21 +31,12 @@ defmodule Matara.Revisions.UseCases.Contents do
          stations:
            revision.id
            |> Queries.Stations.revision_stations()
-           |> Repo.all()
-           |> Enum.map(&station_view/1),
+           |> Repo.all(),
          skills: skill_names(revision.id),
          secret_references: secret_references(revision),
          extension_references: Repo.all(Queries.Stations.extension_reference_status(revision.id))
        }}
     end
-  end
-
-  defp station_view(station) do
-    profiles =
-      for profile <- station.profiles,
-          do: Map.take(profile, [:name, :harness, :model, :recommended])
-
-    %{station | profiles: profiles}
   end
 
   defp skill_names(revision_id) do

@@ -46,16 +46,7 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
              resource(token, :post, "/revisions/#{fork}/stations", %{
                "name" => "root",
                "group_id" => top,
-               "skills" => ["playbook"],
-               "profiles" => [
-                 %{
-                   "name" => "standard",
-                   "model" => "sol",
-                   "when" => "Normal work",
-                   "harness" => "codex",
-                   "recommended" => true
-                 }
-               ]
+               "skills" => ["playbook"]
              })
 
     assert %{"data" => [%{"root_station_id" => ^station}]} =
@@ -79,7 +70,7 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
                "budget_nano" => 100
              })
 
-    assert %{"station_id" => ^station, "profile" => "standard"} =
+    assert %{"station_id" => ^station} =
              resource(token, :get, "/items/#{root}", %{})
 
     assert %{"errors" => %{"revision" => ["is frozen"]}} =

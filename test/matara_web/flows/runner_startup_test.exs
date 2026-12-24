@@ -17,16 +17,7 @@ defmodule MataraWeb.Flows.RunnerStartupTest do
       resource(owner, :post, "/revisions/#{revision}/stations", %{
         "group_id" => group,
         "name" => "build",
-        "prompt" => "Build the change.",
-        "profiles" => [
-          %{
-            "name" => "default",
-            "harness" => "codex",
-            "model" => "example",
-            "when" => "By default",
-            "recommended" => true
-          }
-        ]
+        "prompt" => "Build the change."
       })
 
     resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
@@ -67,8 +58,7 @@ defmodule MataraWeb.Flows.RunnerStartupTest do
              "id" => ^station,
              "setup" => nil,
              "prompt" => "Build the change.",
-             "mcp_server_names" => [],
-             "profiles" => [%{"name" => "default", "harness_settings" => %{}}]
+             "mcp_server_names" => []
            } = runtime_resource(runner, :get, "/runner/station")
 
     assert [] = runtime_resource(runner, :get, "/runner/stations")

@@ -33,7 +33,7 @@ defmodule Matara.Runtime.UseCases.Runs do
 
   def fetch_runner_station(scope, work_item_id) do
     with {:ok, item} <- Work.fetch_work_item(work_item_id),
-         do: Revisions.fetch_runner_station(scope, item.station_id, item.profile)
+         do: Revisions.fetch_runtime_station(scope, item.station_id)
   end
 
   def list_runner_handoff_destinations(scope, work_item_id) do

@@ -3,13 +3,10 @@ defmodule Matara.Revisions.MCPServers do
 
   alias Matara.Configuration
 
-  @harnesses ~w(codex claude_code claude-code)
   @field_token ~r/\A[!#$%&'*+.^_`|~0-9A-Za-z-]+\z/
   @controlled_headers ~w(host content-length connection keep-alive proxy-connection
                          proxy-authenticate proxy-authorization te trailer transfer-encoding
                          upgrade mcp-session-id mcp-protocol-version)
-
-  def supported_harness?(harness), do: harness in @harnesses
 
   def normalize(servers) when is_list(servers) do
     servers

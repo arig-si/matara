@@ -16,7 +16,6 @@ defmodule Matara.Work.Events.WorkItemCreated do
     field :title, :string
     field :request_text_id, Ecto.UUID
     field :acceptance_text_id, Ecto.UUID
-    field :profile, :string
     field :budget_nano, :integer
     field :state, Ecto.Enum, values: WorkItemState.values()
     field :created_at, :utc_datetime_usec

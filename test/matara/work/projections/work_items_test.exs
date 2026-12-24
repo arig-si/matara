@@ -37,7 +37,6 @@ defmodule Matara.Work.Projections.WorkItemsTest do
       title: "Delivery",
       request_text_id: request,
       acceptance_text_id: acceptance,
-      profile: "default",
       budget_nano: 100,
       state: :in_handoff,
       created_at: ~U[2026-12-21 10:00:00.000000Z]
@@ -53,7 +52,6 @@ defmodule Matara.Work.Projections.WorkItemsTest do
              title: "Delivery",
              request_text_id: ^request,
              acceptance_text_id: ^acceptance,
-             profile: "default",
              budget_nano: 100,
              created_at: ~U[2026-12-21 10:00:00.000000Z],
              state_changed_at: ~U[2026-12-21 10:00:00.000000Z]

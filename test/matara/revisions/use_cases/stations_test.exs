@@ -30,8 +30,7 @@ defmodule Matara.Revisions.UseCases.StationsTest do
       attrs: %{
         "revision_id" => revision,
         "group_id" => group.id,
-        "name" => "sales",
-        "profiles" => [profile("codex", true)]
+        "name" => "sales"
       }
     }
   end
@@ -141,76 +140,6 @@ defmodule Matara.Revisions.UseCases.StationsTest do
   end
 
   describe "create_station/2" do
-    test "with invalid harness settings names the invalid field", ctx do
-      profile = fn harness, settings ->
-        %{
-          "name" => String.replace(harness, "_", "-"),
-          "model" => "example",
-          "when" => "By default",
-          "harness" => harness,
-          "recommended" => harness == "codex",
-          "harness_settings" => settings
-        }
-      end
-
-      claude = %{
-        "mode" => "default",
-        "settings_json" => %{"permissions" => %{"allow" => ["mcp__matara__*"]}}
-      }
-
-      approvals = %{
-        "default_tools_approval_mode" => "prompt",
-        "tools" => %{"lookup" => %{"approval_mode" => "approve"}}
-      }
-
-      codex = %{
-        "mode" => "permission-profile:container",
-        "mcp_approvals" => %{"crm" => approvals}
-      }
-
-      attrs = fn profiles ->
-        Map.merge(ctx.attrs, %{
-          "profiles" => profiles,
-          "mcp_servers" => [%{"name" => "crm", "url" => "http://host.docker.internal:8787/mcp"}]
-        })
-      end
-
-      for {harness, invalid, field} <- [
-            {"claude_code", %{"mode" => "manual"}, "mode"},
-            {"claude_code", %{"settings_json" => []}, "settings_json"},
-            {"codex", %{"mode" => "default"}, "mode"},
-            {"codex", %{"mcp_servers" => %{}}, "mcp_servers"},
-            {"codex", %{"mcp_approvals" => %{"matara" => approvals}}, "mcp_approvals.matara"},
-            {"codex", %{"mcp_approvals" => %{"undeclared" => approvals}},
-             "mcp_approvals.undeclared"},
-            {"codex", put_in(codex, ["mcp_approvals", "crm", "url"], "http://example.test"),
-             "mcp_approvals.crm.url"},
-            {"codex", put_in(codex, ["mcp_approvals", "crm", "tools", "lookup"], %{}),
-             "mcp_approvals.crm.tools.lookup.approval_mode"},
-            {"codex",
-             put_in(codex, ["mcp_approvals", "crm", "tools", "lookup", "approval_mode"], "ask"),
-             "mcp_approvals.crm.tools.lookup.approval_mode"}
-          ] do
-        assert {:error, changeset} =
-                 Revisions.create_station(
-                   ctx.owner,
-                   attrs.([%{profile.(harness, invalid) | "recommended" => true}])
-                 )
-
-        assert [message] = profile_errors(changeset)
-        assert String.starts_with?(message, "harness_settings #{field} ")
-      end
-
-      assert {:ok, station} =
-               Revisions.create_station(
-                 ctx.owner,
-                 attrs.([profile.("claude_code", claude), profile.("codex", codex)])
-               )
-
-      assert %{"claude_code" => ^claude, "codex" => ^codex} =
-               Map.new(station.profiles, &{to_string(&1.harness), &1.harness_settings})
-    end
-
     test "with invalid MCP server declarations names the indexed field without header values",
          ctx do
       for {servers, field} <- [
@@ -254,52 +183,6 @@ defmodule Matara.Revisions.UseCases.StationsTest do
     end
   end
 
-  describe "update_station/3" do
-    test "validates the final Profiles and MCP servers together", ctx do
-      servers = [@crm]
-      approvals = %{"mcp_approvals" => %{"crm" => %{"default_tools_approval_mode" => "prompt"}}}
-      codex = Map.put(profile("codex", true), "harness_settings", approvals)
-      claude = profile("claude-code", false)
-      remote = profile("remote-acp", false)
-      attrs = Map.merge(ctx.attrs, %{"mcp_servers" => servers, "profiles" => [codex, claude]})
-
-      assert {:ok, station} = Revisions.create_station(ctx.owner, attrs)
-      assert {:ok, station} = Revisions.update_station(ctx.owner, station, %{"skills" => []})
-      assert [%{"name" => "crm"}] = station.mcp_servers
-
-      assert {:error, changeset} =
-               Revisions.update_station(ctx.owner, station, %{"profiles" => [codex, remote]})
-
-      assert %{mcp_servers: [message]} = errors_on(changeset)
-      assert message =~ "remote-acp"
-
-      assert {:error, changeset} =
-               Revisions.update_station(ctx.owner, station, %{"mcp_servers" => []})
-
-      assert %{profiles: [message]} = errors_on(changeset)
-      assert message =~ "mcp_approvals.crm"
-
-      assert {:ok, station} =
-               Revisions.update_station(ctx.owner, station, %{
-                 "mcp_servers" => [],
-                 "profiles" => [%{remote | "recommended" => true}]
-               })
-
-      assert {:error, changeset} =
-               Revisions.update_station(ctx.owner, station, %{"mcp_servers" => servers})
-
-      assert %{mcp_servers: [_]} = errors_on(changeset)
-
-      assert {:error, changeset} =
-               Revisions.update_station(ctx.owner, station, %{
-                 "mcp_servers" => servers,
-                 "profiles" => [profile("other", true)]
-               })
-
-      assert %{mcp_servers: [_]} = errors_on(changeset)
-    end
-  end
-
   describe "update_station/3 with Extensions and setup" do
     setup ctx do
       attrs = Map.merge(ctx.attrs, %{"extensions" => @extensions, "setup" => @setup})
@@ -315,29 +198,6 @@ defmodule Matara.Revisions.UseCases.StationsTest do
 
       assert {:ok, %{data: [%{extensions: @extensions, setup: @setup}]}} =
                Revisions.list_stations(ctx.owner, fork.id, %{})
-    end
-
-    test "refuses them with an effective remote Profile until they are cleared", ctx do
-      mixed = [profile("codex", true), profile("remote-acp", false)]
-
-      assert {:error, changeset} =
-               Revisions.update_station(ctx.owner, ctx.station, %{"profiles" => mixed})
-
-      assert %{extensions: [_], setup: [_]} = errors_on(changeset)
-
-      assert {:ok, %{extensions: extensions, setup: nil} = station} =
-               Revisions.update_station(ctx.owner, ctx.station, %{
-                 "profiles" => mixed,
-                 "extensions" => %{},
-                 "setup" => nil
-               })
-
-      assert extensions == %{}
-
-      assert {:error, changeset} =
-               Revisions.update_station(ctx.owner, station, %{"extensions" => %{}, "setup" => ""})
-
-      assert %{extensions: [_], setup: [_]} = errors_on(changeset)
     end
 
     test "with invalid declarations returns an error", ctx do
@@ -393,8 +253,7 @@ defmodule Matara.Revisions.UseCases.StationsTest do
   describe "a frozen Revision" do
     setup ctx do
       second = %{"name" => "another", "url" => "https://example.test?first=1"}
-      codex = Map.put(profile("codex", true), "harness_settings", %{"mode" => "agent"})
-      attrs = Map.merge(ctx.attrs, %{"mcp_servers" => [@crm, second], "profiles" => [codex]})
+      attrs = Map.put(ctx.attrs, "mcp_servers", [@crm, second])
       {:ok, station} = Revisions.create_station(ctx.owner, attrs)
 
       {:ok, _} =
@@ -435,33 +294,9 @@ defmodule Matara.Revisions.UseCases.StationsTest do
       refute group.id == ctx.attrs["group_id"]
       assert group.root_station_id == copy.id
       assert copy.mcp_servers == ctx.station.mcp_servers
-      assert [%{harness_settings: %{"mode" => "agent"}}] = copy.profiles
 
       assert {:ok, %{data: [%{name: "crm-token"}]}} =
                Revisions.list_secret_references(ctx.owner, fork.id, %{})
-    end
-  end
-
-  describe "a Station with stored unsupported harness settings" do
-    setup ctx do
-      codex = Map.put(profile("codex", true), "harness_settings", %{"mode" => "agent"})
-      {:ok, station} = Revisions.create_station(ctx.owner, %{ctx.attrs | "profiles" => [codex]})
-      %{station: unsupported_settings_fixture(station.id), codex: codex}
-    end
-
-    test "cannot be read, forked or changed until its Profiles are replaced", ctx do
-      revision = ctx.attrs["revision_id"]
-
-      assert {:error, _} = Revisions.list_stations(ctx.owner, revision, %{})
-      assert {:error, _} = Revisions.fork_revision(ctx.owner, revision)
-      assert {:error, _} = Revisions.update_station(ctx.owner, ctx.station, %{"title" => "Sales"})
-
-      assert {:ok, station} =
-               Revisions.update_station(ctx.owner, ctx.station, %{"profiles" => [ctx.codex]})
-
-      assert [%{harness_settings: %{"mode" => "agent"}}] = station.profiles
-      assert {:ok, %{data: [_]}} = Revisions.list_stations(ctx.owner, revision, %{})
-      assert {:ok, %{number: 2}} = Revisions.fork_revision(ctx.owner, revision)
     end
   end
 
@@ -502,22 +337,5 @@ defmodule Matara.Revisions.UseCases.StationsTest do
 
       assert error.reason == {:error, {:forbidden, "Only a user can read a Station."}}
     end
-  end
-
-  defp profile_errors(changeset) do
-    Enum.flat_map(errors_on(changeset).profiles, fn
-      %{harness_settings: messages} -> Enum.map(messages, &("harness_settings " <> &1))
-      message -> [message]
-    end)
-  end
-
-  defp profile(harness, recommended) do
-    %{
-      "name" => harness,
-      "harness" => harness,
-      "model" => "example",
-      "when" => "By default",
-      "recommended" => recommended
-    }
   end
 end

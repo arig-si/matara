@@ -66,13 +66,6 @@ The same rule applies to literal header values.
 Use `matara floor secret status FLOOR` to check the Default Revision's
 references before submitting a Work Order.
 
-Station declarations support Codex and Claude Code. Floor load rejects
-the `mcp_servers` field on a Station with any `remote-acp` Profile.
-Codex approvals for external servers use `harness_settings.mcp_approvals`,
-keyed by the declared name. The built-in `matara` server stays allowed.
-A Codex Profile with `harness_settings.mcp_servers` fails validation, including
-when the Profile is already stored. To repair an editable Revision, update the
-Station's Profiles with settings that omit that key.
 [Runner API](docs/runner-api.md)
 
 ### Declare Extensions and setup for a Station
@@ -97,10 +90,6 @@ value is a JSON-compatible map. Matara preserves its contents in Revision
 forks and Floor exports. A Station update that includes `extensions` replaces
 the map. Set it to `{}` to clear existing declarations. Set `setup` to `null`
 to remove a script. An empty string declares a no-op script.
-
-These declarations are available to Codex and Claude Code. A Station with
-any `remote-acp` Profile must omit both fields. An update can clear existing
-declarations while switching to a `remote-acp` Profile.
 
 Setup happens in each new Workbench before its agent starts. The Extensions that
 asked to prepare it go first, then Matara runs the script there with `sh -s`.

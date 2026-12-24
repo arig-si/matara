@@ -278,39 +278,6 @@ defmodule Matara.Runtime.UseCases.RunsTest do
       assert station.mcp_server_names == []
       assert Map.has_key?(station, :setup)
     end
-
-    test "refuses a Station with stored unsupported harness settings", ctx do
-      {:ok, floor} = CrossContext.create_floor(ctx.owner, %{"name" => "Runner profiles"})
-      {:ok, %{data: [group]}} = Revisions.list_groups(ctx.owner, floor.default_revision_id, %{})
-
-      {:ok, station} =
-        ByID.create_station(ctx.owner, floor.default_revision_id, %{
-          "group_id" => group.id,
-          "name" => "lead",
-          "profiles" => [
-            %{
-              "name" => "codex",
-              "harness" => "codex",
-              "model" => "example",
-              "when" => "By default",
-              "recommended" => true
-            }
-          ]
-        })
-
-      {:ok, submitted, _version} =
-        submit_work_order(ctx.member, %{
-          "floor_id" => floor.id,
-          "title" => "Launch",
-          "request" => "Run the task.",
-          "budget_nano" => 100
-        })
-
-      root = to_string(submitted.root_work_item_id)
-      unsupported_settings_fixture(station.id)
-
-      assert {:error, _} = Runtime.fetch_runner_station(worker_scope(root), root)
-    end
   end
 
   describe "list_runner_handoff_destinations/2" do
