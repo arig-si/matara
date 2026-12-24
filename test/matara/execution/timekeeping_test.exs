@@ -70,7 +70,7 @@ defmodule Matara.Execution.TimekeepingTest do
     Execution.ensure_work_item(id, ctx.options)
     Dispatcher.settle(ctx.options)
     assert [%{ended_at: nil} = wait] = lines(id, :workbench_wait)
-    assert {:ok, wait.reason} == Execution.explain_wait(@owner, id, ctx.options)
+    assert wait.reason == "no Workbench Provider offers a Workbench"
 
     Timesheets.subscribe_timesheets(@owner, work_order_id(id))
     Execution.ensure_work_item(id, ctx.options)

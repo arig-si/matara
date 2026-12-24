@@ -30,7 +30,6 @@ defmodule Matara.Execution.TreeConfig do
     :tasks,
     :workers,
     :dispatcher,
-    :waiting,
     :setup_drops,
     :mcp_server,
     :timings,
@@ -47,7 +46,6 @@ defmodule Matara.Execution.TreeConfig do
       tasks: Matara.Execution.TaskSupervisor,
       workers: Matara.Execution.WorkerSupervisor,
       dispatcher: Matara.Execution.Dispatcher,
-      waiting: :execution_waiting,
       setup_drops: :execution_setup_drops,
       mcp_server: Keyword.fetch!(config(), :mcp_server),
       timings: timings_from_env()

@@ -54,9 +54,6 @@ defmodule Matara.Execution.DispatcherTest do
     Execution.ensure_work_item(id, ctx.options)
     Dispatcher.settle(ctx.options)
 
-    assert {:ok, "Extensions are not healthy"} =
-             Execution.explain_wait(@owner, id, ctx.options)
-
     refute_received {:from_matara, "workbench/create", _}
     assert Work.get_work_item!(owner, id).blockers == []
 
@@ -195,60 +192,5 @@ defmodule Matara.Execution.DispatcherTest do
     Dispatcher.settle(ctx.options)
 
     assert :sys.get_state(ctx.options.dispatcher).releasing == %{}
-  end
-
-  test "explain_wait answers while the Dispatcher is busy", ctx do
-    id = work_item(ctx.provider)
-    Execution.ensure_work_item(id, ctx.options)
-    Dispatcher.settle(ctx.options)
-
-    :sys.suspend(ctx.options.dispatcher)
-
-    try do
-      assert {:ok, "no Workbench Provider offers a Workbench"} =
-               Execution.explain_wait(@owner, id, ctx.options)
-    after
-      :sys.resume(ctx.options.dispatcher)
-    end
-  end
-
-  test "a provider whose offers are not known yet is told apart from one with none", ctx do
-    id = work_item(ctx.provider)
-    Execution.ensure_work_item(id, ctx.options)
-
-    MataraWeb.ScriptedWorkbenchProvider.connect!(ctx.port, ctx.token,
-      script: %{
-        "offers/list" => fn _ ->
-          Process.sleep(400)
-          {:ok, %{"offers" => []}}
-        end
-      }
-    )
-
-    assert_receive {:workbench_provider, _, :connected}
-
-    assert eventually(fn ->
-             match?({:ok, "no Workbench Provider offers" <> _}, reason(ctx, id))
-           end)
-
-    assert {:ok, reason} = reason(ctx, id)
-    assert reason =~ "has not reported its offers yet"
-
-    assert eventually(fn ->
-             reason(ctx, id) == {:ok, "no Workbench Provider offers a Workbench"}
-           end)
-  end
-
-  defp reason(ctx, id) do
-    Dispatcher.settle(ctx.options)
-    Execution.explain_wait(@owner, id, ctx.options)
-  end
-
-  defp eventually(fun, tries \\ 100) do
-    cond do
-      fun.() -> true
-      tries == 0 -> false
-      true -> Process.sleep(20) && eventually(fun, tries - 1)
-    end
   end
 end

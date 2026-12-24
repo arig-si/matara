@@ -32,6 +32,7 @@ defmodule Matara.Execution.Dispatcher do
       offers: %{},
       unknown: MapSet.new(),
       needs_offer: %{},
+      wait_reasons: %{},
       preparing: %{},
       pending: MapSet.new(),
       monitors: %{},
@@ -69,19 +70,9 @@ defmodule Matara.Execution.Dispatcher do
 
   def settle(%TreeConfig{} = options), do: GenServer.call(options.dispatcher, :settle, :infinity)
 
-  def explain_wait(%TreeConfig{} = options, work_item_id) do
-    with tid when tid != :undefined <- :ets.whereis(options.waiting),
-         [{_id, reason}] <- :ets.lookup(tid, to_string(work_item_id)) do
-      {:ok, reason}
-    else
-      _unknown -> :error
-    end
-  end
-
   @impl true
   def init(%TreeConfig{} = options) do
     Process.put(:"$callers", options.callers)
-    :ets.new(options.waiting, [:named_table, :public, :set, read_concurrency: true])
     WorkbenchProviders.subscribe_to_workbench_providers()
     Extensions.subscribe_to_faults(options.extensions)
     schedule_tick(options)
@@ -287,11 +278,14 @@ defmodule Matara.Execution.Dispatcher do
   defp prepared(state, work_item_id, :unwanted), do: forget(state, work_item_id)
 
   defp forget(state, work_item_id) do
-    if :ets.take(state.options.waiting, work_item_id) != [],
+    if is_map_key(state.wait_reasons, work_item_id),
       do: Timekeeping.workbench_wait_ended(work_item_id)
 
-    drop_need(state, work_item_id)
+    state |> drop_reason(work_item_id) |> drop_need(work_item_id)
   end
+
+  defp drop_reason(state, work_item_id),
+    do: %{state | wait_reasons: Map.delete(state.wait_reasons, work_item_id)}
 
   defp drop_need(state, work_item_id) do
     %{
@@ -307,18 +301,19 @@ defmodule Matara.Execution.Dispatcher do
     if attempts > @max_attempts do
       forget(state, work_item_id)
     else
-      explain(state, need, reason)
-
       state
+      |> explain(need, reason)
       |> schedule(work_item_id, state.options.timings.wake_retry)
       |> Map.update!(:attempts, &Map.put(&1, work_item_id, attempts))
     end
   end
 
   defp explain(state, %{work_item_id: work_item_id} = need, reason) do
-    if :ets.lookup(state.options.waiting, work_item_id) != [{work_item_id, reason}] do
-      :ets.insert(state.options.waiting, {work_item_id, reason})
+    if state.wait_reasons[work_item_id] == reason do
+      state
+    else
       Timekeeping.workbench_wait_started(need.item.work_order_id, work_item_id, reason)
+      %{state | wait_reasons: Map.put(state.wait_reasons, work_item_id, reason)}
     end
   end
 
@@ -405,7 +400,7 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   defp wait(state, need, reason) do
-    explain(state, need, reason)
+    state = explain(state, need, reason)
     %{state | needs_offer: Map.put(state.needs_offer, need.work_item_id, need)}
   end
 
@@ -420,10 +415,9 @@ defmodule Matara.Execution.Dispatcher do
 
     case Workbenches.insert(attrs) do
       {:ok, workbench} ->
-        :ets.delete(state.options.waiting, need.work_item_id)
         Timekeeping.workbench_wait_ended(need.work_item_id)
         WorkItemEvents.publish(need.work_item_id, {:workbench_changed, workbench})
-        launch(state, need, workbench, false)
+        state |> drop_reason(need.work_item_id) |> launch(need, workbench, false)
 
       {:error, %Ecto.Changeset{}} ->
         forget(state, need.work_item_id)
@@ -464,19 +458,12 @@ defmodule Matara.Execution.Dispatcher do
     used = Workbenches.used()
     unknown = MapSet.to_list(state.unknown)
 
-    {state, ready} =
-      Enum.reduce(state.needs_offer, {state, []}, fn {work_item_id, need}, {state, ready} ->
-        case WorkbenchPlacement.select(need, state.offers, unknown, used) do
-          {:ok, _provider_id, _offer} ->
-            {state, [work_item_id | ready]}
-
-          {:error, reason} ->
-            explain(state, need, reason)
-            {state, ready}
-        end
-      end)
-
-    Enum.reduce(ready, state, &prepare(&2, &1))
+    Enum.reduce(state.needs_offer, state, fn {work_item_id, need}, state ->
+      case WorkbenchPlacement.select(need, state.offers, unknown, used) do
+        {:ok, _provider_id, _offer} -> prepare(state, work_item_id)
+        {:error, reason} -> explain(state, need, reason)
+      end
+    end)
   end
 
   defp cleaning_up?(state, pid),
