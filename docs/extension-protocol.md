@@ -262,7 +262,7 @@ Rules:
 - It goes only to the Extension that created the timer. It is not an Extension Hook and is not named in `hooks`.
 - The Extension answers within 60 seconds, so it MAY do its work before it answers.
 - A result ends the timer. A minute after sending it, Matara sends it again if it has no result: the Extension was not connected, answered with an error or did not answer. It does so each minute for an hour, then drops the timer and logs that. A timer may therefore arrive late, and may arrive more than once.
-- Destroying a Workbench cancels no timer. Deleting an Extension drops its timers.
+- Destroying a Workbench cancels no timer. Deleting an Extension drops its timers. One created at the very moment of the deletion may survive until its `at`; Matara then drops it without sending it.
 
 ### `timer/cancel`
 

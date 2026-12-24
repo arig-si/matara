@@ -44,23 +44,15 @@ defmodule Matara.Extensions.Timers do
   def cancel_all(identifier), do: cancel_jobs(%{identifier: identifier})
 
   defp create(identifier, %Timer{} = timer, received_at) do
-    fn ->
-      if registered_since_before?(identifier, received_at),
-        do: {:ok, schedule(identifier, timer)},
-        else: {:error, :not_registered}
-    end
-    |> Repo.transact()
-    |> case do
-      {:ok, timer_id} -> {:ok, %{"timerId" => timer_id}}
-      {:error, :not_registered} -> {:error, @internal_error, "Internal error"}
-    end
+    if registered_since_before?(identifier, received_at),
+      do: {:ok, %{"timerId" => schedule(identifier, timer)}},
+      else: {:error, @internal_error, "Internal error"}
   end
 
   defp registered_since_before?(identifier, time) do
     Repo.exists?(
       from extension in Extension,
-        where: extension.identifier == ^identifier and extension.registered_at <= ^time,
-        lock: "FOR SHARE"
+        where: extension.identifier == ^identifier and extension.registered_at <= ^time
     )
   end
 
