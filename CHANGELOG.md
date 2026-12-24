@@ -12,7 +12,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
-- Wake Execution when its read models are updated (#PRNUM)
+- Wake Execution when its read models are updated (#468)
 - Start Setup over when a provider connection is replaced (#454)
 - Block a Work Item when an Extension drops three times in a row while preparing its Workbench (#454)
 - Block a Work Item before Setup when its Station declares an Extension that is not registered (#454)
