@@ -17,7 +17,12 @@ defmodule Matara.Extensions.UiFragment do
   }
 
   def parse(fragment, identifier) do
-    with :ok <- check_bytes(fragment), do: read(fragment, identifier)
+    with :ok <- check_bytes(fragment),
+         {:ok, root} <- read(fragment) do
+      {:ok, check(root, :tags, identifier)}
+    end
+  catch
+    {:refused, reason} -> {:error, reason}
   end
 
   defp check_bytes(fragment) do
@@ -29,16 +34,16 @@ defmodule Matara.Extensions.UiFragment do
     end
   end
 
-  defp read(fragment, identifier) do
+  defp read(fragment) do
     options = [
       :disallow_entities,
       external_entities: :none,
-      event_fun: fn event, _location, state -> event(event, state, identifier) end,
+      event_fun: fn event, _location, state -> read_event(event, state) end,
       event_state: {[], nil}
     ]
 
     case :xmerl_sax_parser.stream(fragment, options) do
-      {:ok, {[], {_tag, _props, _children} = root}, rest} -> trailing(root, rest)
+      {:ok, {[], {_tag, _attributes, _children} = root}, rest} -> trailing(root, rest)
       {:refused, _location, reason, _end_tags, _state} -> {:error, reason}
       _error -> {:error, :not_well_formed}
     end
@@ -50,72 +55,76 @@ defmodule Matara.Extensions.UiFragment do
     if rest =~ ~r/\A[ \t\r\n]*\z/, do: {:ok, root}, else: {:error, :not_well_formed}
   end
 
-  defp event({:startElement, uri, name, {prefix, _local}, attributes}, {open, root}, identifier) do
+  defp read_event({:startElement, _uri, _local, name, attributes}, {open, root}) do
     if length(open) >= @max_depth, do: refuse(:too_deep)
-    if uri != [] or prefix != [], do: refuse(:unknown_tag)
 
-    tag = List.to_string(name)
-    spec = Map.get(@tags, tag) || refuse(:unknown_tag)
-    check_place(tag, open)
+    attributes =
+      for {_uri, prefix, local, value} <- attributes,
+          do: {qualified({prefix, local}), List.to_string(value)}
 
-    {[{tag, props(spec, attributes, identifier), []} | open], root}
+    {[{qualified(name), attributes, []} | open], root}
   end
 
-  defp event(
-         {:endElement, _uri, _name, _qualified},
-         {[{tag, props, children} | open], root},
-         _identifier
+  defp read_event(
+         {:endElement, _uri, _local, _name},
+         {[{tag, attributes, children} | open], root}
        ) do
-    node = {tag, props, Enum.reverse(children)}
+    element = {tag, attributes, Enum.reverse(children)}
 
     case open do
       [] ->
-        {[], node}
+        {[], element}
 
-      [{parent, parent_props, siblings} | rest] ->
-        {[{parent, parent_props, [node | siblings]} | rest], root}
+      [{parent, parent_attributes, siblings} | rest] ->
+        {[{parent, parent_attributes, [element | siblings]} | rest], root}
     end
   end
 
-  defp event({kind, characters}, {[{tag, props, children} | open], root}, _identifier)
-       when kind in [:characters, :ignorableWhitespace] do
-    text = List.to_string(characters)
+  defp read_event({kind, characters}, {[{tag, attributes, children} | open], root})
+       when kind in [:characters, :ignorableWhitespace],
+       do: {[{tag, attributes, append(children, List.to_string(characters))} | open], root}
 
-    cond do
-      @tags[tag].holds == :text -> {[{tag, props, append(children, text)} | open], root}
-      String.trim(text) == "" -> {[{tag, props, children} | open], root}
-      true -> refuse(:unexpected_text)
-    end
-  end
-
-  defp event({:processingInstruction, _target, _data}, _state, _identifier),
+  defp read_event({:processingInstruction, _target, _data}, _state),
     do: refuse(:processing_instruction)
 
-  defp event({:startPrefixMapping, _prefix, _uri}, _state, _identifier),
-    do: refuse(:unknown_attribute)
+  defp read_event({:startPrefixMapping, _prefix, _uri}, _state), do: refuse(:unknown_attribute)
+  defp read_event(_event, state), do: state
 
-  defp event(_event, state, _identifier), do: state
+  defp qualified({[], local}), do: List.to_string(local)
+  defp qualified({prefix, local}), do: "#{prefix}:#{local}"
 
-  defp append([previous | children], text), do: [previous <> text | children]
-  defp append([], text), do: [text]
+  defp append([previous | children], text) when is_binary(previous),
+    do: [previous <> text | children]
 
-  defp check_place("fact", [{"facts", _props, _children} | _open]), do: :ok
-  defp check_place("fact", _open), do: refuse(:unexpected_tag)
-  defp check_place(_tag, []), do: :ok
+  defp append(children, text), do: [text | children]
 
-  defp check_place(_tag, [{parent, _props, _children} | _open]) do
-    if @tags[parent].holds != :tags, do: refuse(:unexpected_tag)
+  defp check({tag, attributes, children}, parent_holds, identifier) do
+    spec = Map.get(@tags, tag) || refuse(:unknown_tag)
+
+    if tag == "fact" != (parent_holds == :facts), do: refuse(:unexpected_tag)
+
+    {tag, props(spec, attributes, identifier), children(spec.holds, children, identifier)}
+  end
+
+  defp children(:text, children, _identifier) do
+    if Enum.all?(children, &is_binary/1), do: children, else: refuse(:unexpected_tag)
+  end
+
+  defp children(holds, children, identifier) do
+    Enum.flat_map(children, fn
+      text when is_binary(text) ->
+        if String.trim(text) == "", do: [], else: refuse(:unexpected_text)
+
+      element ->
+        [check(element, holds, identifier)]
+    end)
   end
 
   defp props(spec, attributes, identifier) do
     props =
-      Map.new(attributes, fn {uri, prefix, name, value} ->
-        if uri != [] or prefix != [], do: refuse(:unknown_attribute)
-
-        name = List.to_string(name)
+      Map.new(attributes, fn {name, value} ->
         allowed = Map.get(spec.attributes, name) || refuse(:unknown_attribute)
-
-        {name, value(allowed, List.to_string(value), identifier)}
+        {name, value(allowed, value, identifier)}
       end)
 
     if Enum.all?(spec.required, &is_map_key(props, &1)),
