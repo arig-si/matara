@@ -562,6 +562,9 @@ defmodule Matara.Extensions.ConnectionManagerTest do
              %{"key" => "none", "secret" => false}
            ]
 
+    assert %{"error" => %{"code" => -32_602, "data" => %{"errors" => %{"key" => [_]}}}} =
+             ask.(9, "storage/get", %{"key" => ""})
+
     assert %{"result" => %{}} = ask.(7, "storage/delete", %{"key" => "app"})
     assert %{"result" => nil} = ask.(8, "storage/get", %{"key" => "app"})
   end

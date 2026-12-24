@@ -460,6 +460,7 @@ defmodule Matara.Extensions.Connection do
       case answer do
         {:ok, result} -> %Result{id: id, result: result}
         {:error, code, text} -> %Error{id: id, code: code, message: text}
+        {:error, code, text, data} -> %Error{id: id, code: code, message: text, data: data}
       end
 
     text = encode_answer(message)

@@ -3,34 +3,32 @@ defmodule Matara.Extensions.Storage do
 
   @behaviour Matara.Extensions.RequestHandler
 
+  import Ecto.Changeset, only: [add_error: 4, apply_action: 2, change: 2]
   import Ecto.Query
 
   alias Matara.Encryption
-  alias Matara.Extensions.Extension
   alias Matara.Extensions.Redacted
   alias Matara.Extensions.StorageEntry
-  alias Matara.Ids
+  alias Matara.Input
   alias Matara.Repo
 
   require Logger
 
   @salt "extension-storage:v1"
   @private_query [log: false, telemetry_event: nil]
-
-  @max_key_bytes 256
-  @max_value_bytes 65_536
   @max_keys 1_000
 
   @methods ~w(storage/set storage/get storage/delete storage/list)
-  @invalid_params -32_602
-  @internal_error {:error, -32_603, "Internal error"}
 
   def handlers, do: Map.new(@methods, &{&1, __MODULE__})
 
   @impl true
   def handle_request(identifier, method, params) do
-    with {:ok, result} <- handle(identifier, method, Redacted.reveal(params)),
-         do: {:ok, Redacted.wrap(result)}
+    case handle(identifier, method, Redacted.reveal(params)) do
+      {:ok, result} -> {:ok, Redacted.wrap(result)}
+      {:error, %Ecto.Changeset{} = changeset} -> invalid_params(changeset)
+      :error -> invalid_params()
+    end
   rescue
     error -> failed(identifier, method, inspect(error.__struct__))
   catch
@@ -56,18 +54,18 @@ defmodule Matara.Extensions.Storage do
     replaced
   end
 
-  defp handle(identifier, "storage/set", %{"key" => key, "value" => value} = params) do
-    secret = Map.get(params, "secret", false)
+  defp handle(identifier, "storage/set", %{} = params) do
+    changeset = StorageEntry.changeset(%StorageEntry{extension_identifier: identifier}, params)
 
-    with :ok <- check_key(key),
-         true <- is_boolean(secret) || invalid_params(),
-         {:ok, encoded} <- encode(value) do
-      put(identifier, key, secret, Encryption.encrypt(encoded, @salt))
+    with {:ok, %{key: key, value: json}} <- apply_action(changeset, :insert),
+         :ok <- check_room(changeset, identifier, key),
+         {:ok, _entry} <- upsert(changeset, Encryption.encrypt(json, @salt)) do
+      {:ok, %{}}
     end
   end
 
-  defp handle(identifier, "storage/get", %{"key" => key}) do
-    with :ok <- check_key(key) do
+  defp handle(identifier, "storage/get", %{} = params) do
+    with {:ok, key} <- fetch_key(params) do
       case Repo.one(entry(identifier, key), @private_query) do
         nil -> {:ok, nil}
         entry -> read(entry)
@@ -75,8 +73,8 @@ defmodule Matara.Extensions.Storage do
     end
   end
 
-  defp handle(identifier, "storage/delete", %{"key" => key}) do
-    with :ok <- check_key(key) do
+  defp handle(identifier, "storage/delete", %{} = params) do
+    with {:ok, key} <- fetch_key(params) do
       Repo.delete_all(entry(identifier, key), @private_query)
       {:ok, %{}}
     end
@@ -97,55 +95,42 @@ defmodule Matara.Extensions.Storage do
     {:ok, %{entries: entries}}
   end
 
-  defp handle(_identifier, _method, _params), do: invalid_params()
+  defp handle(_identifier, _method, _params), do: :error
 
-  defp put(identifier, key, secret, ciphertext) do
+  defp fetch_key(params) do
+    changeset = StorageEntry.key_changeset(%StorageEntry{}, params)
+    with {:ok, %{key: key}} <- apply_action(changeset, :validate), do: {:ok, key}
+  end
+
+  defp check_room(changeset, identifier, key) do
     stored = from entry in StorageEntry, where: entry.extension_identifier == ^identifier
-    existing = from entry in stored, where: entry.key == ^key
-    count = from entry in stored, select: count()
 
-    id = TypeID.uuid(Ids.new_extension_storage_entry_id())
+    if Repo.exists?(entry(identifier, key), @private_query) or
+         Repo.aggregate(stored, :count, @private_query) < @max_keys do
+      :ok
+    else
+      message = "is one too many: an Extension stores at most %{count} keys"
+      {:error, add_error(changeset, :key, message, count: @max_keys)}
+    end
+  end
 
-    source =
-      from extension in Extension,
-        where: extension.identifier == ^identifier,
-        where: exists(existing) or subquery(count) < @max_keys,
-        select: %{
-          id: type(^id, Ecto.UUID),
-          extension_identifier: extension.identifier,
-          key: type(^key, :string),
-          secret: type(^secret, :boolean),
-          ciphertext: type(^ciphertext, :binary),
-          updated_at: type(^DateTime.utc_now(), :utc_datetime_usec)
-        }
-
+  defp upsert(changeset, ciphertext) do
     options = [
       conflict_target: [:extension_identifier, :key],
       on_conflict: {:replace, [:secret, :ciphertext, :updated_at]}
     ]
 
-    case Repo.insert_all(StorageEntry, source, options ++ @private_query) do
-      {1, _} -> {:ok, %{}}
-      {0, _} -> not_stored(identifier)
-    end
-  end
-
-  defp not_stored(identifier) do
-    registered = from extension in Extension, where: extension.identifier == ^identifier
-
-    if Repo.exists?(registered, @private_query),
-      do: invalid_params("an Extension stores at most #{@max_keys} keys"),
-      else: @internal_error
+    changeset
+    |> change(ciphertext: ciphertext, updated_at: DateTime.utc_now())
+    |> Repo.insert(options ++ @private_query)
   end
 
   defp entry(identifier, key),
     do: from(e in StorageEntry, where: e.extension_identifier == ^identifier and e.key == ^key)
 
   defp read(entry) do
-    case decrypt(entry) do
-      {:ok, value} -> {:ok, %{value: value, secret: entry.secret}}
-      :error -> @internal_error
-    end
+    {:ok, value} = decrypt(entry)
+    {:ok, %{value: value, secret: entry.secret}}
   end
 
   defp shown(%StorageEntry{} = entry) do
@@ -164,34 +149,13 @@ defmodule Matara.Extensions.Storage do
          do: {:ok, JSON.decode!(encoded)}
   end
 
-  defp check_key(key) when is_binary(key) do
-    cond do
-      byte_size(key) not in 1..@max_key_bytes or not String.valid?(key) ->
-        invalid_params("a key is 1 to #{@max_key_bytes} bytes of UTF-8")
-
-      String.contains?(key, <<0>>) ->
-        invalid_params("a key holds no U+0000")
-
-      true ->
-        :ok
-    end
-  end
-
-  defp check_key(_key), do: invalid_params()
-
-  defp encode(value) do
-    encoded = JSON.encode!(value)
-
-    if byte_size(encoded) <= @max_value_bytes,
-      do: {:ok, encoded},
-      else: invalid_params("a value is at most #{@max_value_bytes} bytes as JSON")
-  end
-
   defp failed(identifier, method, what) do
     Logger.error("#{method} of Extension #{identifier} failed: #{what}")
-    @internal_error
+    {:error, -32_603, "Internal error"}
   end
 
-  defp invalid_params, do: {:error, @invalid_params, "Invalid params"}
-  defp invalid_params(limit), do: {:error, @invalid_params, "Invalid params: " <> limit}
+  defp invalid_params, do: {:error, -32_602, "Invalid params"}
+
+  defp invalid_params(changeset),
+    do: {:error, -32_602, "Invalid params", %{errors: Input.traverse_errors(changeset)}}
 end

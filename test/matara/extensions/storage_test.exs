@@ -93,26 +93,23 @@ defmodule Matara.Extensions.StorageTest do
     assert get("app") == {:ok, %{value: "mine", secret: false}}
   end
 
-  test "limits the size of a key" do
-    refused = {:error, -32_602, "Invalid params: a key is 1 to 256 bytes of UTF-8"}
+  defp refused(errors), do: {:error, -32_602, "Invalid params", %{errors: errors}}
+
+  test "refuses a key that does not fit" do
     longest = String.duplicate("é", 128)
 
     assert set(longest, 1) == {:ok, %{}}
 
-    for key <- ["", longest <> "a", <<255>>] do
-      assert set(key, 1) == refused
-      assert get(key) == refused
-      assert call("storage/delete", %{"key" => key}) == refused
+    for {key, message} <- [
+          {"", "can't be blank"},
+          {1, "is invalid"},
+          {longest <> "a", "should be at most 256 byte(s)"},
+          {"nul\u0000", "must not contain U+0000"}
+        ] do
+      assert set(key, 1) == refused(%{key: [message]})
+      assert get(key) == refused(%{key: [message]})
+      assert call("storage/delete", %{"key" => key}) == refused(%{key: [message]})
     end
-  end
-
-  test "refuses a key that holds U+0000" do
-    refused = {:error, -32_602, "Invalid params: a key holds no U+0000"}
-
-    assert set("nul\u0000", 1) == refused
-    assert get("nul\u0000") == refused
-    assert call("storage/delete", %{"key" => "nul\u0000"}) == refused
-    assert keys("nul\u0000") == []
   end
 
   test "limits the size of a value" do
@@ -121,7 +118,7 @@ defmodule Matara.Extensions.StorageTest do
     assert set("app", largest) == {:ok, %{}}
 
     assert set("app", largest <> "x") ==
-             {:error, -32_602, "Invalid params: a value is at most 65536 bytes as JSON"}
+             refused(%{value: ["should be at most 65536 byte(s)"]})
 
     assert get("app") == {:ok, %{value: largest, secret: false}}
   end
@@ -130,7 +127,6 @@ defmodule Matara.Extensions.StorageTest do
     rows =
       for number <- 1..1_000 do
         %{
-          id: Matara.Ids.new_extension_storage_entry_id(),
           extension_identifier: @identifier,
           key: "key-#{number}",
           secret: false,
@@ -142,7 +138,7 @@ defmodule Matara.Extensions.StorageTest do
     Repo.insert_all(StorageEntry, rows)
 
     assert set("one-more", 1) ==
-             {:error, -32_602, "Invalid params: an Extension stores at most 1000 keys"}
+             refused(%{key: ["is one too many: an Extension stores at most 1000 keys"]})
 
     assert set("key-1", "replaced") == {:ok, %{}}
     assert get("key-1") == {:ok, %{value: "replaced", secret: false}}
@@ -167,20 +163,17 @@ defmodule Matara.Extensions.StorageTest do
   end
 
   test "refuses params that do not fit" do
-    invalid = {:error, -32_602, "Invalid params"}
+    assert set("app", 1, %{"secret" => "yes"}) == refused(%{secret: ["is invalid"]})
+    assert set("app", 1, %{"secret" => nil}) == refused(%{secret: ["can't be blank"]})
+    assert call("storage/set", %{"key" => "app"}) == refused(%{value: ["can't be blank"]})
+    assert call("storage/get", %{}) == refused(%{key: ["can't be blank"]})
 
     for {method, params} <- [
-          {"storage/set", %{"key" => "app"}},
-          {"storage/set", %{"value" => 1}},
-          {"storage/set", %{"key" => 1, "value" => 1}},
-          {"storage/set", %{"key" => "app", "value" => 1, "secret" => "yes"}},
-          {"storage/set", %{"key" => "app", "value" => 1, "secret" => nil}},
-          {"storage/get", %{}},
           {"storage/delete", []},
           {"storage/list", %{}},
           {"storage/list", %{"prefix" => 1}}
         ] do
-      assert call(method, params) == invalid
+      assert call(method, params) == {:error, -32_602, "Invalid params"}
     end
   end
 

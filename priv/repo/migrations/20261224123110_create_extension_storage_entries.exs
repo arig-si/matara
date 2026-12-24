@@ -2,9 +2,7 @@ defmodule Matara.Repo.Migrations.CreateExtensionStorageEntries do
   use Ecto.Migration
 
   def change do
-    create table(:extension_storage_entries, primary_key: false) do
-      add :id, :uuid, primary_key: true
-
+    create table(:extension_storage_entries) do
       add :extension_identifier,
           references(:extensions, column: :identifier, type: :text, on_delete: :delete_all),
           null: false,
