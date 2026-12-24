@@ -79,6 +79,7 @@
       "Matara.Extensions.Protocol",
       "Matara.Extensions.RequestHandler",
       "Matara.Extensions.Timer",
+      "Matara.Extensions.UiFragment",
       "Matara.Extensions.StorageEntry",
       "Matara.OpenApiSchema.ExtensionRequest",
       "Matara.OpenApiSchema.ExtensionResponse",
@@ -94,6 +95,8 @@
       "Matara.Extensions.Connection",
       "Matara.Extensions.Timers",
       "Matara.Extensions.Storage",
+      "Matara.Extensions.SettingsCards",
+      "Matara.Extensions.SettingsSource",
       "Matara.Extensions.Workers.*"
     ],
     floors_domain: [

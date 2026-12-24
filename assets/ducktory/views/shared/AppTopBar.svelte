@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SettingsIcon, LogOutIcon } from '@lucide/svelte'
+  import { UserIcon, LogOutIcon } from '@lucide/svelte'
   import {
     ButtonLink,
     Menu,
@@ -18,13 +18,13 @@
     links: { label: string; href: string; current: boolean }[]
     email: string | null
     homeHref: string
-    settingsHref: string
+    accountHref: string
     logInHref: string
     logOutAction: string
     faults?: string[]
   }
 
-  let { links, email, homeHref, settingsHref, logInHref, logOutAction, faults = [] }: Props = $props()
+  let { links, email, homeHref, accountHref, logInHref, logOutAction, faults = [] }: Props = $props()
 
   let logout = $state<HTMLFormElement>()
 
@@ -61,9 +61,9 @@
         <MenuContent>
           <MenuGroup>
             <MenuGroupLabel variant="email">{email}</MenuGroupLabel>
-            <MenuItem value="settings">
+            <MenuItem value="account">
               {#snippet render({ props })}
-                <a {...props} {...navigate(settingsHref)}><SettingsIcon /> Settings</a>
+                <a {...props} {...navigate(accountHref)}><UserIcon /> Account</a>
               {/snippet}
             </MenuItem>
           </MenuGroup>

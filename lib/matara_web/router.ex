@@ -280,6 +280,7 @@ defmodule MataraWeb.Router do
       live "/floors/:id", Floors.FloorLive.Show, :show
       live "/orders", Work.WorkOrderLive.Index, :index
       live "/orders/:id", Work.WorkOrderLive.Show, :show
+      live "/settings", Extensions.SettingsLive.Index, :index
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end

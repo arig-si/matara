@@ -6,7 +6,8 @@ import Floors from "./views/floors/FloorsPage.svelte"
 import OrderSummary from "./views/order/OrderSummaryPage.svelte"
 import Orders from "./views/orders/OrdersPage.svelte"
 import AccountSettings from "./views/account/AccountSettingsPage.svelte"
+import Settings from "./views/settings/SettingsPage.svelte"
 import AppTopBar from "./views/shared/AppTopBar.svelte"
 import PageNotices from "./views/shared/PageNotices.svelte"
 
-export default {AccountSettings, AppTopBar, FloorSummary, Floors, Home, LogIn, LogInConfirmation, OrderSummary, Orders, PageNotices}
+export default {AccountSettings, AppTopBar, FloorSummary, Floors, Home, LogIn, LogInConfirmation, OrderSummary, Orders, PageNotices, Settings}

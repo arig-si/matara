@@ -10,6 +10,7 @@ defmodule Matara.Extensions do
   alias Matara.Extensions.ConnectionManager
   alias Matara.Extensions.Extension
   alias Matara.Extensions.Health
+  alias Matara.Extensions.SettingsCards
   alias Matara.Extensions.Storage
   alias Matara.Extensions.Timers
   alias Matara.Page
@@ -37,6 +38,12 @@ defmodule Matara.Extensions do
 
   defdelegate encrypted_storage_values, to: Storage, as: :encrypted_values
   defdelegate replace_storage_ciphertext(entry, ciphertext), to: Storage, as: :replace_ciphertext
+
+  def settings_cards(scope) do
+    with :ok <- Bodyguard.permit(__MODULE__, :list_settings_cards, scope) do
+      {:ok, SettingsCards.list(scope.user)}
+    end
+  end
 
   def list_storage(scope, identifier) do
     with :ok <- Bodyguard.permit(__MODULE__, :list_storage, scope) do

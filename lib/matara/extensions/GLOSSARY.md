@@ -21,3 +21,6 @@ The values Matara keeps under keys for one *Extension*. Only that Extension writ
 
 **Timer**:
 A call that an *Extension* asks Matara to make to it at a time it chooses. A Timer fires once.
+
+**UI Fragment**:
+The markup an *Extension* answers to show something in Matara's UI, built only from the tags Matara draws.
