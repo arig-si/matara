@@ -6,8 +6,9 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Removed
 
-- Runtime tokens, runner tokens and the APIs a Runtime and its Runners called: `/runtime/v1`, `/worker/v1` and the MCP forwarding route (#PRNUM)
+- Remove the Runtime and Worker APIs and their tokens (#PRNUM)
 - `MATARA_RUNNER_SILENT_AFTER` (#PRNUM)
+- Remove Profiles from Stations and Work Items (#473)
 - An Extension's `address` and the route that forwarded a Station's calls to Extensions (#449)
 - Variables exported to the agent from a Station's `setup` script (#448)
 - `MATARA_URL` and `MATARA_TOKEN` in a Station's `setup` script (#448)

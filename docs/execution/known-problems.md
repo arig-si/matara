@@ -60,7 +60,7 @@ The old run path had a `remote-acp` *Harness*: the runner dialed an agent over a
 
 ## Parts of the old run path are still present
 
-A *Station* still has Profiles beside `worker`, and the Runtime context still serves the *Runs*, *Approval Requests* and *Transcripts* recorded before Execution, though nothing writes them any more. Both go when the rest of the old path is deleted.
+The Runtime context still serves the *Runs*, *Approval Requests* and *Transcripts* recorded before Execution, though nothing writes them any more. It goes when the rest of the old path is deleted.
 
 ## Not carried over from the old run path
 

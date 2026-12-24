@@ -22,7 +22,6 @@ defmodule Matara.Revisions.Queries.Stations do
         {station.id,
          %{
            name: station.name,
-           profiles: station.profiles,
            setup: station.setup,
            extensions: station.extensions,
            revision_id: revision.id,
@@ -84,7 +83,6 @@ defmodule Matara.Revisions.Queries.Stations do
         title: station.title,
         job: station.job,
         skills: station.skills,
-        profiles: station.profiles,
         worker: station.worker
       }
   end

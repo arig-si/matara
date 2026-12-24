@@ -31,7 +31,6 @@ defmodule Matara.Work.Projections.Inbox.UpdatesTest do
         title: "Delivery",
         request: "Prepare the delivery",
         acceptance: "Delivered",
-        profile: "default",
         budget_nano: 100,
         root_work_item_id: root,
         submitted_by_user_id: member
@@ -44,7 +43,6 @@ defmodule Matara.Work.Projections.Inbox.UpdatesTest do
         title: "Packing",
         request: "Pack the delivery",
         acceptance: nil,
-        profile: "default",
         budget_nano: 40
       })
 

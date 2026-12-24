@@ -23,7 +23,6 @@ defmodule Matara.Revisions.UseCases.Freeze do
              revision_id || floor.default_revision_id
            ),
          {:ok, station_id} <- UseCases.Stations.find_top_root_station_id(revision.id),
-         :ok <- UseCases.Profiles.validate_revision_profiles(revision.id),
          {:ok, _frozen} <- persist_freeze(revision) do
       {:ok, %{floor_id: floor.id, revision_id: revision.id, station_id: station_id}}
     end

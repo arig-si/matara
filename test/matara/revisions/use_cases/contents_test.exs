@@ -59,16 +59,7 @@ defmodule Matara.Revisions.UseCases.ContentsTest do
                  "group_id" => group.id,
                  "name" => "lead",
                  "job" => "Lead the work",
-                 "prompt" => "A secret prompt",
-                 "profiles" => [
-                   %{
-                     "name" => "default",
-                     "harness" => "codex",
-                     "model" => "gpt-6.2-sol",
-                     "when" => "Default",
-                     "recommended" => true
-                   }
-                 ]
+                 "prompt" => "A secret prompt"
                })
 
       assert {:ok, _} =
@@ -80,15 +71,8 @@ defmodule Matara.Revisions.UseCases.ContentsTest do
       assert [%{name: "holding", root_station_id: root}] = contents.groups
       assert root == station.id
 
-      assert [%{name: "lead", job: "Lead the work", profiles: [profile]} = shown] =
+      assert [%{name: "lead", job: "Lead the work"} = shown] =
                contents.stations
-
-      assert profile == %{
-               name: "default",
-               harness: "codex",
-               model: "gpt-6.2-sol",
-               recommended: true
-             }
 
       refute Map.has_key?(shown, :prompt)
       refute Map.has_key?(shown, :setup)
@@ -105,16 +89,7 @@ defmodule Matara.Revisions.UseCases.ContentsTest do
       assert {:ok, station} =
                ByID.create_station(ctx.scope, floor.default_revision_id, %{
                  "group_id" => group.id,
-                 "name" => "lead",
-                 "profiles" => [
-                   %{
-                     "name" => "default",
-                     "harness" => "codex",
-                     "model" => "gpt-6.2-sol",
-                     "when" => "Default",
-                     "recommended" => true
-                   }
-                 ]
+                 "name" => "lead"
                })
 
       assert {:ok, _} =

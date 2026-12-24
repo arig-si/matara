@@ -179,9 +179,7 @@ defmodule Matara.Work.UseCases.WorkItems do
              parent.work_order.revision_id,
              parent.station_id,
              target(params)
-           ),
-         {:ok, profile} <-
-           Revisions.select_profile(parent.work_order.revision_id, station_id, params.profile) do
+           ) do
       {params, texts} =
         params
         |> Map.drop([:id, :supplier, :supplying_station_id])
@@ -190,7 +188,6 @@ defmodule Matara.Work.UseCases.WorkItems do
           work_order_id: parent.work_order_id,
           child_work_item_id: params.id || Ids.new_work_item_id(),
           station_id: station_id,
-          profile: profile,
           attachments: attachments,
           at: DateTime.utc_now()
         })

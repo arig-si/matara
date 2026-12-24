@@ -18,7 +18,6 @@ defmodule Matara.Revisions.UseCases.Stations do
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Revisions.ExtensionReferenceStatus
-  alias Matara.Revisions.MCPServers
   alias Matara.Revisions.Queries
   alias Matara.Revisions.Revision
   alias Matara.Revisions.SecretReferenceStatus
@@ -100,7 +99,7 @@ defmodule Matara.Revisions.UseCases.Stations do
       Station
       |> in_revision(revision.id)
       |> Page.paginate_siblings(:group_id, page, &Function.identity/1)
-      |> Page.map_page(&loaded_station/1)
+      |> Page.map_page(&{:ok, station_projection(&1)})
     end
   end
 
@@ -181,8 +180,7 @@ defmodule Matara.Revisions.UseCases.Stations do
   def delete_station(scope, %Station{} = station) do
     with :ok <- Bodyguard.permit(Revisions, :delete_station, scope, station) do
       UseCases.Revisions.mutate_revision(station, fn revision ->
-        with :ok <- Queries.Profiles.validate_profiles(station.profiles),
-             :ok <- remove_root(station, revision) do
+        with :ok <- remove_root(station, revision) do
           Repo.delete(station, @write_options)
         end
       end)
@@ -191,18 +189,16 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   def fetch_station(%Scope{}, id), do: fetch(Station, id)
 
-  def agent_configuration(%Scope{}, station_id, profile_name) do
+  def agent_configuration(%Scope{}, station_id) do
     with {:ok, station, revision} <- station_with_revision(station_id),
-         {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id),
-         {:ok, profile} <- Queries.Profiles.selected_profile(station.profiles, profile_name) do
+         {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id) do
       peers = Queries.Stations.handoff_destinations(station, group)
 
       {:ok,
        %{
          floor_id: revision.floor_id,
          handoff_rounds: revision.handoff_rounds,
-         station: assigned_station(station, profile),
-         profile: profile,
+         station: Map.take(station, [:id, :name, :title, :job, :prompt]),
          stations: Enum.map(Repo.all(peers), &peer_projection/1)
        }}
     end
@@ -242,19 +238,6 @@ defmodule Matara.Revisions.UseCases.Stations do
     |> Enum.map(&elem(&1, 1))
     |> Enum.uniq()
     |> Enum.sort()
-  end
-
-  defp assigned_station(station, profile) do
-    servers =
-      if profile && MCPServers.supported_harness?(profile.harness) do
-        Enum.map(station.mcp_servers, &%{name: &1["name"]})
-      else
-        []
-      end
-
-    station
-    |> Map.take([:id, :name, :title, :job, :prompt])
-    |> Map.put(:mcp_servers, servers)
   end
 
   defp remove_root(station, revision) do
@@ -342,11 +325,6 @@ defmodule Matara.Revisions.UseCases.Stations do
     end
   end
 
-  defp loaded_station(station) do
-    with :ok <- Queries.Profiles.validate_profiles(station.profiles),
-         do: {:ok, station_projection(station)}
-  end
-
   defp station_projection(station) do
     station
     |> station_topology()
@@ -357,14 +335,10 @@ defmodule Matara.Revisions.UseCases.Stations do
     station
     |> station_topology()
     |> Map.delete(:prompt)
-    |> Map.update!(:profiles, fn profiles ->
-      Enum.map(profiles, &Map.delete(&1, :harness_settings))
-    end)
   end
 
   defp station_topology(station) do
-    station
-    |> Map.take([
+    Map.take(station, [
       :id,
       :revision_id,
       :group_id,
@@ -375,12 +349,5 @@ defmodule Matara.Revisions.UseCases.Stations do
       :position,
       :skills
     ])
-    |> Map.put(:profiles, Enum.map(station.profiles, &profile_projection/1))
-  end
-
-  defp profile_projection(profile) do
-    profile
-    |> Map.from_struct()
-    |> Map.delete(:id)
   end
 end

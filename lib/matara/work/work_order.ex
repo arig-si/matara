@@ -426,7 +426,6 @@ defmodule Matara.Work.WorkOrder do
       title: params.title,
       request_text_id: params.request_text_id,
       acceptance_text_id: params.acceptance_text_id,
-      profile: params.profile,
       budget_nano: params.budget_nano,
       state: :in_handoff,
       created_at: params.at,

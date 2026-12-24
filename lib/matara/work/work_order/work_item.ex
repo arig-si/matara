@@ -31,7 +31,6 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     field :title, :string
     field :request_text_id, Ecto.UUID
     field :acceptance_text_id, Ecto.UUID
-    field :profile, :string
     field :worker, :string
     field :budget_nano, :integer
     field :own_spend_nano, :integer, default: 0
@@ -59,7 +58,6 @@ defmodule Matara.Work.WorkOrder.WorkItem do
       title: event.title,
       request_text_id: event.request_text_id,
       acceptance_text_id: event.acceptance_text_id,
-      profile: event.profile,
       budget_nano: event.budget_nano,
       state: event.state,
       file_sha256s: file_sha256s(event.attachments)
