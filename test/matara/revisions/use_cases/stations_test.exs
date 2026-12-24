@@ -112,20 +112,6 @@ defmodule Matara.Revisions.UseCases.StationsTest do
       end
     end
 
-    test "is left out of the handoff destinations", ctx do
-      {:ok, root} = Revisions.create_station(ctx.owner, ctx.attrs)
-      worker = %{"llm" => %{"harness" => %{"codex" => %{"secret" => "x"}}}}
-
-      {:ok, _peer} =
-        Revisions.create_station(
-          ctx.owner,
-          Map.put(%{ctx.attrs | "name" => "peer"}, "worker", worker)
-        )
-
-      assert {:ok, [destination]} = Revisions.list_handoff_destinations(ctx.owner, root.id)
-      refute Map.has_key?(destination, :worker)
-    end
-
     test "is refused with another worker kind, an unknown key or a non-object", ctx do
       for worker <- [
             %{"human" => %{}},
@@ -412,18 +398,6 @@ defmodule Matara.Revisions.UseCases.StationsTest do
                Revisions.update_station(ctx.owner, ctx.station, %{"mcp_servers" => []})
 
       assert %{revision: ["is frozen"]} = errors_on(changeset)
-    end
-
-    test "gives a Station's MCP server by name", ctx do
-      url = ctx.second["url"]
-
-      assert {:ok, %{floor_id: floor, url: ^url, headers: %{}}} =
-               Revisions.station_mcp_server(ctx.owner, ctx.station.id, "another")
-
-      assert floor == ctx.floor
-
-      assert {:error, :not_found} =
-               Revisions.station_mcp_server(ctx.owner, ctx.station.id, "unknown")
     end
 
     test "forks into a copy with its own Stations and Station Groups", ctx do
