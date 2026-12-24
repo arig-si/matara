@@ -212,8 +212,10 @@ defmodule Matara.CrossContext do
          do: Work.acted_work_item(item_id)
   end
 
-  defp check_work_parts(scope, item_id, "return"),
-    do: Planning.check_all_work_parts_ended(scope, item_id)
+  defp check_work_parts(scope, item_id, "return") do
+    with {:ok, work_item} <- Work.fetch_work_item(item_id),
+         do: Planning.check_all_work_parts_ended(scope, work_item)
+  end
 
   defp check_work_parts(_scope, _item_id, _action), do: :ok
 

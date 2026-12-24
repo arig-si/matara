@@ -8,6 +8,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.UpsertWorkPlan do
 
   alias Matara.OpenApiSchema.WorkPlanResponse
   alias Matara.Planning
+  alias Matara.Work
   alias MataraWeb.WorkItemMcp.Arguments
 
   schema do
@@ -35,8 +36,9 @@ defmodule MataraWeb.WorkItemMcp.Tools.UpsertWorkPlan do
   @impl true
   def execute(params, frame) do
     reply(frame, fn scope ->
-      with {:ok, work_plan} <-
-             Planning.upsert_work_plan(scope, scope.subject_id, Arguments.to_attrs(params)),
+      with {:ok, work_item} <- Work.fetch_work_item(scope.subject_id),
+           {:ok, work_plan} <-
+             Planning.upsert_work_plan(scope, work_item, Arguments.to_attrs(params)),
            do: {:ok, render(work_plan, WorkPlanResponse)}
     end)
   end

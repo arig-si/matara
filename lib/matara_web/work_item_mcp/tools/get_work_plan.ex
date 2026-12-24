@@ -8,6 +8,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.GetWorkPlan do
 
   alias Matara.OpenApiSchema.WorkPlanResponse
   alias Matara.Planning
+  alias Matara.Work
 
   schema do
     %{}
@@ -16,7 +17,8 @@ defmodule MataraWeb.WorkItemMcp.Tools.GetWorkPlan do
   @impl true
   def execute(_params, frame) do
     reply(frame, fn scope ->
-      with {:ok, work_plan} <- Planning.fetch_work_plan(scope, scope.subject_id),
+      with {:ok, work_item} <- Work.fetch_work_item(scope.subject_id),
+           {:ok, work_plan} <- Planning.fetch_work_plan(scope, work_item),
            do: {:ok, render(work_plan, WorkPlanResponse)}
     end)
   end

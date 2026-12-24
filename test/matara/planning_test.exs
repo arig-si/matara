@@ -2,6 +2,7 @@ defmodule Matara.PlanningTest do
   use Matara.DataCase, async: true
 
   alias Matara.Planning
+  alias Matara.Work
 
   setup :assigned_work_order
 
@@ -10,11 +11,16 @@ defmodule Matara.PlanningTest do
     :ok
   end
 
+  defp work_item(ctx) do
+    {:ok, work_item} = Work.fetch_work_item(ctx.root)
+    work_item
+  end
+
   defp upsert(ctx, parts),
-    do: Planning.upsert_work_plan(ctx.supplier, ctx.root, %{"parts" => parts})
+    do: Planning.upsert_work_plan(ctx.supplier, work_item(ctx), %{"parts" => parts})
 
   defp parts(ctx) do
-    {:ok, work_plan} = Planning.fetch_work_plan(ctx.supplier, ctx.root)
+    {:ok, work_plan} = Planning.fetch_work_plan(ctx.supplier, work_item(ctx))
     work_plan.parts
   end
 
@@ -25,7 +31,7 @@ defmodule Matara.PlanningTest do
   defp part(key, depends_on \\ []),
     do: %{"key" => key, "title" => "Title of #{key}", "depends_on" => depends_on}
 
-  defp check(scope, ctx), do: Planning.check_all_work_parts_ended(scope, ctx.root)
+  defp check(scope, ctx), do: Planning.check_all_work_parts_ended(scope, work_item(ctx))
 
   describe "upsert_work_plan/3" do
     test "creates parts and changes only the fields given", ctx do
@@ -198,11 +204,11 @@ defmodule Matara.PlanningTest do
 
   test "a Work Plan is for the Worker of the Work Item only", ctx do
     for scope <- [ctx.member, ctx.owner, stranger_scope(ctx.root)] do
-      assert Planning.fetch_work_plan(scope, ctx.root) ==
+      assert Planning.fetch_work_plan(scope, work_item(ctx)) ==
                {:error,
                 {:forbidden, "Only the Worker of Work Item #{ctx.root} can read its Work Plan."}}
 
-      assert Planning.upsert_work_plan(scope, ctx.root, %{"parts" => []}) ==
+      assert Planning.upsert_work_plan(scope, work_item(ctx), %{"parts" => []}) ==
                {:error,
                 {:forbidden, "Only the Worker of Work Item #{ctx.root} can change its Work Plan."}}
     end
@@ -210,7 +216,6 @@ defmodule Matara.PlanningTest do
 
   describe "check_all_work_parts_ended/2" do
     test "names the parts that are planned or started", ctx do
-      in_work(ctx)
       assert check(ctx.supplier, ctx) == :ok
 
       {:ok, _} =
@@ -241,16 +246,10 @@ defmodule Matara.PlanningTest do
       assert check(ctx.supplier, ctx) == :ok
     end
 
-    test "leaves anyone else, and a Work Item that is not in work, to Work", ctx do
-      {:ok, _} = upsert(ctx, [%{"key" => "core", "title" => "Core"}])
-      assert check(ctx.supplier, ctx) == :ok
-
-      in_work(ctx)
-      assert {:error, {:rule, _}} = check(ctx.supplier, ctx)
-      assert check(ctx.member, ctx) == :ok
-
-      assert Planning.check_all_work_parts_ended(ctx.supplier, missing_work_item_id()) ==
-               :ok
+    test "is for the Worker of the Work Item only", ctx do
+      assert check(ctx.member, ctx) ==
+               {:error,
+                {:forbidden, "Only the Worker of Work Item #{ctx.root} can read its Work Plan."}}
     end
   end
 end
