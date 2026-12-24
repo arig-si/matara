@@ -17,7 +17,7 @@ defmodule Matara.Execution.LlmWorkerTest do
     setup_execution()
   end
 
-  defp settle(ctx), do: WorkSubscribers.run(WorkSubscribers.all())
+  defp settle(_ctx), do: WorkSubscribers.run(WorkSubscribers.all())
 
   test "a rejected result is taken up when the Work Item view catches up after the Inbox", ctx do
     id = work_item(ctx.provider)

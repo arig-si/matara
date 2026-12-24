@@ -15,12 +15,11 @@ defmodule Matara.Execution.WorkItemWakeupsTest do
   alias Matara.Work
   alias Matara.Work.Projections
 
-  defp settle_wakeups(options) do
+  defp handle_announcements(options) do
     [pid] =
       for {WorkItemWakeups, pid, _, _} <- Supervisor.which_children(options.supervisor), do: pid
 
     :sys.get_state(pid)
-    Dispatcher.settle(options)
   end
 
   setup tags do
@@ -47,24 +46,19 @@ defmodule Matara.Execution.WorkItemWakeupsTest do
     assert second != first
   end
 
-  test "a changed Work Item with a new Blocker gets no Worker before the Blockers view runs",
-       ctx do
+  test "a woken Work Item with a new Blocker gets no Worker before the Blockers view runs", ctx do
+    {_agent, _provider} = start_agent(ctx, [])
+    Dispatcher.settle(ctx.options)
+    :sys.suspend(ctx.options.dispatcher)
     id = work_item(ctx.provider)
-    {_agent, provider} = start_agent(ctx, [])
-    Execution.ensure_work_item(id, ctx.options)
-    make_ready(ctx, provider)
-    assert_receive {:prompt, _}
-    settle_wakeups(ctx.options)
-    shutdown_workers(ctx.options)
+    :ok = WorkerScope.assign(id)
     :ok = WorkerScope.raise_blocker(id, "needs_access", "No access")
-    drain(id)
-
-    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-    {:ok, _, _} = Work.act(member, id, "change_budget", %{"delta_nano" => 5})
     :ok = EventStore.run_in_sandbox(Projections.WorkItems.projection())
+    handle_announcements(ctx.options)
+    :sys.resume(ctx.options.dispatcher)
+    Dispatcher.settle(ctx.options)
 
-    refute_receive {:execution_work_item, ^id, {:worker_started, _}}, 500
-    assert LlmWorker.whereis(ctx.options, id) == nil
+    refute_receive {:from_matara, "workbench/create", _}, 500
   end
 
   @tag timings: [resync: 300]

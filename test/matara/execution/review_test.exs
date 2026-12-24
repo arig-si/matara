@@ -60,7 +60,7 @@ defmodule Matara.Execution.ReviewTest do
     end
   end
 
-  defp spent(ctx, id) do
+  defp spent(_ctx, id) do
     Matara.WorkSubscribers.run(Matara.WorkSubscribers.all())
     {:ok, item} = Matara.Work.fetch_work_item(id)
     item.own_spend_nano

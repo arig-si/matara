@@ -33,7 +33,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     pid
   end
 
-  defp open_blockers(ctx, id) do
+  defp open_blockers(_ctx, id) do
     WorkSubscribers.run(WorkSubscribers.all())
     Work.get_work_item!(WorkerScope.scope(id), id).blockers
   end
