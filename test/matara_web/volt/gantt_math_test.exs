@@ -152,6 +152,36 @@ defmodule MataraWeb.Volt.GanttMathTest do
       assert ["23:55", "Dec 3 00:00"] = Enum.map(ticks, & &1["label"])
       assert ["Wed, Dec 2", "Thu, Dec 3"] = Enum.map(days, & &1["label"])
     end
+
+    test "joins working segments less than a pixel apart", ctx do
+      segments = [
+        segment("working", 0, 5),
+        segment("working", 5 + 1 / 30, 10),
+        segment("on-hold", 10, 11),
+        segment("working", 11, 15)
+      ]
+
+      assert %{"tasks" => [%{"segments" => placed}]} =
+               layout(ctx, [Map.put(task("a", 0, 15), :segments, segments)])
+
+      joined = call(ctx, "joinWorking", [placed])
+      assert [{0, 197}, {217, 77}] = Enum.map(joined, &{round(&1["x"]), round(&1["width"])})
+    end
+
+    test "draws the rows of a lane under it, one level deeper", ctx do
+      lanes = [
+        %{id: "a", name: "A", rows: [%{id: "b", name: "B", rows: [%{id: "c", name: "C"}]}]},
+        %{id: "d", name: "D"}
+      ]
+
+      tasks = [task("deep", 0, 5, "c"), task("last", 0, 5, "d")]
+
+      assert %{"lanes" => placed, "tasks" => [%{"y" => 95}, %{"y" => 139}], "height" => 176} =
+               layout(ctx, tasks, lanes: lanes)
+
+      assert [{"a", 0, 0}, {"b", 1, 44}, {"c", 2, 88}, {"d", 0, 132}] =
+               Enum.map(placed, &{&1["lane"]["id"], &1["depth"], &1["y"]})
+    end
   end
 
   defp at_ms(minutes), do: @start + round(minutes * @minute)
@@ -202,7 +232,8 @@ defmodule MataraWeb.Volt.GanttMathTest do
     call(ctx, "chart", [timeline])
   end
 
-  defp task(id, from, to), do: %{id: id, laneId: "lane", name: id, start: iso(from), end: iso(to)}
+  defp task(id, from, to, lane \\ "lane"),
+    do: %{id: id, laneId: lane, name: id, start: iso(from), end: iso(to)}
 
   defp segment(kind, from, to), do: %{kind: kind, start: iso(from), end: iso(to)}
 
@@ -213,7 +244,7 @@ defmodule MataraWeb.Volt.GanttMathTest do
 
   defp layout(ctx, tasks, opts \\ []) do
     gaps = for {from, to} <- Keyword.get(opts, :gaps, []), do: gap(from, to)
-    call(ctx, "layout", [lanes(tasks), tasks, nil, gaps])
+    call(ctx, "layout", [Keyword.get(opts, :lanes, lanes(tasks)), tasks, nil, gaps])
   end
 
   defp call(ctx, name, args) do

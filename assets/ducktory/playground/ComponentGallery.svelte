@@ -67,7 +67,8 @@
   } from '@lucide/svelte'
   import Panel from './Panel.svelte'
   import { pondLanes, pondTasks } from './fixtures'
-  import { workGaps, workLanes, workNow, workTasks } from './work-fixtures'
+  import { sixPostcardsRun, threePostcardsRun } from './run-fixtures'
+  import { endedWorkTasks, workGaps, workLanes, workNow, workTasks } from './work-fixtures'
 
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -310,7 +311,7 @@
     </div>
   </Panel>
 
-  <Panel label="Gantt: a row per item, idle time folded, on hold, now" class="lg:col-span-2">
+  <Panel label="Gantt: a row per item, idle time folded, now" class="lg:col-span-2">
     <Gantt
       label="Running work"
       lanes={workLanes}
@@ -324,17 +325,24 @@
     />
   </Panel>
 
-  <Panel label="Gantt: ended work, no now line, its own segment names" class="lg:col-span-2">
+  <Panel label="Gantt: ended work, idle time folded, no now line" class="lg:col-span-2">
     <Gantt
       label="Ended work"
       lanes={workLanes}
-      tasks={workTasks}
+      tasks={endedWorkTasks}
       gaps={workGaps}
-      segmentLabels={{ 'on-hold': 'Blocked' }}
       slotMinutes={5}
       slotWidth={100}
       laneIcons={false}
       cornerLabel="UTC"
     />
+  </Panel>
+
+  <Panel label="Gantt: done, open and not started, rows under rows" class="lg:col-span-2">
+    <Gantt label="Three postcards" {...threePostcardsRun} slotMinutes={15} slotWidth={56} cornerLabel="UTC" />
+  </Panel>
+
+  <Panel label="Gantt: open work, some of it waiting" class="lg:col-span-2">
+    <Gantt label="Six postcards" {...sixPostcardsRun} slotMinutes={15} slotWidth={56} cornerLabel="UTC" />
   </Panel>
 </div>
