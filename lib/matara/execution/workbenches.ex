@@ -50,7 +50,7 @@ defmodule Matara.Execution.Workbenches do
   def setup_started?(workbench_id) do
     query =
       from workbench in Workbench,
-        where: workbench.id == ^workbench_id and workbench.setup_started
+        where: workbench.id == ^workbench_id and not is_nil(workbench.setup_started_at)
 
     Repo.exists?(query)
   end
