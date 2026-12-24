@@ -6,9 +6,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   import Phoenix.LiveViewTest
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Repo
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views
 
@@ -87,13 +85,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       commit(child_runner, child.id)
       work(ctx, child_runner, child.id)
 
-      {:ok, _} =
-        Runtime.report_session(Scope.system(), child.id, %{
-          "status" => "gave_up",
-          "run" => 1,
-          "reason" => "Station setup failed (exit status 7)."
-        })
-
+      blocker_fixture(child.id)
       settle(ctx)
 
       assert %{"items" => [%{"id" => ^root_id}, item]} = timeline(view)
@@ -310,13 +302,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       commit(ctx.runner, root_id)
       work(ctx, ctx.runner, root_id)
 
-      {:ok, _} =
-        Runtime.report_session(Scope.system(), root_id, %{
-          "status" => "gave_up",
-          "run" => 1,
-          "reason" => "Station setup failed."
-        })
-
+      blocker_fixture(root_id, %{"detail" => "Station setup failed."})
       settle(ctx)
 
       assert %{

@@ -7,6 +7,7 @@ defmodule MataraWeb.GitTest do
   alias Matara.Repositories.GitStorage.Walgit
   alias Matara.Work.Projections
   alias Matara.WorkSubscribers
+  alias MataraWeb.WorkItemMcp.InProcess
 
   @moduletag :tmp_dir
   setup %{tmp_dir: dir} do
@@ -21,7 +22,7 @@ defmodule MataraWeb.GitTest do
 
     server = start_supervised!({Bandit, plug: MataraWeb.Endpoint, ip: {127, 0, 0, 1}, port: 0})
     {:ok, {_, port}} = ThousandIsland.listener_info(server)
-    {user, owner} = owner_fixture()
+    {_user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Git"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
     [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
@@ -34,20 +35,18 @@ defmodule MataraWeb.GitTest do
       })
 
     resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
-    runtime = runtime_fixture(user)
-    {order, item, runner} = submit(owner, runtime, floor)
+    {order, item} = submit(owner, floor)
 
     {:ok,
      base: "http://127.0.0.1:#{port}",
      owner: owner,
      floor: floor,
-     runtime: runtime,
      order: order,
      item: item,
-     runner: runner}
+     scope: worker_scope(item)}
   end
 
-  test "clone addresses and sharing guidance are delivered to runners", ctx do
+  test "clone addresses and sharing guidance are delivered to Workers", ctx do
     alias MataraWeb.Endpoint
 
     runner_url = "http://matara:4000"
@@ -64,46 +63,13 @@ defmodule MataraWeb.GitTest do
     end)
 
     Application.put_env(:matara, :runner_url, runner_url)
-    mcp = "/worker/v1/mcp"
-    protocol = "2025-11-25"
-
-    init = %{
-      jsonrpc: "2.0",
-      id: 1,
-      method: "initialize",
-      params: %{
-        protocolVersion: protocol,
-        capabilities: %{},
-        clientInfo: %{name: "git", version: "1"}
-      }
-    }
-
-    headers = [{"accept", "application/json"}]
-    assert %{status: 403} = http(ctx.base, ctx.owner, :post, mcp, headers: headers, json: init)
-
-    assert %{status: 200, headers: %{"mcp-session-id" => [session]}} =
-             http(ctx.base, ctx.runner, :post, mcp, headers: headers, json: init)
-
-    headers = headers ++ [{"mcp-session-id", session}, {"mcp-protocol-version", protocol}]
-
-    assert %{status: 202} =
-             http(ctx.base, ctx.runner, :post, mcp,
-               headers: headers,
-               json: %{jsonrpc: "2.0", method: "notifications/initialized"}
-             )
 
     call = fn name, arguments ->
-      request = %{
-        jsonrpc: "2.0",
-        id: 2,
-        method: "tools/call",
-        params: %{name: name, arguments: arguments}
-      }
+      params = %{"name" => name, "arguments" => arguments}
 
-      assert %{status: 200, body: %{"result" => result}} =
-               http(ctx.base, ctx.runner, :post, mcp, headers: headers, json: request)
+      assert {:ok, %{"isError" => false, "content" => [%{"text" => text}]}} =
+               InProcess.handle_request(ctx.scope, %{"method" => "tools/call", "params" => params})
 
-      assert %{"isError" => false, "content" => [%{"text" => text}]} = result
       text
     end
 
@@ -126,7 +92,7 @@ defmodule MataraWeb.GitTest do
     assert %{"result" => ^authored_result} = resource(ctx.owner, :get, "/items/#{ctx.item}")
   end
 
-  test "a runner creates, pushes and clones over HTTP and a root return attaches all refs", ctx do
+  test "a user clones a Repository over HTTP and a root return attaches all refs", ctx do
     assert {:ok, %{name: "app"}} =
              create_repository(ctx, %{"name" => "app", "deliverable" => true})
 
@@ -139,16 +105,15 @@ defmodule MataraWeb.GitTest do
 
     git(local, ~w(-c user.name=Test -c user.email=test@example.test commit -m Change))
     git(local, ["tag", "release"])
-    auth = fn token -> ["-c", "http.#{ctx.base}/.extraHeader=Authorization: Bearer #{token}"] end
-    git(local, auth.(ctx.runner) ++ ["push", "--tags", url, "main"])
-    git(ctx.tmp_dir, auth.(ctx.runner) ++ ["clone", url, copy])
-    git(ctx.tmp_dir, auth.(ctx.owner) ++ ["clone", url, copy <> "-user"])
+    [stored] = Path.wildcard(Path.join(ctx.tmp_dir, "files/**/*.git"))
+    git(local, ["push", "--tags", stored, "main"])
+    auth = ["-c", "http.#{ctx.base}/.extraHeader=Authorization: Bearer #{ctx.owner}"]
+    git(ctx.tmp_dir, auth ++ ["clone", url, copy])
     assert git(copy, ["symbolic-ref", "HEAD"]) == "refs/heads/main"
     assert git(copy, ["rev-parse", "HEAD"]) == git(local, ["rev-parse", "HEAD"])
 
-    {:ok, scope} = CrossContext.authenticate_token(ctx.runner)
-    {:ok, _} = act(scope, ctx.item, "commit", %{"understanding" => "Ready"})
-    {:ok, _} = act(scope, ctx.item, "return", %{"result" => "Built"})
+    {:ok, _} = act(ctx.scope, ctx.item, "commit", %{"understanding" => "Ready"})
+    {:ok, _} = act(ctx.scope, ctx.item, "return", %{"result" => "Built"})
     WorkSubscribers.run([Projections.Attachments.projection()])
 
     assert %{"returned_attachments" => [%{"label" => "app.bundle", "file_sha256" => sha}]} =
@@ -164,9 +129,8 @@ defmodule MataraWeb.GitTest do
     assert refs =~ "refs/tags/release"
   end
 
-  test "git rejects cross-order and runtime credentials and user pushes", ctx do
+  test "git rejects unknown credentials, unknown Repositories and user pushes", ctx do
     assert {:ok, _} = create_repository(ctx, %{"name" => "app"})
-    {_, _, outsider} = submit(ctx.owner, ctx.runtime, ctx.floor)
     path = repo_path(ctx.order)
     fetch = path <> "/info/refs?service=git-upload-pack"
     push = path <> "/info/refs?service=git-receive-pack"
@@ -174,21 +138,18 @@ defmodule MataraWeb.GitTest do
     assert %{status: 401, headers: %{"content-type" => ["text/plain" <> _]}} =
              http(ctx.base, "invalid", :get, fetch)
 
-    assert %{status: 403} = http(ctx.base, ctx.runtime, :get, fetch)
-    assert %{status: 404} = http(ctx.base, outsider, :get, fetch)
-
     assert %{status: 403} = http(ctx.base, ctx.owner, :get, push)
     assert %{status: 403} = http(ctx.base, ctx.owner, :post, path <> "/git-receive-pack")
-    assert %{status: 404} = http(ctx.base, ctx.runner, :head, fetch)
-    assert %{status: 404} = http(ctx.base, ctx.runner, :get, path <> "/HEAD")
+    assert %{status: 404} = http(ctx.base, ctx.owner, :head, fetch)
+    assert %{status: 404} = http(ctx.base, ctx.owner, :get, path <> "/HEAD")
 
     assert %{status: 404, body: "Work Order " <> message} =
-             http(ctx.base, ctx.runner, :get, String.replace(fetch, "app.git", "absent.git"))
+             http(ctx.base, ctx.owner, :get, String.replace(fetch, "app.git", "absent.git"))
 
     assert message == "#{ctx.order} has no Repository absent"
   end
 
-  test "walgit creates, advertises refs and accepts a streamed push through Matara", ctx do
+  test "walgit creates and advertises refs through Matara", ctx do
     import Plug.Conn
 
     parent = self()
@@ -205,11 +166,6 @@ defmodule MataraWeb.GitTest do
           |> put_resp_header("content-type", "application/x-git-upload-pack-advertisement")
           |> put_resp_header("x-walgit-storage", "private")
           |> send_resp(200, "0000")
-
-        "POST" ->
-          {:ok, pack, conn} = read_body(conn)
-          send(parent, {:pack, pack})
-          send_resp(conn, 200, "0000")
       end
     end
 
@@ -243,27 +199,20 @@ defmodule MataraWeb.GitTest do
     fetch = repo_path(ctx.order) <> "/info/refs?service=git-upload-pack"
 
     assert %{status: 200, body: "0000", headers: response_headers} =
-             http(ctx.base, ctx.runner, :get, fetch, headers: [{"git-protocol", "version=2"}])
+             http(ctx.base, ctx.owner, :get, fetch, headers: [{"git-protocol", "version=2"}])
 
     assert_receive {"GET", ^get_path, "service=git-upload-pack", headers}
     assert {"authorization", "Bearer matara"} in headers
     assert {"git-protocol", "version=2"} in headers
     assert response_headers["content-type"] == ["application/x-git-upload-pack-advertisement"]
     refute Map.has_key?(response_headers, "x-walgit-storage")
-
-    pack = :binary.copy("pack", 33_000)
-    rpc = repo_path(ctx.order) <> "/git-receive-pack"
-    body = Stream.map([pack], & &1)
-    assert %{status: 200, body: "0000"} = http(ctx.base, ctx.runner, :post, rpc, body: body)
-    assert_receive {:pack, ^pack}
   end
 
   defp create_repository(ctx, attrs) do
-    assert {:ok, scope} = CrossContext.authenticate_token(ctx.runner)
-    CrossContext.create_repository(scope, ctx.item, attrs)
+    CrossContext.create_repository(ctx.scope, ctx.item, attrs)
   end
 
-  defp submit(owner, runtime, floor) do
+  defp submit(owner, floor) do
     %{"id" => order, "root_work_item_id" => item} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
@@ -272,10 +221,7 @@ defmodule MataraWeb.GitTest do
         "budget_nano" => 1_000
       })
 
-    %{"token" => runner} =
-      runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
-
-    {order, item, runner}
+    {order, item}
   end
 
   defp repo_path(order), do: "/work_orders/#{order}/git/app.git"

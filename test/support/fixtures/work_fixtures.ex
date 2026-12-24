@@ -13,14 +13,11 @@ defmodule Matara.WorkFixtures do
   alias Matara.Ids
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Runtime
-  alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
   alias Matara.Work.Codec
   alias Matara.Work.Events.WorkItemWorkerAssigned
   alias Matara.Work.Projections
   alias Matara.Work.Views.Ask
-  alias Matara.Work.Views.WorkItem
   alias Matara.Work.WorkOrder
   alias Matara.WorkSubscribers
 
@@ -136,9 +133,11 @@ defmodule Matara.WorkFixtures do
 
   def worker_scope(work_item_id), do: assign(runner_scope(work_item_id, work_item_id))
 
-  def mint_worker_token(work_item_id) do
-    worker_scope(work_item_id)
-    Runtime.mint_runner_token(%Scope{kind: :runtime}, work_item_id, %{"run" => 1})
+  def blocker_fixture(work_item_id, attrs \\ %{}) do
+    id = to_string(Ids.new_blocker_id())
+    attrs = Map.merge(%{"id" => id, "reason" => "gave_up", "detail" => "Stuck"}, attrs)
+    {:ok, _, _version} = Work.raise_blocker(worker_scope(work_item_id), work_item_id, attrs)
+    id
   end
 
   def stored_events(work_order) do
@@ -152,14 +151,6 @@ defmodule Matara.WorkFixtures do
       work_order |> decoded_events() |> Enum.reduce(%WorkOrder{}, &WorkOrder.apply_event(&2, &1))
 
   def stranger_scope(work_item_id), do: runner_scope(work_item_id, Ids.new_work_item_id())
-
-  def record_run(work_item_id, run \\ 1) do
-    item = Repo.get!(WorkItem, work_item_id)
-
-    Repo.insert!(%CurrentRun{id: item.id, work_order_id: item.work_order_id, run: run},
-      on_conflict: :nothing
-    )
-  end
 
   defp read_ask(id),
     do: Ask |> Repo.get!(id) |> Repo.preload([:text, :answer_text]) |> Ask.derive()

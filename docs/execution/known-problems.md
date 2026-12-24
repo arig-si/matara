@@ -58,9 +58,9 @@ Offers don't list Harnesses, so a *Station* that needs a particular image must r
 
 The old run path had a `remote-acp` *Harness*: the runner dialed an agent over a WebSocket instead of starting one. Execution has none. An agent is whatever the provider starts for a *Workbench*, and `agent/start` carries only the *Harness*'s name, so neither a *Station*'s settings nor a *Floor* secret can tell a provider where a remote agent is. The acceptance suite reaches its stand-in agent with a WebSocket client that the provider runs as a *Harness* command inside the *Workbench*. The user left this open on 2026-12-22. Closing it takes a decision on whether `remote-acp` is supported, and if so whether `agent/start` carries the *Station*'s *Harness* settings or Matara dials the agent itself.
 
-## The old run path is still present
+## Parts of the old run path are still present
 
-The Runtime with the old run path is still present but unused. A Runtime connected to the same Matara would also start Runs for the same *Work Items*. Both go when the old path is deleted.
+The Runtime context still serves the *Runs*, *Approval Requests* and *Transcripts* recorded before Execution, though nothing writes them any more. It goes when the rest of the old path is deleted.
 
 ## Not carried over from the old run path
 

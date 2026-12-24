@@ -2,14 +2,12 @@ defmodule MataraWeb.Work.TranscriptControllerTest do
   use MataraWeb.ConnCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
-  alias Matara.Runtime
 
   setup %{conn: conn} do
     {user, _token} = AcceptanceFixtures.owner_fixture()
     scope = Matara.Accounts.scope_for_user(user)
     %{root_item_id: item} = work_order_fixture(scope)
-    {:ok, _} = Runtime.append_transcript(Scope.system(), item, %{"turn" => 1, "jsonl" => "{}\n"})
+    transcript_part_fixture(item)
     %{conn: log_in_user(conn, user), item: item}
   end
 

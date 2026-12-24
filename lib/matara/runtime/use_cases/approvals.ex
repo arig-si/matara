@@ -2,15 +2,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
   @moduledoc false
 
   import Ecto.Query
-
-  import Matara.Input,
-    only: [
-      parse_input: 2,
-      parse_input: 3,
-      parse_counter: 2,
-      max_bigint: 0,
-      invalid_input: 2
-    ]
+  import Matara.Input, only: [parse_input: 3, invalid_input: 2]
 
   alias Matara.Access.Scope
   alias Matara.Page
@@ -20,7 +12,6 @@ defmodule Matara.Runtime.UseCases.Approvals do
   alias Matara.Runtime.ApprovalHistory
   alias Matara.Runtime.ApprovalRequest
   alias Matara.Runtime.Views.ApprovalHistoryEntry
-  alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
 
   def answerable(%Scope{kind: :user, role: :owner}), do: ApprovalRequest
@@ -34,32 +25,6 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   def answerable(_scope), do: from(request in ApprovalRequest, where: false)
-
-  def raise_approval_request(%Scope{}, work_item_id, attrs) do
-    with {:ok, item} <- Work.fetch_work_item(work_item_id), do: raise_request(item, attrs)
-  end
-
-  def fetch_runner_approval_request(%Scope{}, work_item_id, id, attrs) do
-    with {:ok, item} <- Work.fetch_work_item(work_item_id),
-         {:ok, run} <- query_run(attrs["run"]),
-         do: get_request(item, id, run)
-  end
-
-  def close_approval_request(%Scope{}, work_item_id, id, attrs) do
-    with {:ok, item} <- Work.fetch_work_item(work_item_id),
-         {:ok, %{run: run}} <- parse_input(attrs, run: :integer),
-         do: close_request(item, id, run)
-  end
-
-  def record_untranslatable_permission(%Scope{}, work_item_id, attrs) do
-    with {:ok, item} <- Work.fetch_work_item(work_item_id),
-         do: record_untranslatable(item, attrs)
-  end
-
-  def approval_revision(scope, work_item_id) do
-    with {:ok, item} <- authorize_supplier(scope, :read_approval_revision, work_item_id),
-         do: revision(item)
-  end
 
   def list_approval_requests(scope, page) do
     with :ok <- Bodyguard.permit(Runtime, :list_approval_requests, scope),
@@ -100,94 +65,6 @@ defmodule Matara.Runtime.UseCases.Approvals do
              request.id,
              attrs
            )
-  end
-
-  defp raise_request(item, attrs) do
-    rules = [
-      run: :integer,
-      request_id: :id,
-      tool_name: :nonempty_string,
-      title: :nonempty_string,
-      reason: :string
-    ]
-
-    with {:ok, fields} <- parse_input(attrs, rules, [:reason]),
-         {:ok, actions} <- ApprovalRequest.normalize_actions(attrs["offered_actions"]),
-         {:ok, arguments_json} <- encode_arguments(attrs["arguments"]) do
-      request =
-        Map.merge(fields, %{
-          work_item_id: item.id,
-          work_order_id: item.work_order_id,
-          station_id: item.station_id,
-          attempt: item.attempt,
-          reason: fields[:reason],
-          offered_actions: actions,
-          arguments_json: arguments_json,
-          state: "waiting",
-          raised_at: DateTime.utc_now()
-        })
-
-      fn ->
-        with :ok <- open(item), :ok <- check_run(item, fields.run) do
-          item
-          |> requests()
-          |> where([request], request.run < ^fields.run)
-          |> close_all("session_lost", {:station, item.station_id})
-
-          insert_request(item, request)
-        end
-      end
-      |> Repo.transact()
-      |> notify(item)
-    end
-  end
-
-  defp get_request(item, id, run) do
-    with :ok <- open(item),
-         :ok <- check_run(item, run),
-         %ApprovalRequest{} = request <- find_request(item, id, run) do
-      {:ok, ApprovalRequest.project(request)}
-    else
-      nil -> {:error, :not_found}
-      error -> error
-    end
-  end
-
-  defp close_request(item, id, run) do
-    fn ->
-      with :ok <- open(item),
-           :ok <- check_run(item, run),
-           %ApprovalRequest{} = request <- find_request(item, id, run) do
-        close_waiting(item, request)
-      else
-        nil -> {:error, :not_found}
-        error -> error
-      end
-    end
-    |> Repo.transact()
-    |> notify(item)
-  end
-
-  defp record_untranslatable(item, attrs) do
-    rules = [run: :integer, request_id: :id, tool_name: :nonempty_string]
-
-    with {:ok, %{run: run} = fields} <- parse_input(attrs, rules) do
-      fn ->
-        with :ok <- open(item), :ok <- check_run(item, run) do
-          write_history(item, "approval_untranslatable", Map.delete(fields, :run))
-          {:ok, {:changed, :ok}}
-        end
-      end
-      |> Repo.transact()
-      |> notify(item)
-    end
-  end
-
-  defp query_run(run) do
-    case parse_counter(run, 0..max_bigint()) do
-      {:ok, run} -> {:ok, run}
-      :error -> invalid_input(:run, "must be a whole number")
-    end
   end
 
   defp list_waiting(requests, page) do
@@ -231,7 +108,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
           |> case do
             {1, [answered]} ->
               record(answered, "approval_request_answered", {:user, user_id})
-              {:ok, {:changed, ApprovalRequest.project(answered)}}
+              {:ok, ApprovalRequest.project(answered)}
 
             {0, _} ->
               left_waiting(Repo.reload!(request))
@@ -254,7 +131,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   defp close_and_notify(requests, reason) do
-    with {:ok, closed} <- Repo.transact(fn -> {:ok, close_all(requests, reason, :system)} end) do
+    with {:ok, closed} <- Repo.transact(fn -> {:ok, close_all(requests, reason)} end) do
       closed
       |> Enum.map(& &1.work_order_id)
       |> Enum.uniq()
@@ -262,95 +139,14 @@ defmodule Matara.Runtime.UseCases.Approvals do
     end
   end
 
-  def close_runner(work_item_id) do
-    ApprovalRequest
-    |> where(work_item_id: ^work_item_id)
-    |> close_all("session_lost", :system)
-  end
-
-  def close_older_runs(work_item_id, run) do
-    ApprovalRequest
-    |> where([request], request.work_item_id == ^work_item_id and request.run < ^run)
-    |> close_and_notify("session_lost")
-  end
-
-  defp revision(item) do
-    with :ok <- open(item) do
-      {:ok,
-       Repo.aggregate(
-         from(request in ApprovalRequest,
-           where: request.work_item_id == ^item.id and request.state != "waiting"
-         ),
-         :count
-       )}
-    end
-  end
-
-  defp check_run(item, run) do
-    recorded =
-      Repo.one(
-        from current_run in CurrentRun,
-          where: current_run.id == ^item.id,
-          select: current_run.run
-      ) || 0
-
-    cond do
-      run < recorded -> {:error, {:rule, "Approval run ended"}}
-      run > recorded -> {:error, {:rule, "Approval run is not running yet"}}
-      true -> :ok
-    end
-  end
-
-  defp insert_request(item, request) do
-    case Repo.insert_all(ApprovalRequest, [request],
-           on_conflict: :nothing,
-           conflict_target: [:work_item_id, :request_id],
-           returning: true
-         ) do
-      {1, [stored]} ->
-        record(stored, "approval_request_raised", {:station, item.station_id})
-        {:ok, {:changed, {:created, ApprovalRequest.project(stored)}}}
-
-      {0, []} ->
-        stored =
-          Repo.get_by!(ApprovalRequest, work_item_id: item.id, request_id: request.request_id)
-
-        {:ok, {:unchanged, {:existing, ApprovalRequest.project(stored)}}}
-    end
-  end
-
-  defp close_waiting(item, request) do
-    waiting =
-      from waiting in ApprovalRequest,
-        where: waiting.id == ^request.id and waiting.state == "waiting",
-        select: waiting
-
-    case Repo.update_all(waiting,
-           set: [state: "closed", closed_at: DateTime.utc_now(), close_reason: "callback_lost"]
-         ) do
-      {1, [closed]} ->
-        record(closed, "approval_request_closed", {:station, item.station_id})
-        {:ok, {:changed, ApprovalRequest.project(closed)}}
-
-      {0, _} ->
-        {:ok, {:unchanged, ApprovalRequest.project(Repo.reload!(request))}}
-    end
-  end
-
-  defp find_request(item, id, run) do
-    Repo.get_by(ApprovalRequest, id: id, work_item_id: item.id, run: run)
-  end
-
-  defp requests(item), do: where(ApprovalRequest, work_item_id: ^item.id)
-
-  defp close_all(requests, reason, actor) do
+  defp close_all(requests, reason) do
     {_count, closed} =
       Repo.update_all(
         from(request in requests, where: request.state == "waiting", select: request),
         set: [state: "closed", closed_at: DateTime.utc_now(), close_reason: reason]
       )
 
-    Enum.each(closed, &record(&1, "approval_request_closed", actor))
+    Enum.each(closed, &record(&1, "approval_request_closed", :system))
     closed
   end
 
@@ -394,39 +190,17 @@ defmodule Matara.Runtime.UseCases.Approvals do
     |> Map.reject(fn {_field, value} -> is_nil(value) end)
   end
 
-  defp write_history(item, kind, detail) do
-    ApprovalHistory.write(%{
-      work_order_id: item.work_order_id,
-      work_item_id: item.id,
-      kind: kind,
-      actor: {:station, item.station_id},
-      detail: detail
-    })
-  end
-
-  defp notify({:ok, {:changed, value}}, item) do
+  defp notify({:ok, _request} = answered, item) do
     ApprovalHistory.notify(item.work_order_id)
-    unwrap(value)
+    answered
   end
 
-  defp notify({:ok, {:unchanged, value}}, _item), do: unwrap(value)
   defp notify(error, _item), do: error
-
-  defp unwrap(:ok), do: :ok
-  defp unwrap({status, request}) when status in [:created, :existing], do: {:ok, status, request}
-  defp unwrap(request), do: {:ok, request}
 
   defp open(item) do
     if Work.ended_work_items([item.id]) == %{},
       do: :ok,
       else: {:error, {:rule, "Work Item ended"}}
-  end
-
-  defp encode_arguments(arguments) do
-    case Jason.encode(arguments) do
-      {:ok, encoded} -> {:ok, encoded}
-      {:error, _} -> invalid_input(:arguments, "must be a JSON value")
-    end
   end
 
   defp find_by_id(id) do
@@ -440,10 +214,4 @@ defmodule Matara.Runtime.UseCases.Approvals do
     do: Work.customer_work_order_ids(scope, [work_order_id]) != []
 
   defp customer?(_scope, _request), do: false
-
-  defp authorize_supplier(scope, action, work_item_id) do
-    with {:ok, item} <- Work.fetch_work_item(work_item_id),
-         :ok <- Bodyguard.permit(Runtime, action, scope, item),
-         do: {:ok, item}
-  end
 end

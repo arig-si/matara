@@ -1,6 +1,6 @@
 # Runtime
 
-Matara's model of how *Work Items* are run: it decides which *Run* each *Work Item* should have, keeps what is reported about each *Run*, assigns its *Runner* as the *Worker*, and raises a *Blocker* when *Runs* keep failing. *Runtime Implementations*, such as Matara Docker, and their *Runners* carry the *Runs* out.
+What is left of how *Work Items* were run before Execution: the *Runs*, *Approval Requests* and *Transcripts* recorded then, which users can still read. No *Runtime Implementation* can connect any more.
 
 ## Language
 

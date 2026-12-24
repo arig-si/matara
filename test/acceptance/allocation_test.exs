@@ -4,12 +4,11 @@ defmodule Matara.Acceptance.AllocationTest do
   import Matara.AcceptanceFixtures
 
   alias Anubis.Server.Frame
-  alias Matara.CrossContext
   alias Matara.Work
   alias MataraWeb.WorkItemMcp.Tools.CreateWorkItem
 
   test "creation and increases share the parent's remaining budget, and cancellation releases it" do
-    {user, owner} = owner_fixture()
+    {_user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Allocation"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
     [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
@@ -27,12 +26,7 @@ defmodule Matara.Acceptance.AllocationTest do
         "budget_nano" => 10_000_000_000
       })
 
-    runtime = runtime_fixture(user)
-
-    token =
-      runtime_resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
-
-    assert {:ok, scope} = CrossContext.authenticate_token(token)
+    scope = worker_scope(root)
 
     assert {:ok, %{id: child}} =
              create_child(scope, root, %{

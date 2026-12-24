@@ -78,41 +78,16 @@ defmodule Matara.Runtime.ApprovalRequest do
       nullable(enum([nil | ~w(order_ended item_ended run_ended session_lost callback_lost)]))
   )
 
-  @runner_fields ~w(id request_id work_item_id work_order_id attempt run tool_name title arguments
-                    reason offered_actions state raised_at action answered_by_user_id answered_at
-                    closed_at close_reason)a
+  @fields ~w(id request_id work_item_id work_order_id attempt run tool_name title arguments
+             reason offered_actions state raised_at action answered_by_user_id answered_at
+             closed_at close_reason station_id station_name)a
 
   open_api_schema(
     title: "ApprovalRequest",
     description: "A Runner's request that a person allows one tool call.",
-    properties: @runner_fields ++ [:station_id, :station_name],
-    required: @runner_fields ++ [:station_id, :station_name]
+    properties: @fields,
+    required: @fields
   )
-
-  open_api_schema(
-    title: "RunnerApprovalRequest",
-    description: "An Approval Request as the Runner that raised it reads it.",
-    properties: @runner_fields,
-    required: @runner_fields
-  )
-
-  def normalize_actions(actions) when is_list(actions) do
-    normalized = Enum.filter(@actions, &(&1 in actions))
-
-    if length(normalized) == length(actions) and length(normalized) >= 2 and
-         "reject" in normalized,
-       do: {:ok, normalized},
-       else: invalid_actions()
-  end
-
-  def normalize_actions(_actions), do: invalid_actions()
-
-  defp invalid_actions do
-    Matara.Input.invalid_input(
-      :offered_actions,
-      "must contain reject and at least one of allow_once or allow_for_work_item, without duplicates or other actions"
-    )
-  end
 
   def project(request), do: %{request | arguments: JSON.decode!(request.arguments_json)}
 end

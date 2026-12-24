@@ -26,13 +26,7 @@ defmodule Matara.Revisions.Queries.Stations do
            extensions: station.extensions,
            revision_id: revision.id,
            revision_number: revision.number,
-           floor_id: revision.floor_id,
-           image:
-             fragment(
-               "CASE WHEN json_typeof(? #> '{docker,image}') = 'string' THEN ? #>> '{docker,image}' END",
-               revision.runtime,
-               revision.runtime
-             )
+           floor_id: revision.floor_id
          }}
     )
   end

@@ -4,11 +4,9 @@ defmodule MataraWeb.PropsDiffTest do
   import Matara.WorkOrderPageFixtures
   import Phoenix.LiveViewTest
 
-  alias Matara.Access.Scope
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
-  alias Matara.Runtime
   alias MataraWeb.SvelteClient
 
   setup %{conn: conn} do
@@ -66,13 +64,7 @@ defmodule MataraWeb.PropsDiffTest do
     commit(runner, order.root_item_id)
     work(ctx, runner, order.root_item_id)
 
-    {:ok, _} =
-      Runtime.report_session(Scope.system(), order.root_item_id, %{
-        "status" => "gave_up",
-        "run" => 1,
-        "reason" => "Station setup failed."
-      })
-
+    blocker_fixture(order.root_item_id)
     settle(ctx)
 
     {:ok, view, _html} = live(ctx.conn, ~p"/orders/#{order.id}")

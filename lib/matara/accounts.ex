@@ -11,7 +11,6 @@ defmodule Matara.Accounts do
   alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.Accounts.Queries
-  alias Matara.Accounts.RuntimePrincipal
   alias Matara.Accounts.User
   alias Matara.Accounts.UserNotifier
   alias Matara.Accounts.UserPrincipal
@@ -23,11 +22,6 @@ defmodule Matara.Accounts do
   defdelegate authorize(action, scope, params), to: Matara.Accounts.Policy
 
   def authenticate_token(%AccessToken{} = token), do: token_scope(token)
-
-  def authenticate_runtime_token(%AccessToken{id: token_id, principal: principal}) do
-    with {:ok, %RuntimePrincipal{}} <- RuntimePrincipal.from_principal(principal),
-         do: {:ok, %Scope{kind: :runtime, token_id: token_id}}
-  end
 
   def scope_for_user(%User{} = user) do
     %Scope{kind: :user, subject_id: user.id, role: user.role, user: user}
@@ -166,18 +160,6 @@ defmodule Matara.Accounts do
     end
   end
 
-  @doc "Issues an install-wide Runtime credential from a trusted local process."
-  def issue_runtime_token(owner_email) do
-    Repo.transact(fn ->
-      owner = Repo.one(from user in User, where: user.email == ^owner_email, lock: "FOR SHARE")
-
-      case owner do
-        %User{role: :owner} -> create_token(%RuntimePrincipal{})
-        _ -> {:error, :forbidden}
-      end
-    end)
-  end
-
   def delete_access_token(scope, %AccessToken{} = token) do
     outermost? = not Repo.in_transaction?()
 
@@ -203,9 +185,6 @@ defmodule Matara.Accounts do
 
   defp create_token(%UserPrincipal{} = principal),
     do: Tokens.create(%AccessToken{principal: UserPrincipal.to_principal(principal)})
-
-  defp create_token(%RuntimePrincipal{} = principal),
-    do: Tokens.create(%AccessToken{principal: RuntimePrincipal.to_principal(principal)})
 
   defp insert_user(attrs) do
     password = generate_password()

@@ -132,6 +132,16 @@ defmodule Matara.Work.WorkOrder do
     end
   end
 
+  def clear_blockers(%__MODULE__{} = work_order, %{work_item_id: item_id} = params) do
+    case for {id, %{work_item_id: ^item_id, open?: true}} <- work_order.blockers, do: id do
+      [] ->
+        {:error, {:rule, "Work Item #{item_id} has no open Blocker to clear."}}
+
+      ids ->
+        {:ok, Enum.map(ids, &blocker_cleared(work_order, Map.put(params, :blocker_id, &1)))}
+    end
+  end
+
   def accept_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- check_parent_not_paused(work_order, item),

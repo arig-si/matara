@@ -77,11 +77,7 @@ defmodule MataraWeb.WorkItemMcpCase do
     child_id
   end
 
-  def worker(item_id) do
-    {:ok, %{token: token}} = WorkFixtures.mint_worker_token(item_id)
-    {:ok, scope} = CrossContext.authenticate_token(token)
-    scope
-  end
+  defdelegate worker(item_id), to: WorkFixtures, as: :worker_scope
 
   def call_tool(tool, scope, args) do
     assert {:ok, params} = tool.mcp_schema(args)

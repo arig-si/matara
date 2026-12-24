@@ -17,7 +17,7 @@ defmodule Matara.Execution.WorkItemNeeds do
     with {:ok, item} <- Work.fetch_work_item(work_item_id),
          :ok <- running(item),
          :ok <- unblocked(item),
-         {:ok, station} <- Revisions.fetch_runtime_station(Scope.system(), item.station_id) do
+         {:ok, station} <- Revisions.fetch_station(Scope.system(), item.station_id) do
       floor_id = Revisions.station_launch_details([item.station_id])[item.station_id].floor_id
 
       {:ok,

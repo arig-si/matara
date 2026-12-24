@@ -1,14 +1,11 @@
 defmodule MataraWeb.Rest.V1.TranscriptControllerTest do
   use MataraWeb.ConnCase, async: true
 
-  alias Matara.Access.Scope
-  alias Matara.Runtime
-
   setup :register_and_authorize_owner
 
   setup %{scope: scope} do
     %{root_item_id: item} = work_order_fixture(scope)
-    {:ok, _} = Runtime.append_transcript(Scope.system(), item, %{"turn" => 1, "jsonl" => "{}\n"})
+    transcript_part_fixture(item)
     %{item: item}
   end
 

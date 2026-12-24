@@ -187,20 +187,10 @@ defmodule Matara.Revisions.UseCases.Stations do
     end
   end
 
-  def fetch_runtime_station(%Scope{}, id) do
-    with {:ok, station} <- fetch(Station, id), do: {:ok, Station.with_mcp_server_names(station)}
-  end
-
-  def list_handoff_destinations(%Scope{}, station_id) do
-    with {:ok, station, revision} <- fetch_station(station_id),
-         {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id) do
-      peers = station |> Queries.Stations.handoff_destinations(group) |> Repo.all()
-      {:ok, Enum.map(peers, &peer_projection/1)}
-    end
-  end
+  def fetch_station(%Scope{}, id), do: fetch(Station, id)
 
   def agent_configuration(%Scope{}, station_id) do
-    with {:ok, station, revision} <- fetch_station(station_id),
+    with {:ok, station, revision} <- station_with_revision(station_id),
          {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id) do
       peers = Queries.Stations.handoff_destinations(station, group)
 
@@ -214,18 +204,7 @@ defmodule Matara.Revisions.UseCases.Stations do
     end
   end
 
-  def station_mcp_server(%Scope{}, station_id, name) do
-    with {:ok, station, %Revision{frozen: true} = revision} <- fetch_station(station_id),
-         %{"url" => url, "headers" => headers} <-
-           Enum.find(station.mcp_servers, &(&1["name"] == name)) do
-      {:ok, %{floor_id: revision.floor_id, url: url, headers: headers}}
-    else
-      {:error, _} = error -> error
-      _ -> {:error, :not_found}
-    end
-  end
-
-  def fetch_station(id) do
+  defp station_with_revision(id) do
     with {:ok, station} <- fetch(Station, id),
          {:ok, revision} <- fetch(Revision, station.revision_id),
          do: {:ok, station, revision}

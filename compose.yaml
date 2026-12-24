@@ -18,7 +18,6 @@ services:
       PHX_PUBLIC_PORT: "${PHX_PUBLIC_PORT:-}"
       MATARA_RUNNER_URL: "${MATARA_RUNNER_URL:-}"
       POOL_SIZE: "${POOL_SIZE:-10}"
-      MATARA_RUNNER_SILENT_AFTER: "${MATARA_RUNNER_SILENT_AFTER:-60}"
     volumes:
       - matara-data:/data
     healthcheck:

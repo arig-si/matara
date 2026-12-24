@@ -45,9 +45,7 @@ defmodule Matara.DataCase do
     pid = Sandbox.start_owner!(Matara.Repo, shared: not tags[:async])
     on_exit(fn -> Sandbox.stop_owner(pid) end)
 
-    for partition <- [Matara.Work.Partition.name(), Matara.Runtime.Partition.name()],
-        do: create_partition(partition)
-
+    create_partition(Matara.Work.Partition.name())
     :ok
   end
 

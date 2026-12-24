@@ -27,9 +27,9 @@ defmodule Matara.Work do
 
   defdelegate work_item_ended_by(event), to: UseCases.WorkItems, as: :ended_by
 
-  def list_work_item_states_on_floor(floor_id, including, page) do
+  def list_work_item_states_on_floor(floor_id, page) do
     floor_id
-    |> Queries.WorkItemStates.list_on_floor(including)
+    |> Queries.WorkItemStates.list_on_floor()
     |> Page.paginate(:id, page, & &1, Ids.work_item_id_format())
   end
 
@@ -78,6 +78,7 @@ defmodule Matara.Work do
   defdelegate assign_worker(scope, work_item_id, worker), to: UseCases.WorkItems
   defdelegate raise_blocker(scope, work_item_id, attrs), to: UseCases.WorkItems
   defdelegate clear_blocker(scope, work_item_id, blocker_id, attrs), to: UseCases.WorkItems
+  defdelegate retry_work_item(scope, work_item_id, attrs), to: UseCases.WorkItems
   defdelegate fetch_blocker(scope, work_item_id, blocker_id), to: UseCases.WorkItems
   defdelegate await_blockers(work_order_id, version), to: UseCases.Subscriptions
   defdelegate change_budget(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
@@ -114,8 +115,6 @@ defmodule Matara.Work do
 
   defdelegate parse_work_item_id(id), to: Ids
   defdelegate new_blocker_id, to: Ids
-
-  def blocker_raised?(id), do: Views.Blocker |> where(id: ^id) |> Repo.exists?()
 
   def work_item_blocked?(id),
     do: Views.Blocker.open() |> where(work_item_id: ^id) |> Repo.exists?()

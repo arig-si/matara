@@ -44,17 +44,12 @@ defmodule Matara.Floors.UseCases.FloorsTest do
 
     {:ok, %{root_work_item_id: item}, _version} = submit_work_order(member, order)
 
-    {:ok, %{token: token}} =
-      mint_worker_token(to_string(item))
-
-    {:ok, runner} = CrossContext.authenticate_token(token)
-
     %{
       owner: owner,
       admin: admin,
       member: member,
       viewer: viewer,
-      runner: runner,
+      runner: worker_scope(to_string(item)),
       system: Scope.system(),
       floor: floor.id,
       dir: dir

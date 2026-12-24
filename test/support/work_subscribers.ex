@@ -2,7 +2,7 @@ defmodule Matara.WorkSubscribers do
   @moduledoc false
 
   alias Matara.EventStore
-  alias Matara.Runtime.EventHandlers
+  alias Matara.Runtime.EventHandlers.ApprovalClosing
   alias Matara.Work.Projections
 
   def all do
@@ -14,9 +14,7 @@ defmodule Matara.WorkSubscribers do
       Projections.History.projection(),
       Projections.WorkItems.projection(),
       Projections.WorkOrders.projection(),
-      EventHandlers.ApprovalClosing.event_handler(),
-      EventHandlers.RaisedBlockers.event_handler(),
-      EventHandlers.ClearedBlockers.event_handler()
+      ApprovalClosing.event_handler()
     ]
   end
 
