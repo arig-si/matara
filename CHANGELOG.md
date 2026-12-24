@@ -4,8 +4,21 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Removed
+
+- An Extension's `address` and the route that forwarded a Station's calls to Extensions (#449)
+- Variables exported to the agent from a Station's `setup` script (#448)
+- `MATARA_URL` and `MATARA_TOKEN` in a Station's `setup` script (#448)
+
+### Fixed
+
+- Start Setup over when a provider connection is replaced (#454)
+- Block a Work Item when an Extension drops three times in a row while preparing its Workbench (#454)
+- Block a Work Item before Setup when its Station declares an Extension that is not registered (#454)
+
 ### Changed
 
+- Upgrading: register each Extension again with its `websocket_url`, or delete it, before work starts (#449)
 - Leave websocket_url empty for Extensions registered before the upgrade (#456)
 - Let Extensions prepare a Workbench during Setup and run commands in it (#451)
 - Connect to registered Extensions over WebSocket (#449)

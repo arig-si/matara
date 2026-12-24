@@ -7,6 +7,8 @@ defmodule Matara.Extensions.Health do
 
   def unread, do: @unread
 
+  def unavailable?(faults, identifier), do: unavailable(identifier) in faults
+
   def faults(statuses) do
     identifiers = statuses |> Map.keys() |> Enum.sort()
 
@@ -24,16 +26,17 @@ defmodule Matara.Extensions.Health do
   end
 
   defp own_faults(identifier, {:up, announced}, statuses) do
-    unknown(identifier, "Extension Hook", announced.hooks -- @hooks) ++
-      unknown(identifier, "Extension Event", announced.events -- @events) ++
+    unknown(identifier, "Extension Hook", Enum.reject(announced.hooks, &(&1 in @hooks))) ++
+      unknown(identifier, "Extension Event", Enum.reject(announced.events, &(&1 in @events))) ++
       for dependency <- Enum.uniq(announced.depends_on),
           not is_map_key(statuses, dependency) do
         {identifier, "Extension #{identifier} depends on #{dependency}, which is not registered"}
       end
   end
 
-  defp own_faults(identifier, _not_up, _statuses),
-    do: [{identifier, "Extension #{identifier} is unavailable"}]
+  defp own_faults(identifier, _not_up, _statuses), do: [{identifier, unavailable(identifier)}]
+
+  defp unavailable(identifier), do: "Extension #{identifier} is unavailable"
 
   defp unknown(identifier, kind, names) do
     for name <- Enum.uniq(names) do

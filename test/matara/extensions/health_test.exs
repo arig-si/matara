@@ -7,6 +7,16 @@ defmodule Matara.Extensions.HealthTest do
   defp texts(statuses), do: statuses |> Health.faults() |> Enum.map(&elem(&1, 1))
   defp order(statuses), do: statuses |> Health.connected() |> Enum.map(& &1.identifier)
 
+  test "finds no fault in a Hook or Event that is asked for twice" do
+    announced = %{
+      hooks: ["workbench/prepare", "workbench/prepare"],
+      events: ["workbench/destroyed", "workbench/destroyed"],
+      depends_on: []
+    }
+
+    assert texts(%{"a.example" => {:up, announced}}) == []
+  end
+
   test "writes a dependency cycle once, from its first identifier" do
     statuses = %{
       "com.example.clone" => up(["si.arig.matara.github"]),

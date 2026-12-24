@@ -12,6 +12,7 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.ProviderReplies
   alias Matara.Execution.RetransmissionBuffer
   alias Matara.Execution.Setup
+  alias Matara.Execution.SetupDrops
   alias Matara.Execution.Spend
   alias Matara.Execution.Telemetry
   alias Matara.Execution.ToolHandler
@@ -27,6 +28,8 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.WorkbenchProviders.Workbench
 
   require Logger
+
+  @max_setup_drops 3
 
   defmodule Data do
     @moduledoc false
@@ -215,6 +218,17 @@ defmodule Matara.Execution.LlmWorker do
 
   def handle_event(:info, {:workbench_provider, _id, :connected}, state, data),
     do: connected(state, data)
+
+  def handle_event(
+        :info,
+        {:extension_faults, [_ | _] = faults},
+        :setting_up,
+        %Data{request: {_ref, :prepare}, steps: [%{action: {:prepare, identifier, _}} | _]} = data
+      ) do
+    if Extensions.unavailable?(faults, identifier),
+      do: extension_dropped(data),
+      else: close(data, :start_over)
+  end
 
   def handle_event(:info, {:extension_faults, [_ | _]}, :setting_up, data),
     do: close(data, :start_over)
@@ -530,6 +544,10 @@ defmodule Matara.Execution.LlmWorker do
     do: {:repeat_state, %{data | steps: rest}}
 
   defp apply_decision(:start_over, _state, _kind, _reply, data), do: close(data, :start_over)
+
+  defp apply_decision(:extension_dropped, _state, _kind, _reply, data),
+    do: extension_dropped(data)
+
   defp apply_decision({:close, blocker}, _state, _kind, _reply, data), do: close(data, blocker)
   defp apply_decision(:replace, _state, _kind, _reply, data), do: replace(data)
 
@@ -684,6 +702,7 @@ defmodule Matara.Execution.LlmWorker do
     case WorkerEvents.connected(state, data.request) do
       :ask_again -> {:repeat_state, data, [{:state_timeout, :cancel}]}
       :ignore -> :keep_state_and_data
+      :start_over -> close(data, :start_over)
       {:next, :listing} -> {:next_state, :listing, data}
       {:next, :attaching} -> {:next_state, :attaching, %{data | mode: :rejoin}}
     end
@@ -764,10 +783,21 @@ defmodule Matara.Execution.LlmWorker do
 
       {:error, :not_found} ->
         close(data, Blockers.setup_unreadable())
+
+      {:error, {:unregistered, identifier}} ->
+        close(data, Blockers.extension_unregistered(identifier))
+    end
+  end
+
+  defp extension_dropped(%Data{steps: [%{name: name} | _rest]} = data) do
+    case SetupDrops.add(data.options.setup_drops, data.work_item_id) do
+      drops when drops < @max_setup_drops -> close(data, :start_over)
+      drops -> close(data, Blockers.setup_dropped(name, drops))
     end
   end
 
   defp set_up(data) do
+    SetupDrops.clear(data.options.setup_drops, data.work_item_id)
     link = AcpLinks.insert(data.workbench_id, data.work_item_id)
     {:next_state, :starting_agent, %{data | link: link, mode: :fresh}}
   end
@@ -1039,6 +1069,7 @@ defmodule Matara.Execution.LlmWorker do
   defp closing_step(%Data{action: {:blocker, reason, detail}, blocker_raised?: false} = data) do
     case WorkerScope.raise_blocker(data.work_item_id, reason, detail) do
       :ok ->
+        SetupDrops.clear(data.options.setup_drops, data.work_item_id)
         Telemetry.emit(data, [:blocker_raised], %{}, %{reason: reason})
         WorkItemEvents.publish(data.work_item_id, {:blocker_raised, reason})
         {:stop, :normal}

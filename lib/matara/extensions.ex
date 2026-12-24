@@ -140,6 +140,17 @@ defmodule Matara.Extensions do
     end
   end
 
+  @doc "Those of the identifiers that an Extension is registered under."
+  def registered(identifiers) do
+    Repo.all(
+      from extension in Extension,
+        where: extension.identifier in ^identifiers,
+        select: extension.identifier
+    )
+  end
+
+  defdelegate unavailable?(faults, identifier), to: Health
+
   def request(identifier, method, params, timeout, connection_manager \\ ConnectionManager) do
     with {:ok, connection} <- connection(connection_manager, identifier),
          do: Connection.request(connection, method, params, timeout)

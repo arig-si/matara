@@ -16,6 +16,7 @@ defmodule Matara.Execution.WorkerEvents do
   def agent_exited(state) when state in @exit_states, do: :close
   def agent_exited(_state), do: :ignore
 
+  def connected(:setting_up, _request), do: :start_over
   def connected(state, nil) when state in @request_states, do: :ask_again
   def connected(state, _request) when state in @request_states, do: :ignore
   def connected(:awaiting_ready, _request), do: {:next, :listing}

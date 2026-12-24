@@ -298,6 +298,7 @@
       "Matara.Execution.WorkItemEvents",
       "Matara.Execution.McpServer",
       "Matara.Execution.Workbenches",
+      "Matara.Execution.SetupDrops",
       "Matara.Execution.WorkerScope",
       "Matara.Execution.EventHandlers.*"
     ],

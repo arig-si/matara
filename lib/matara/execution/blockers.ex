@@ -15,6 +15,13 @@ defmodule Matara.Execution.Blockers do
 
   def setup_failed(step, why), do: blocker("setup_failed", "Setup failed at #{step}: #{why}")
 
+  def setup_dropped(step, times),
+    do: setup_failed(step, "its connection dropped #{times} times while preparing the Workbench")
+
+  def extension_unregistered(identifier),
+    do:
+      setup_failed("Extension #{identifier}", "the Station declares it, and it is not registered")
+
   def setup_unreadable,
     do:
       blocker(

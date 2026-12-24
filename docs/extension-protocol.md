@@ -163,6 +163,8 @@ Rules:
 - An error answer, or no answer in time, fails Setup: the Work Item gets a `setup_failed` Blocker, the Workbench is destroyed and no further Extension is called.
 - It is called once for a Workbench. After a failed Setup the next call names a new Workbench.
 - If Extensions stop being [healthy](#health) during Setup, also because of another Extension or one that already answered, Setup has not failed: Matara destroys the Workbench and starts over on a new one, once Extensions are healthy.
+- An Extension whose connection drops while it prepares does not get endless tries. The third time in a row for one Work Item, the Work Item gets a `setup_failed` Blocker instead. Other reasons to start over are not counted, and the count ends when Setup finishes.
+- A Station may declare only registered Extensions. When one it declares is not registered as Setup would start, the Work Item gets a `setup_failed` Blocker, and no Extension is called and no command runs. A declared Extension that did not ask for `workbench/prepare` is skipped.
 
 ### `workbench/exec`
 
@@ -260,7 +262,7 @@ Rules:
 - It goes only to the Extension that created the timer. It is not an Extension Hook and is not named in `hooks`.
 - The Extension answers within 60 seconds, so it MAY do its work before it answers.
 - A result ends the timer. A minute after sending it, Matara sends it again if it has no result: the Extension was not connected, answered with an error or did not answer. It does so each minute for an hour, then drops the timer and logs that. A timer may therefore arrive late, and may arrive more than once.
-- Destroying a Workbench cancels no timer. Deleting an Extension drops its timers.
+- Destroying a Workbench cancels no timer. Deleting an Extension drops its timers. One created at the very moment of the deletion may survive until its `at`; Matara then drops it without sending it.
 
 ### `timer/cancel`
 

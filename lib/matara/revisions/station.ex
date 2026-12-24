@@ -77,7 +77,7 @@ defmodule Matara.Revisions.Station do
       description:
         "UTF-8 shell script without NUL. An empty string is a no-op script. " <>
           "Null clears the script. Strings are unsupported with any remote-acp Profile. " <>
-          "Setup can pass environment values to the harness as NAME=value lines in MATARA_ENV_FILE."
+          "Matara runs it in the Workbench before the agent starts."
     }
   )
 

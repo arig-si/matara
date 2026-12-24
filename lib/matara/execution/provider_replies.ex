@@ -55,7 +55,7 @@ defmodule Matara.Execution.ProviderReplies do
   end
 
   def reply(:setting_up, :prepare, {:ok, _result}, _ctx), do: :step_done
-  def reply(:setting_up, :prepare, {:error, :not_connected}, _ctx), do: :start_over
+  def reply(:setting_up, :prepare, {:error, :not_connected}, _ctx), do: :extension_dropped
 
   def reply(:setting_up, :prepare, {:error, reason}, %{step: step}),
     do: {:close, Blockers.setup_failed(step, extension_reason(reason))}
@@ -106,7 +106,7 @@ defmodule Matara.Execution.ProviderReplies do
   def silence(_kind, _ctx), do: {:ask_again, []}
 
   defp exit_reason(code, stderr) do
-    case stderr |> String.replace(<<0>>, "") |> String.trim_trailing() do
+    case stderr |> without_nul() |> String.trim_trailing() do
       "" -> "the command exited with code #{code}"
       output -> last_lines(output)
     end
@@ -117,7 +117,8 @@ defmodule Matara.Execution.ProviderReplies do
     String.slice(lines, max(String.length(lines) - @stderr_chars, 0), @stderr_chars)
   end
 
-  defp error_reason(%ProviderError{message: message}) when is_binary(message), do: message
+  defp error_reason(%ProviderError{message: message}) when is_binary(message),
+    do: without_nul(message)
 
   defp error_reason(%ProviderError{code: code}),
     do: "the Workbench Provider answered with error #{code}"
@@ -131,10 +132,12 @@ defmodule Matara.Execution.ProviderReplies do
   defp extension_reason(:too_large), do: "the request to the Extension is too large"
 
   defp extension_reason({:refused, _code, message}) when is_binary(message),
-    do: String.replace(message, <<0>>, "")
+    do: without_nul(message)
 
   defp extension_reason({:refused, code, _message}),
     do: "the Extension answered with error #{code}"
+
+  defp without_nul(text), do: String.replace(text, <<0>>, "")
 
   defp listed(nil), do: :replace
   defp listed(%{state: :ready}), do: {:next, :preparing, []}

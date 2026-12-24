@@ -20,13 +20,29 @@ defmodule Matara.Execution.Setup do
 
   def steps(workbench, connection_manager) do
     with {:ok, extensions} <- Extensions.healthy_connected(connection_manager),
-         {:ok, context} <- context(workbench) do
+         {:ok, context} <- context(workbench),
+         :ok <- declared_are_registered(context.station, extensions) do
       hooks =
         for %{identifier: identifier, hooks: hooks} <- extensions, @hook in hooks do
           extension_hook(identifier, context)
         end
 
       {:ok, hooks ++ station_script(context)}
+    end
+  end
+
+  defp declared_are_registered(station, connected) do
+    declared = Map.keys(station.extensions)
+
+    case Enum.sort(declared -- Enum.map(connected, & &1.identifier)) do
+      [] ->
+        :ok
+
+      missing ->
+        case Enum.sort(missing -- Extensions.registered(missing)) do
+          [] -> :unhealthy
+          [identifier | _rest] -> {:error, {:unregistered, identifier}}
+        end
     end
   end
 

@@ -13,8 +13,14 @@ defmodule Matara.Extensions.Workers.FireTimer do
   @answer_timeout to_timeout(minute: 1)
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: args, meta: meta}) do
-    %{"identifier" => identifier, "timer_id" => timer_id, "at" => at, "payload" => payload} = args
+  def perform(%Oban.Job{args: %{"identifier" => identifier} = args, meta: meta}) do
+    if Extensions.registered([identifier]) == [],
+      do: Logger.warning("A timer fired for Extension #{identifier}, which is not registered"),
+      else: send_or_drop(identifier, args, meta)
+  end
+
+  defp send_or_drop(identifier, args, meta) do
+    %{"timer_id" => timer_id, "at" => at, "payload" => payload} = args
 
     if Map.get(meta, "snoozed", 0) < @deliveries do
       params = %{timerId: timer_id, at: at, payload: JSON.decode!(payload)}
