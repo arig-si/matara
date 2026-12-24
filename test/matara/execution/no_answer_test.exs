@@ -21,14 +21,14 @@ defmodule Matara.Execution.NoAnswerTest do
 
     for _ <- 1..3, do: assert_receive({:from_matara, "workbench/create", _}, 2_000)
     assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
-    assert [%{reason: "workbench_failed"}] = blockers(ctx, id)
+    assert [%{reason: "workbench_failed"}] = blockers(id)
   end
 
   test "a provider silent on agent/start is asked again and never blocked on", ctx do
     id = work_item(ctx.provider)
     {_agent, provider} = start_agent(ctx, script: %{"agent/start" => :no_answer})
     Execution.ensure_work_item(id, ctx.options)
-    wb = make_ready(ctx, provider)
+    wb = make_ready(provider)
 
     log =
       capture_log(fn ->
@@ -38,7 +38,7 @@ defmodule Matara.Execution.NoAnswerTest do
 
     assert log =~ "did not answer start_agent for #{wb}; asking again"
     refute_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
-    assert [] = blockers(ctx, id)
+    assert [] = blockers(id)
   end
 
   test "a Work Item cancelled while its Workbench is not ready is closed", ctx do
@@ -56,6 +56,6 @@ defmodule Matara.Execution.NoAnswerTest do
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
     refute_received {:from_matara, "agent/start", _}
-    assert [] = blockers(ctx, id)
+    assert [] = blockers(id)
   end
 end

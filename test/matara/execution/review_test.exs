@@ -24,7 +24,7 @@ defmodule Matara.Execution.ReviewTest do
     id = work_item(ctx.provider)
     {agent, provider} = start_agent(ctx, opts)
     Execution.ensure_work_item(id, ctx.options)
-    wb = make_ready(ctx, provider)
+    wb = make_ready(provider)
     assert_receive {:from_matara, "agent/start", _}
     assert_receive {:from_matara, "agent/attach", _}
     assert_receive {:prompt, _}
@@ -60,7 +60,7 @@ defmodule Matara.Execution.ReviewTest do
     end
   end
 
-  defp spent(_ctx, id) do
+  defp spent(id) do
     Matara.WorkSubscribers.run(Matara.WorkSubscribers.all())
     {:ok, item} = Matara.Work.fetch_work_item(id)
     item.own_spend_nano
@@ -102,10 +102,10 @@ defmodule Matara.Execution.ReviewTest do
       )
 
     Execution.ensure_work_item(id, ctx.options)
-    make_ready(ctx, provider)
+    make_ready(provider)
 
     await_blocker(id)
-    assert [%{reason: "agent_restarted_too_often"}] = blockers(ctx, id)
+    assert [%{reason: "agent_restarted_too_often"}] = blockers(id)
 
     starts =
       fn ->
@@ -147,7 +147,7 @@ defmodule Matara.Execution.ReviewTest do
     run = running_agent(ctx, cost: %{"amount" => 0.5, "currency" => "USD"})
     id = run.id
     await_cost(id, 500_000_000)
-    assert spent(ctx, id) == 500_000_000
+    assert spent(id) == 500_000_000
 
     ScriptedAgent.set_cost(run.agent, %{"amount" => 0.3, "currency" => "USD"})
     lose(ctx, run)
@@ -155,7 +155,7 @@ defmodule Matara.Execution.ReviewTest do
     assert_receive {:prompt, [%{"text" => text}]}, 3_000
     assert text =~ "restarted"
     await_cost(id, 300_000_000)
-    assert spent(ctx, id) == 800_000_000
+    assert spent(id) == 800_000_000
   end
 
   test "what was reported is stored at once", ctx do
@@ -173,7 +173,7 @@ defmodule Matara.Execution.ReviewTest do
     ScriptedAgent.exit(run.agent, 9)
 
     await_blocker(run.id)
-    assert [%{reason: "agent_exited"}] = blockers(ctx, run.id)
+    assert [%{reason: "agent_exited"}] = blockers(run.id)
   end
 
   test "a provider that keeps answering with an error raises a Blocker", ctx do
@@ -183,10 +183,10 @@ defmodule Matara.Execution.ReviewTest do
       start_agent(ctx, script: %{"agent/start" => {:error, -32_603, "Internal error"}})
 
     Execution.ensure_work_item(id, ctx.options)
-    make_ready(ctx, provider)
+    make_ready(provider)
 
     await_blocker(id)
-    assert [%{reason: "agent_failed"}] = blockers(ctx, id)
+    assert [%{reason: "agent_failed"}] = blockers(id)
   end
 
   test "an unknown Workbench is replaced", ctx do
@@ -203,11 +203,11 @@ defmodule Matara.Execution.ReviewTest do
 
     {_agent, provider} = start_agent(ctx, attach: unknown_once)
     Execution.ensure_work_item(id, ctx.options)
-    first = make_ready(ctx, provider)
+    first = make_ready(provider)
 
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => second}}, 3_000
     assert second != first
-    assert [] = blockers(ctx, id)
+    assert [] = blockers(id)
   end
 
   test "a tool request is tied to the agent it came from", ctx do
@@ -240,6 +240,6 @@ defmodule Matara.Execution.ReviewTest do
     assert wb == run.wb
 
     await_blocker(run.id)
-    assert [%{reason: "workbench_failed", detail: "disk gone"}] = blockers(ctx, run.id)
+    assert [%{reason: "workbench_failed", detail: "disk gone"}] = blockers(run.id)
   end
 end

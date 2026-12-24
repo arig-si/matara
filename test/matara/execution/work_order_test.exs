@@ -27,7 +27,7 @@ defmodule Matara.Execution.WorkOrderTest do
 
     WorkSubscribers.run(WorkSubscribers.all())
 
-    wb = make_ready(ctx, provider)
+    wb = make_ready(provider)
 
     assert_receive {:tool_result, %{"result" => %{"content" => [_]} = committed}}, 3_000
     refute committed["isError"]
@@ -43,7 +43,7 @@ defmodule Matara.Execution.WorkOrderTest do
     WorkSubscribers.run(WorkSubscribers.all())
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
-    assert [] = blockers(ctx, id)
+    assert [] = blockers(id)
     {:ok, item} = Work.fetch_work_item(id)
     assert item.state == "accepted"
   end

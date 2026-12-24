@@ -300,8 +300,7 @@
       "Matara.Execution.McpServer",
       "Matara.Execution.Workbenches",
       "Matara.Execution.SetupDrops",
-      "Matara.Execution.WorkerScope",
-      "Matara.Execution.EventHandlers.*"
+      "Matara.Execution.WorkerScope"
     ],
     cross_context: [
       "Matara.CrossContext",

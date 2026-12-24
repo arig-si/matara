@@ -14,7 +14,7 @@ defmodule Matara.Execution.ProviderDeletionTest do
   @owner %Scope{kind: :user, role: :owner}
 
   setup do
-    setup_execution(wakeups?: false)
+    setup_execution()
   end
 
   defp record(ctx, id) do

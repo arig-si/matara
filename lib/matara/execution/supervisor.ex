@@ -22,7 +22,7 @@ defmodule Matara.Execution.Supervisor do
         {Registry, keys: :unique, name: options.registry},
         {Task.Supervisor, name: options.tasks},
         {DynamicSupervisor, name: options.workers, strategy: :one_for_one}
-      ] ++ dispatcher(options) ++ wakeups(options)
+      ] ++ wakeups(options) ++ dispatcher(options)
 
     Supervisor.init(children, strategy: :rest_for_one)
   end

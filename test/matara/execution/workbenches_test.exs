@@ -19,8 +19,7 @@ defmodule Matara.Execution.WorkbenchesTest do
   @owner %Scope{kind: :user, role: :owner}
 
   setup tags do
-    overrides = Keyword.new(Map.take(tags, [:wakeups?]))
-    setup_execution([timings: Map.get(tags, :timings, [])] ++ overrides)
+    setup_execution(timings: Map.get(tags, :timings, []))
   end
 
   defp connect(ctx, offers) do
@@ -33,7 +32,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     pid
   end
 
-  defp open_blockers(_ctx, id) do
+  defp open_blockers(id) do
     WorkSubscribers.run(WorkSubscribers.all())
     Work.get_work_item!(WorkerScope.scope(id), id).blockers
   end
@@ -82,7 +81,6 @@ defmodule Matara.Execution.WorkbenchesTest do
              Execution.fetch_workbench_for_work_item(@owner, id)
   end
 
-  @tag wakeups?: false
   test "a Workbench that fails is destroyed and raises a Blocker", ctx do
     id = work_item(ctx.provider)
     pid = connect(ctx, [offer("a", %{}, 1)])
@@ -95,7 +93,7 @@ defmodule Matara.Execution.WorkbenchesTest do
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
-    assert [%{reason: "workbench_failed", detail: "no disk"}] = open_blockers(ctx, id)
+    assert [%{reason: "workbench_failed", detail: "no disk"}] = open_blockers(id)
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 
@@ -107,7 +105,7 @@ defmodule Matara.Execution.WorkbenchesTest do
 
     assert_receive {:from_matara, "workbench/destroy", _}, 2_000
     assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
-    assert [%{reason: "workbench_failed"}] = open_blockers(ctx, id)
+    assert [%{reason: "workbench_failed"}] = open_blockers(id)
   end
 
   test "an agent that cannot be started destroys the Workbench and raises a Blocker", ctx do
@@ -125,10 +123,9 @@ defmodule Matara.Execution.WorkbenchesTest do
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
-    assert [%{reason: "agent_start_failed"}] = open_blockers(ctx, id)
+    assert [%{reason: "agent_start_failed"}] = open_blockers(id)
   end
 
-  @tag wakeups?: false
   test "an offer's capacity counts the Workbenches Execution holds", ctx do
     first = work_item(ctx.provider)
     second = work_item(ctx.provider)

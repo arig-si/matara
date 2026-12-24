@@ -88,11 +88,7 @@ defmodule Matara.Work.Projections.WorkItemsTest do
   defp changed(event), do: Projections.WorkItems.projection().project.(Multi.new(), event)
 
   defp project(event),
-    do:
-      event
-      |> changed()
-      |> Multi.to_list()
-      |> Keyword.drop([:work_order_id, :work_item_id, :change])
+    do: event |> changed() |> Multi.to_list() |> Keyword.drop([:work_order_id, :work_item_id])
 
   defp update(event) do
     assert [{{WorkItem, id, step}, {:update_all, query, [set: changes], []}}] =

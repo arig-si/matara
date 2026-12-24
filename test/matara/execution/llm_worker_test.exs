@@ -17,21 +17,21 @@ defmodule Matara.Execution.LlmWorkerTest do
     setup_execution()
   end
 
-  defp settle(_ctx), do: WorkSubscribers.run(WorkSubscribers.all())
+  defp settle, do: WorkSubscribers.run(WorkSubscribers.all())
 
   test "a rejected result is taken up when the Work Item view catches up after the Inbox", ctx do
     id = work_item(ctx.provider)
     {_agent, provider} = start_agent(ctx, [])
     Execution.ensure_work_item(id, ctx.options)
-    make_ready(ctx, provider)
+    make_ready(provider)
     assert_receive {:prompt, _}
     await_turn_end(id)
 
     worker = WorkerScope.scope(id)
     {:ok, _, _} = Work.commit_work_item(worker, id, %{"understanding" => "Ready"})
-    settle(ctx)
+    settle()
     {:ok, _, _} = Work.return_work_item(worker, id, %{"result" => "Done"})
-    settle(ctx)
+    settle()
     flush()
 
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))

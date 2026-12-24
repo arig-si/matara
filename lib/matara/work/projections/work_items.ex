@@ -61,14 +61,14 @@ defmodule Matara.Work.Projections.WorkItems do
     |> project(event)
     |> Multi.put(:work_order_id, event.work_order_id)
     |> Multi.put(:work_item_id, to_string(event.work_item_id))
-    |> Multi.put(:change, event.__struct__)
   end
 
   defp changed(multi, _event), do: multi
 
-  defp after_commit(%{work_order_id: work_order_id, work_item_id: id, change: change}) do
-    Phoenix.PubSub.broadcast(Matara.PubSub, topic(id), {:work_item_view, id})
-    Phoenix.PubSub.broadcast(Matara.PubSub, topic(), {:work_item_view, id, change})
+  defp after_commit(%{work_order_id: work_order_id, work_item_id: id}) do
+    for topic <- [topic(id), topic()],
+        do: Phoenix.PubSub.broadcast(Matara.PubSub, topic, {:work_item_view, id})
+
     History.notify(work_order_id)
   end
 

@@ -28,7 +28,7 @@ defmodule Matara.Execution.EventsTest do
 
     {_agent, provider} = start_agent(ctx, cost: %{"amount" => 0.5, "currency" => "USD"})
     Execution.ensure_work_item(id, ctx.options)
-    wb = make_ready(ctx, provider)
+    wb = make_ready(provider)
 
     assert_receive {:execution_work_item, ^id,
                     {:worker_started, %{workbench_id: ^wb, recovered?: false}}}

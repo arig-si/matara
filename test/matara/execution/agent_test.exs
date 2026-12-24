@@ -33,7 +33,7 @@ defmodule Matara.Execution.AgentTest do
       )
 
     Execution.ensure_work_item(id, ctx.options)
-    wb = make_ready(ctx, provider)
+    wb = make_ready(provider)
 
     assert_receive {:from_matara, "agent/attach", %{"workbenchId" => ^wb, "lastReceived" => 0}}
 
@@ -62,7 +62,7 @@ defmodule Matara.Execution.AgentTest do
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
     assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 3_000
 
-    assert [] = blockers(ctx, id)
+    assert [] = blockers(id)
     assert {:ok, []} = Execution.list_workbenches(@owner)
     {:ok, item} = Work.fetch_work_item(id)
     assert item.own_spend_nano == 500_000_000
@@ -89,11 +89,11 @@ defmodule Matara.Execution.AgentTest do
     id = work_item(ctx.provider)
     {_agent, provider} = start_agent(ctx, capabilities: %{})
     Execution.ensure_work_item(id, ctx.options)
-    wb = make_ready(ctx, provider)
+    wb = make_ready(provider)
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
     assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
-    assert [%{reason: "harness_unsupported", detail: detail}] = blockers(ctx, id)
+    assert [%{reason: "harness_unsupported", detail: detail}] = blockers(id)
     assert detail =~ "cannot work with Matara"
   end
 
@@ -101,7 +101,7 @@ defmodule Matara.Execution.AgentTest do
     id = work_item(ctx.provider)
     {_agent, provider} = start_agent(ctx, [])
     Execution.ensure_work_item(id, ctx.options)
-    wb = make_ready(ctx, provider)
+    wb = make_ready(provider)
     assert_receive {:from_matara, "agent/attach", _}
 
     ScriptedWorkbenchProvider.notify(provider, "agent/exited", %{
@@ -113,7 +113,7 @@ defmodule Matara.Execution.AgentTest do
     assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
 
     assert [%{reason: "agent_exited", detail: "The agent exited with code 3."}] =
-             blockers(ctx, id)
+             blockers(id)
   end
 
   test "a Work Item is placed only on a provider its Floor may use", ctx do
@@ -130,7 +130,7 @@ defmodule Matara.Execution.AgentTest do
     id = work_item(ctx.provider)
     {_agent, provider} = start_agent(ctx, permission: true)
     Execution.ensure_work_item(id, ctx.options)
-    make_ready(ctx, provider)
+    make_ready(provider)
 
     assert_receive {:permission_answer,
                     %{"outcome" => %{"outcome" => "selected", "optionId" => "yes"}}},
