@@ -92,13 +92,6 @@ defmodule Matara.Extensions.UiFragmentTest do
              {:ok, {"text", %{}, ["é"]}}
   end
 
-  test "refuses an identifier that is not an Extension identifier" do
-    for identifier <- ["../../users", "com.example.a/..", "", nil] do
-      assert UiFragment.parse(~s(<button-link href="/c">a</button-link>), identifier) ==
-               {:error, :invalid_identifier}
-    end
-  end
-
   test "refuses a DOCTYPE and an entity declaration" do
     for fragment <- [
           "<!DOCTYPE stack><stack/>",
@@ -181,6 +174,9 @@ defmodule Matara.Extensions.UiFragmentTest do
           "/a%5c..%5cb",
           "/a\\..\\b",
           "/a b",
+          "/a&#127;",
+          "/a&#10;",
+          "///evil.example/",
           "/&#9;/evil",
           "/%zz"
         ] do

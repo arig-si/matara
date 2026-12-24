@@ -263,7 +263,7 @@ It does not ask again while the page stays open.
 | --- | --- |
 | `200` with `Content-Type: application/vnd.matara.ui+xml` and a fragment that fits the rules | The card with the fragment |
 | `403` or `404` | No card |
-| Anything else, or no answer within 10 seconds | The card saying `This Extension's settings could not be shown` |
+| Anything else, or no answer | The card saying `This Extension's settings could not be shown` |
 
 Matara logs why a card could not be shown, never the fragment's contents.
 

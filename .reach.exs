@@ -97,8 +97,6 @@
       "Matara.Extensions.Connection",
       "Matara.Extensions.Timers",
       "Matara.Extensions.Storage",
-      "Matara.Extensions.SettingsCards",
-      "Matara.Extensions.SettingsSource",
       "Matara.Extensions.Workers.*"
     ],
     floors_domain: [

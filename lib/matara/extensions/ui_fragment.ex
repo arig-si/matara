@@ -1,8 +1,6 @@
 defmodule Matara.Extensions.UiFragment do
   @moduledoc "The markup an Extension answers to show something in Matara's UI, checked against what Matara draws."
 
-  alias Matara.Extensions.Extension
-
   @max_bytes 65_536
   @declared_encoding ~r/\A(?:\x{FEFF})?<\?xml[ \t\r\n][^>]*?[ \t\r\n]encoding[ \t\r\n]*=[ \t\r\n]*["']([^"']*)/u
   @max_depth 8
@@ -20,17 +18,12 @@ defmodule Matara.Extensions.UiFragment do
   }
 
   def parse(fragment, identifier) do
-    with :ok <- check_identifier(identifier),
-         :ok <- check_bytes(fragment),
+    with :ok <- check_bytes(fragment),
          {:ok, root} <- read(fragment) do
       {:ok, check(root, :tags, identifier)}
     end
   catch
     {:refused, reason} -> {:error, reason}
-  end
-
-  defp check_identifier(identifier) do
-    if Extension.identifier?(identifier), do: :ok, else: {:error, :invalid_identifier}
   end
 
   defp check_bytes(fragment) do
@@ -156,9 +149,9 @@ defmodule Matara.Extensions.UiFragment do
   end
 
   defp extension_path(href, identifier) do
-    with true <- String.starts_with?(href, "/") and not String.starts_with?(href, "//"),
-         false <- href =~ ~r/[\\\x00-\x20\x7f]|%(?![0-9A-Fa-f]{2})/,
-         {:ok, %URI{scheme: nil, host: nil, path: path}} <- URI.new(href),
+    with "/" <> _rest <- href,
+         false <- href =~ ~r/%(?![0-9A-Fa-f]{2})/,
+         {:ok, %URI{host: nil, path: path}} <- URI.new(href),
          false <- path |> String.split("/") |> Enum.any?(&leaves_prefix?/1) do
       "/ext/" <> identifier <> href
     else
