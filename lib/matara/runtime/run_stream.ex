@@ -10,7 +10,7 @@ defmodule Matara.Runtime.RunStream do
 
   def execute(work_item_id, action, projections \\ []) do
     opts = [
-      partition_id: Partition.id(),
+      partition: Partition.name(),
       stream_type: "work_item_runs",
       attempts: 3,
       projections: projections ++ [&CurrentRun.project/2]

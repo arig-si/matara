@@ -1,17 +1,20 @@
 defmodule EventSourcing.StreamsTest do
   use EventStoreCase, async: true
 
+  import Ecto.Query
+
   alias EventSourcing.EventData
+  alias EventSourcing.Stream, as: StoredStream
   alias EventSourcing.Streams
 
   defp billing do
-    {:ok, partition_id} = Streams.create_partition(Repo, "billing")
-    [partition_id: partition_id]
+    :ok = Streams.create_partition(Repo, "billing")
+    [partition: "billing"]
   end
 
   defp inventory do
-    {:ok, partition_id} = Streams.create_partition(Repo, "inventory")
-    [partition_id: partition_id]
+    :ok = Streams.create_partition(Repo, "inventory")
+    [partition: "inventory"]
   end
 
   defp event(n), do: %EventData{event_type: "test.happened", data: %{"n" => n}}
@@ -97,9 +100,17 @@ defmodule EventSourcing.StreamsTest do
       assert %DateTime{} = recorded.created_at
     end
 
-    test "returns the partition's id on every create" do
-      assert billing() == billing()
-      assert billing() != inventory()
+    test "creates a partition once" do
+      billing()
+      billing()
+
+      assert Repo.aggregate(where(StoredStream, stream_name: "$all:billing"), :count) == 1
+    end
+
+    test "refuses to create a stream in a partition that does not exist" do
+      assert_raise Postgrex.Error, ~r/partition_rows_have_no_partition/, fn ->
+        append("order-1", 0, [event(1)], partition: "missing")
+      end
     end
 
     test "requires a partition and refuses to append to one" do
