@@ -14,7 +14,8 @@ defmodule Matara.Execution.TimekeepingTest do
   alias Matara.Execution.Timekeeping
   alias Matara.Execution.Workbenches
   alias Matara.Timesheets
-  alias Matara.Work
+  alias Matara.Timesheets.Timesheet
+  alias Matara.Work.Views.WorkOrder
   alias Matara.WorkFixtures
   alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedAgent
@@ -26,15 +27,8 @@ defmodule Matara.Execution.TimekeepingTest do
     setup_execution()
   end
 
-  defp lines(id, kind) do
-    {:ok, [timesheet]} = Timesheets.list_timesheets(@owner, work_order_id(id))
-    Enum.filter(Timesheets.preload(timesheet).lines, &(&1.kind == kind))
-  end
-
-  defp work_order_id(id) do
-    {:ok, item} = Work.fetch_work_item(id)
-    item.work_order_id
-  end
+  defp lines(id, kind),
+    do: Enum.filter(Timesheets.preload(timesheet(id)).lines, &(&1.kind == kind))
 
   defp in_turn(ctx, opts \\ []) do
     id = work_item(ctx.provider)
@@ -72,7 +66,7 @@ defmodule Matara.Execution.TimekeepingTest do
     assert [%{ended_at: nil} = wait] = lines(id, :workbench_wait)
     assert wait.reason == "no Workbench Provider offers a Workbench"
 
-    Timesheets.subscribe_timesheets(@owner, work_order_id(id))
+    Timesheets.subscribe_timesheets(@owner, %WorkOrder{id: timesheet(id).work_order_id})
     Execution.ensure_work_item(id, ctx.options)
     Dispatcher.resync(ctx.options)
     refute_received {:updated, _}
@@ -98,7 +92,7 @@ defmodule Matara.Execution.TimekeepingTest do
 
   test "a wait left open by a Dispatcher that stopped ends once the Work Item is placed", ctx do
     id = work_item(ctx.provider)
-    Timekeeping.workbench_wait_started(work_order_id(id), id, "from before")
+    Timekeeping.workbench_wait_started(timesheet(id), "from before")
     start_agent(ctx, [])
     Execution.ensure_work_item(id, ctx.options)
     assert_receive {:from_matara, "workbench/create", _}, 1_000
@@ -161,7 +155,9 @@ defmodule Matara.Execution.TimekeepingTest do
   end
 
   test "a line that cannot be written is logged" do
-    assert capture_log(fn -> Timekeeping.turn_started("no-order", "no-id") end) =~
+    assert capture_log(fn ->
+             Timekeeping.turn_started(%Timesheet{id: Ecto.UUID.generate(), work_item_id: "no-id"})
+           end) =~
              "Could not write the Timesheet of no-id"
   end
 end

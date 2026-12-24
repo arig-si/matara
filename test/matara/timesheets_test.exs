@@ -7,6 +7,8 @@ defmodule Matara.TimesheetsTest do
   alias Matara.Timesheets
   alias Matara.Timesheets.Line
   alias Matara.Timesheets.Timesheet
+  alias Matara.Work.Views.WorkItem
+  alias Matara.Work.Views.WorkOrder
 
   @system Scope.system()
   @user %Scope{kind: :user, role: :member}
@@ -16,67 +18,80 @@ defmodule Matara.TimesheetsTest do
   @t3 ~U[2026-12-24 10:02:00.000000Z]
 
   setup do
-    %{order: to_string(Ids.new_work_order_id()), id: to_string(Ids.new_work_item_id())}
+    order = %WorkOrder{id: Ids.new_work_order_id()}
+    %{order: order, timesheet: timesheet(order)}
   end
 
-  defp lines(order) do
-    {:ok, [timesheet]} = Timesheets.list_timesheets(@user, order)
+  defp timesheet(order) do
+    {:ok, timesheet} = Timesheets.create_timesheet(@system, item(order))
+    timesheet
+  end
 
+  defp item(order), do: %WorkItem{id: Ids.new_work_item_id(), work_order_id: order.id}
+
+  defp lines(timesheet) do
     for line <- Timesheets.preload(timesheet).lines,
         do: {line.kind, line.started_at, line.ended_at, line.reason}
   end
 
-  test "a Turn is open until it ends", %{order: order, id: id} do
-    assert :ok = Timesheets.turn_started(@system, order, id, @t1)
-    assert lines(order) == [{:turn, @t1, nil, nil}]
+  test "a Turn is open until it ends", %{order: order, timesheet: timesheet} do
+    assert :ok = Timesheets.turn_started(@system, timesheet, @t1)
+    assert lines(timesheet) == [{:turn, @t1, nil, nil}]
 
-    assert :ok = Timesheets.turn_ended(@system, id, @t2)
-    assert :ok = Timesheets.turn_ended(@system, id, @t3)
-    assert lines(order) == [{:turn, @t1, @t2, nil}]
+    assert :ok = Timesheets.turn_ended(@system, timesheet, @t2)
+    assert :ok = Timesheets.turn_ended(@system, timesheet, @t3)
+    assert lines(timesheet) == [{:turn, @t1, @t2, nil}]
   end
 
-  test "a Turn that starts ends the one still open", %{order: order, id: id} do
-    :ok = Timesheets.turn_started(@system, order, id, @t1)
-    :ok = Timesheets.turn_started(@system, order, id, @t2)
-    assert lines(order) == [{:turn, @t1, @t2, nil}, {:turn, @t2, nil, nil}]
+  test "a Turn that starts ends the one still open", %{order: order, timesheet: timesheet} do
+    :ok = Timesheets.turn_started(@system, timesheet, @t1)
+    :ok = Timesheets.turn_started(@system, timesheet, @t2)
+    assert lines(timesheet) == [{:turn, @t1, @t2, nil}, {:turn, @t2, nil, nil}]
   end
 
   test "a wait goes on while its reason stays, and a new reason starts a new wait", %{
     order: order,
-    id: id
+    timesheet: timesheet
   } do
-    :ok = Timesheets.workbench_wait_started(@system, order, id, "full", @t1)
-    :ok = Timesheets.workbench_wait_started(@system, order, id, "full", @t2)
-    assert lines(order) == [{:workbench_wait, @t1, nil, "full"}]
+    :ok = Timesheets.workbench_wait_started(@system, timesheet, "full", @t1)
+    :ok = Timesheets.workbench_wait_started(@system, timesheet, "full", @t2)
+    assert lines(timesheet) == [{:workbench_wait, @t1, nil, "full"}]
 
-    :ok = Timesheets.workbench_wait_started(@system, order, id, "none", @t2)
-    :ok = Timesheets.workbench_wait_ended(@system, id, @t3)
+    :ok = Timesheets.workbench_wait_started(@system, timesheet, "none", @t2)
+    :ok = Timesheets.workbench_wait_ended(@system, timesheet, @t3)
 
-    assert lines(order) == [
+    assert lines(timesheet) == [
              {:workbench_wait, @t1, @t2, "full"},
              {:workbench_wait, @t2, @t3, "none"}
            ]
   end
 
-  test "a Turn and a wait do not end each other", %{order: order, id: id} do
-    :ok = Timesheets.workbench_wait_started(@system, order, id, "full", @t1)
-    :ok = Timesheets.turn_started(@system, order, id, @t2)
-    :ok = Timesheets.workbench_wait_ended(@system, id, @t3)
-    assert lines(order) == [{:workbench_wait, @t1, @t3, "full"}, {:turn, @t2, nil, nil}]
+  test "a Turn and a wait do not end each other", %{order: order, timesheet: timesheet} do
+    :ok = Timesheets.workbench_wait_started(@system, timesheet, "full", @t1)
+    :ok = Timesheets.turn_started(@system, timesheet, @t2)
+    :ok = Timesheets.workbench_wait_ended(@system, timesheet, @t3)
+    assert lines(timesheet) == [{:workbench_wait, @t1, @t3, "full"}, {:turn, @t2, nil, nil}]
   end
 
-  test "writes at the same moment lose no Line, and each has its version", %{order: order, id: id} do
+  test "writes at the same moment lose no Line, and each has its version", %{order: order} do
+    item = item(order)
     Timesheets.subscribe_timesheets(@user, order)
 
-    on_exit(fn ->
-      Sandbox.unboxed_run(Repo, fn ->
-        Repo.delete_all(from t in Timesheet, where: t.work_item_id == ^id)
-      end)
-    end)
+    {:ok, timesheet} =
+      fn -> Sandbox.unboxed_run(Repo, fn -> Timesheets.create_timesheet(@system, item) end) end
+      |> Task.async()
+      |> Task.await()
+
+    on_exit(fn -> Sandbox.unboxed_run(Repo, fn -> Repo.delete!(timesheet) end) end)
 
     [
-      &Timesheets.turn_started(@system, order, id, &1),
-      &Timesheets.workbench_wait_started(@system, order, id, "reason #{DateTime.to_unix(&1)}", &1)
+      &Timesheets.turn_started(@system, timesheet, &1),
+      &Timesheets.workbench_wait_started(
+        @system,
+        timesheet,
+        "reason #{DateTime.to_unix(&1)}",
+        &1
+      )
     ]
     |> Enum.map(fn start ->
       Task.async(fn ->
@@ -87,15 +102,16 @@ defmodule Matara.TimesheetsTest do
     end)
     |> Task.await_many()
 
-    timesheet =
+    {:ok, written} =
       Sandbox.unboxed_run(Repo, fn ->
-        Timesheet |> Repo.get_by!(work_item_id: id) |> Repo.preload(:lines)
+        with {:ok, timesheet} <- Timesheets.fetch_timesheet(@user, item.id),
+             do: {:ok, Timesheets.preload(timesheet)}
       end)
 
-    assert timesheet.version == 40
-    assert Enum.frequencies_by(timesheet.lines, & &1.kind) == %{turn: 20, workbench_wait: 20}
+    assert written.version == 40
+    assert Enum.frequencies_by(written.lines, & &1.kind) == %{turn: 20, workbench_wait: 20}
 
-    assert timesheet.lines
+    assert written.lines
            |> Enum.filter(&is_nil(&1.ended_at))
            |> Enum.map(& &1.kind)
            |> Enum.sort() ==
@@ -110,61 +126,72 @@ defmodule Matara.TimesheetsTest do
     assert Enum.sort(versions) == Enum.to_list(1..40)
   end
 
-  test "a Work Order's Timesheets are listed, and preload their Lines", %{
-    order: order,
-    id: id
-  } do
-    second = to_string(Ids.new_work_item_id())
-    elsewhere = to_string(Ids.new_work_order_id())
-    :ok = Timesheets.turn_started(@system, order, id, @t1)
-    :ok = Timesheets.turn_started(@system, order, second, @t1)
-    :ok = Timesheets.turn_started(@system, elsewhere, to_string(Ids.new_work_item_id()), @t1)
+  test "a Work Item has one Timesheet, however often it is created", %{order: order} do
+    item = item(order)
+    assert {:error, :not_found} = Timesheets.fetch_timesheet(@user, item.id)
+    assert {:ok, %Timesheet{version: 0} = timesheet} = Timesheets.create_timesheet(@system, item)
+    :ok = Timesheets.turn_started(@system, timesheet, @t1)
 
-    assert {:ok, bare} = Timesheets.list_timesheets(@user, order)
-    assert bare |> Enum.map(&to_string(&1.work_item_id)) |> Enum.sort() == Enum.sort([id, second])
-    refute Enum.any?(bare, &Ecto.assoc_loaded?(&1.lines))
-
-    assert [%Timesheet{lines: [%Line{}]}, %Timesheet{lines: [%Line{}]}] =
-             Timesheets.preload(bare)
+    assert {:ok, %Timesheet{version: 1} = again} = Timesheets.create_timesheet(@system, item)
+    assert again.id == timesheet.id
+    assert {:ok, again} == Timesheets.fetch_timesheet(@user, item.id)
   end
 
-  test "a Line that started earlier comes first, whenever it was written", %{order: order, id: id} do
-    :ok = Timesheets.turn_started(@system, order, id, @t2)
-    :ok = Timesheets.workbench_wait_started(@system, order, id, "full", @t1)
-    assert lines(order) == [{:workbench_wait, @t1, nil, "full"}, {:turn, @t2, nil, nil}]
+  test "a Work Order's Timesheets are listed, and preload their Lines", %{
+    order: order,
+    timesheet: timesheet
+  } do
+    second = timesheet(order)
+    _elsewhere = timesheet(%WorkOrder{id: Ids.new_work_order_id()})
+    :ok = Timesheets.turn_started(@system, timesheet, @t1)
+
+    assert {:ok, bare} = Timesheets.list_timesheets(@user, order)
+    assert bare |> Enum.map(& &1.id) |> Enum.sort() == Enum.sort([timesheet.id, second.id])
+    refute Enum.any?(bare, &Ecto.assoc_loaded?(&1.lines))
+    assert bare |> Timesheets.preload() |> Enum.flat_map(& &1.lines) |> length() == 1
+  end
+
+  test "a Line that started earlier comes first, whenever it was written", %{
+    order: order,
+    timesheet: timesheet
+  } do
+    :ok = Timesheets.turn_started(@system, timesheet, @t2)
+    :ok = Timesheets.workbench_wait_started(@system, timesheet, "full", @t1)
+    assert lines(timesheet) == [{:workbench_wait, @t1, nil, "full"}, {:turn, @t2, nil, nil}]
   end
 
   test "a subscriber hears which Timesheet of the Work Order changed, without its Lines", %{
     order: order,
-    id: id
+    timesheet: timesheet
   } do
-    elsewhere = to_string(Ids.new_work_order_id())
+    elsewhere = timesheet(%WorkOrder{id: Ids.new_work_order_id()})
     :ok = Timesheets.subscribe_timesheets(@user, order)
 
-    :ok = Timesheets.turn_started(@system, elsewhere, to_string(Ids.new_work_item_id()), @t1)
+    :ok = Timesheets.turn_started(@system, elsewhere, @t1)
     refute_received {:updated, _}
 
-    :ok = Timesheets.turn_started(@system, order, id, @t1)
+    :ok = Timesheets.turn_started(@system, timesheet, @t1)
     assert_received {:updated, %Timesheet{version: 1} = changed}
     refute Ecto.assoc_loaded?(changed.lines)
     assert {:ok, [^changed]} = Timesheets.list_timesheets(@user, order)
 
-    :ok = Timesheets.turn_ended(@system, id, @t2)
+    :ok = Timesheets.turn_ended(@system, timesheet, @t2)
     assert_received {:updated, %Timesheet{version: 2} = ended}
     assert {ended.id, ended.work_item_id} == {changed.id, changed.work_item_id}
     assert %Timesheet{lines: [%Line{ended_at: @t2}]} = Timesheets.preload(ended)
 
-    :ok = Timesheets.turn_ended(@system, id, @t3)
+    :ok = Timesheets.turn_ended(@system, timesheet, @t3)
     refute_received {:updated, _}
   end
 
-  test "only Matara writes and only a user reads", %{order: order, id: id} do
+  test "only Matara writes, and a Worker cannot read", %{order: order, timesheet: timesheet} do
     refused = {:error, :forbidden}
-    assert Timesheets.turn_started(@user, order, id, @t1) == refused
-    assert Timesheets.turn_ended(@user, id, @t1) == refused
-    assert Timesheets.workbench_wait_started(@user, order, id, "full", @t1) == refused
-    assert Timesheets.workbench_wait_ended(@user, id, @t1) == refused
-    assert Timesheets.list_timesheets(@system, order) == refused
-    assert Timesheets.subscribe_timesheets(@system, order) == refused
+    assert Timesheets.turn_started(@user, timesheet, @t1) == refused
+    assert Timesheets.turn_ended(@user, timesheet, @t1) == refused
+    assert Timesheets.workbench_wait_started(@user, timesheet, "full", @t1) == refused
+    assert Timesheets.workbench_wait_ended(@user, timesheet, @t1) == refused
+    assert Timesheets.create_timesheet(@user, item(order)) == refused
+    assert Timesheets.list_timesheets(%Scope{kind: :worker}, order) == refused
+    assert Timesheets.subscribe_timesheets(%Scope{kind: :worker}, order) == refused
   end
 end

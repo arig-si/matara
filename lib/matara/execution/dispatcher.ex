@@ -32,7 +32,7 @@ defmodule Matara.Execution.Dispatcher do
       offers: %{},
       unknown: MapSet.new(),
       needs_offer: %{},
-      wait_reasons: %{},
+      waits: %{},
       preparing: %{},
       pending: MapSet.new(),
       monitors: %{},
@@ -278,14 +278,13 @@ defmodule Matara.Execution.Dispatcher do
   defp prepared(state, work_item_id, :unwanted), do: forget(state, work_item_id)
 
   defp forget(state, work_item_id) do
-    if is_map_key(state.wait_reasons, work_item_id),
-      do: Timekeeping.workbench_wait_ended(work_item_id)
+    with {timesheet, _reason} <- state.waits[work_item_id],
+         do: Timekeeping.workbench_wait_ended(timesheet)
 
-    state |> drop_reason(work_item_id) |> drop_need(work_item_id)
+    state |> drop_wait(work_item_id) |> drop_need(work_item_id)
   end
 
-  defp drop_reason(state, work_item_id),
-    do: %{state | wait_reasons: Map.delete(state.wait_reasons, work_item_id)}
+  defp drop_wait(state, work_item_id), do: %{state | waits: Map.delete(state.waits, work_item_id)}
 
   defp drop_need(state, work_item_id) do
     %{
@@ -309,11 +308,11 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   defp explain(state, %{work_item_id: work_item_id} = need, reason) do
-    if state.wait_reasons[work_item_id] == reason do
+    if match?({_timesheet, ^reason}, state.waits[work_item_id]) do
       state
     else
-      Timekeeping.workbench_wait_started(need.item.work_order_id, work_item_id, reason)
-      %{state | wait_reasons: Map.put(state.wait_reasons, work_item_id, reason)}
+      Timekeeping.workbench_wait_started(need.timesheet, reason)
+      %{state | waits: Map.put(state.waits, work_item_id, {need.timesheet, reason})}
     end
   end
 
@@ -415,9 +414,9 @@ defmodule Matara.Execution.Dispatcher do
 
     case Workbenches.insert(attrs) do
       {:ok, workbench} ->
-        Timekeeping.workbench_wait_ended(need.work_item_id)
+        Timekeeping.workbench_wait_ended(need.timesheet)
         WorkItemEvents.publish(need.work_item_id, {:workbench_changed, workbench})
-        state |> drop_reason(need.work_item_id) |> launch(need, workbench, false)
+        state |> drop_wait(need.work_item_id) |> launch(need, workbench, false)
 
       {:error, %Ecto.Changeset{}} ->
         forget(state, need.work_item_id)
@@ -426,7 +425,7 @@ defmodule Matara.Execution.Dispatcher do
 
   defp launch(state, need, workbench, resume?) do
     args = %{
-      work_order_id: need.item.work_order_id,
+      timesheet: need.timesheet,
       work_item_id: need.work_item_id,
       workbench_id: to_string(workbench.id),
       provider_id: workbench.provider_id,

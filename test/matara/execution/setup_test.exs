@@ -188,7 +188,7 @@ defmodule Matara.Execution.SetupTest do
 
     data = %LlmWorker.Data{
       options: ctx.options,
-      work_order_id: Matara.Ids.new_work_order_id(),
+      timesheet: nil,
       work_item_id: to_string(Matara.Ids.new_work_item_id()),
       workbench_id: to_string(Matara.Ids.new_workbench_id()),
       provider_id: nil,

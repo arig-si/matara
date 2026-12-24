@@ -1,6 +1,6 @@
 # Timesheets
 
-Keeps when the agent of each *Work Item* worked and when it waited for a *Workbench*, so that it can still be read after the *Work Item* ended. It says when, never why, and knows a *Work Item* and its *Work Order* only by their ids.
+Keeps when the agent of each *Work Item* worked and when it waited for a *Workbench*, so that it can still be read after the *Work Item* ended. It says when, never why, and keeps nothing of a *Work Item* and its *Work Order* but their ids.
 
 ## Language
 

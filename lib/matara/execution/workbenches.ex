@@ -3,10 +3,12 @@ defmodule Matara.Execution.Workbenches do
 
   import Ecto.Query
 
+  alias Matara.Access.Scope
   alias Matara.Execution.Timekeeping
   alias Matara.Execution.Workbench
   alias Matara.Extensions
   alias Matara.Repo
+  alias Matara.Timesheets
 
   def insert(attrs), do: %Workbench{} |> Workbench.changeset(Map.new(attrs)) |> Repo.insert()
 
@@ -40,13 +42,19 @@ defmodule Matara.Execution.Workbenches do
 
     case Repo.delete_all(query) do
       {1, [workbench]} ->
-        Timekeeping.turn_ended(workbench.work_item_id)
+        end_turn(workbench)
         tell_destroyed(workbench, connection_manager)
         {:ok, workbench}
 
       {0, []} ->
         :none
     end
+  end
+
+  defp end_turn(workbench) do
+    with {:ok, timesheet} <-
+           Timesheets.fetch_timesheet(Scope.system(), workbench.work_item_id),
+         do: Timekeeping.turn_ended(timesheet)
   end
 
   def setup_started?(workbench_id) do

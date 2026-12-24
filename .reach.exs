@@ -398,7 +398,13 @@
         :runtime_domain
       ],
       timesheets_domain: [:shared_domain, :access_domain],
-      timesheets_app: [:shared_domain, :infrastructure, :access_domain, :timesheets_domain],
+      timesheets_app: [
+        :shared_domain,
+        :infrastructure,
+        :access_domain,
+        :work_domain,
+        :timesheets_domain
+      ],
       execution_domain: [:shared_domain, :workbench_providers_domain],
       execution_core: [
         :shared_domain,

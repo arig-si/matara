@@ -36,7 +36,7 @@ defmodule Matara.Execution.LlmWorker do
     @moduledoc false
     @enforce_keys [
       :options,
-      :work_order_id,
+      :timesheet,
       :work_item_id,
       :workbench_id,
       :provider_id,
@@ -46,7 +46,7 @@ defmodule Matara.Execution.LlmWorker do
     ]
     defstruct [
       :options,
-      :work_order_id,
+      :timesheet,
       :work_item_id,
       :workbench_id,
       :provider_id,
@@ -120,7 +120,7 @@ defmodule Matara.Execution.LlmWorker do
 
     data = %Data{
       options: args.options,
-      work_order_id: args.work_order_id,
+      timesheet: args.timesheet,
       work_item_id: args.work_item_id,
       workbench_id: args.workbench_id,
       provider_id: args.provider_id,
@@ -144,7 +144,7 @@ defmodule Matara.Execution.LlmWorker do
     do: {:keep_state_and_data, [{:state_timeout, 0, :go}]}
 
   def handle_event(:enter, _old, :closing, data) do
-    Timekeeping.turn_ended(data.work_item_id)
+    Timekeeping.turn_ended(data.timesheet)
     {:keep_state, close_cleared(data), [{:state_timeout, 0, :go}]}
   end
 
@@ -663,7 +663,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp restart(data, kind) do
-    Timekeeping.turn_ended(data.work_item_id)
+    Timekeeping.turn_ended(data.timesheet)
 
     case Acp.restart_allowed(data.link, System.system_time(:millisecond)) do
       {:error, :too_many_stops} ->
@@ -926,7 +926,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp perform({:end_turn, outcome}, data, actions) do
-    Timekeeping.turn_ended(data.work_item_id)
+    Timekeeping.turn_ended(data.timesheet)
     WorkItemEvents.publish(data.work_item_id, {:turn_ended, outcome})
     continue(turn_ended(stop_turn_span(data, outcome), outcome), actions)
   end
@@ -994,7 +994,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp start_turn(data, turn) do
-    Timekeeping.turn_started(data.work_order_id, data.work_item_id)
+    Timekeeping.turn_started(data.timesheet)
     WorkItemEvents.publish(data.work_item_id, {:turn_started, %{turn: turn}})
     start_turn_span(data, turn)
   end

@@ -128,6 +128,12 @@ defmodule Matara.ExecutionFixtures do
     TreeConfig.default(Keyword.merge(names, overrides))
   end
 
+  def timesheet(work_item_id) do
+    {:ok, item} = Work.fetch_work_item(work_item_id)
+    {:ok, timesheet} = Matara.Execution.Timekeeping.fetch_or_create_timesheet(item)
+    timesheet
+  end
+
   def shutdown_dispatcher(options) do
     :sys.suspend(options.dispatcher)
     Supervisor.terminate_child(options.supervisor, Dispatcher)
