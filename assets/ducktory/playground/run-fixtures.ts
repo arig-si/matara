@@ -20,7 +20,7 @@ const lane = (item: RunItem): GanttLane => ({
 
 function bar(item: RunItem, now: string): GanttTask {
   const base = { id: item.title, laneId: item.title, name: item.title, start: at(item.created) }
-  if (item.created > now) return { ...base, end: at(item.accepted), status: 'todo' }
+  if (item.created > now) return { ...base, end: at(item.accepted), status: 'todo', segments: [] }
 
   const open = item.accepted > now
   const end = open ? now : item.accepted
