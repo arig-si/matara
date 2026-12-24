@@ -10,6 +10,7 @@ defmodule Matara.Ids do
   def workbench_provider_prefix, do: "wprv"
   def workbench_prefix, do: "wb"
   def timer_prefix, do: "tmr"
+  def extension_storage_entry_prefix, do: "extkv"
 
   def new_floor_id, do: TypeID.new(floor_prefix())
   def new_revision_id, do: TypeID.new(revision_prefix())

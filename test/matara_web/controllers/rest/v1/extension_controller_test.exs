@@ -4,6 +4,7 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
   import OpenApiSpex.TestAssertions
 
   alias Matara.Extensions
+  alias Matara.Extensions.Storage
 
   @identifier "com.example.tickets"
   @update_attrs %{"websocket_url" => "wss://tickets.example:4000/matara"}
@@ -70,6 +71,48 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
       assert %{"identifier" => @identifier} = json_response(conn, 200)["data"]
 
       assert_error_sent 404, fn -> delete(conn, ~p"/rest/v1/extensions/#{@identifier}") end
+    end
+  end
+
+  describe "storage" do
+    setup [:create_extension]
+
+    test "lists every key, and no secret's value", %{conn: conn} do
+      for {key, value, secret} <- [
+            {"private_key", "do-not-show", true},
+            {"app", %{"slug" => "matara2", "owner" => nil}, false},
+            {"none", nil, false}
+          ] do
+        params = %{"key" => key, "value" => value, "secret" => secret}
+        {:ok, _set} = Storage.handle_request(@identifier, "storage/set", params)
+      end
+
+      conn = get(conn, ~p"/rest/v1/extensions/#{@identifier}/storage")
+
+      refute conn.resp_body =~ "do-not-show"
+
+      assert [
+               %{"key" => "app", "secret" => false, "value" => app, "updated_at" => _},
+               %{"key" => "none", "secret" => false, "value" => nil} = none,
+               %{"key" => "private_key", "secret" => true} = hidden
+             ] = json_response(conn, 200)["data"]
+
+      assert app == %{"slug" => "matara2", "owner" => nil}
+      assert Map.has_key?(none, "value")
+      refute Map.has_key?(hidden, "value")
+      assert_operation_response(conn, "list_extension_storage")
+    end
+
+    test "renders 404 for an Extension that is not registered", %{conn: conn} do
+      assert_error_sent 404, fn -> get(conn, ~p"/rest/v1/extensions/com.example.none/storage") end
+    end
+
+    test "is for the Owner only" do
+      user = Matara.AcceptanceFixtures.user(:member)
+      token = Matara.AcceptanceFixtures.user_token(user).token
+      conn = authorize(Phoenix.ConnTest.build_conn(), token)
+
+      assert json_response(get(conn, ~p"/rest/v1/extensions/#{@identifier}/storage"), 403)
     end
   end
 

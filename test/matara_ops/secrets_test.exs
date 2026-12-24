@@ -4,6 +4,7 @@ defmodule MataraOps.SecretsTest do
   import Matara.AcceptanceFixtures
 
   alias Matara.Extensions
+  alias Matara.Extensions.Storage
   alias Matara.Floors
   alias Matara.Floors.Secret
   alias Matara.Repo
@@ -41,6 +42,9 @@ defmodule MataraOps.SecretsTest do
 
     assert stored_key() == key
 
+    {:ok, _set} =
+      Storage.handle_request("com.example.keyed", "storage/set", %{"key" => "app", "value" => 1})
+
     endpoint = Application.fetch_env!(:matara, MataraWeb.Endpoint)
     on_exit(fn -> Application.put_env(:matara, MataraWeb.Endpoint, endpoint) end)
 
@@ -56,9 +60,12 @@ defmodule MataraOps.SecretsTest do
     assert [%{key: nil}] = Extensions.connection_targets()
 
     Application.put_env(:matara, :secrets_key_previous, original)
-    assert {:ok, 2} = Secrets.reencrypt_all()
+    assert {:ok, 3} = Secrets.reencrypt_all()
     Application.delete_env(:matara, :secrets_key_previous)
     assert stored_key() == key
+
+    assert {:ok, %{value: 1}} =
+             Storage.handle_request("com.example.keyed", "storage/get", %{"key" => "app"})
   end
 
   test "the previous key is read, the current key writes, re-encryption drops the previous",

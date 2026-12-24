@@ -3,6 +3,8 @@ defmodule MataraWeb.Rest.Errors do
   import Phoenix.Controller, only: [json: 2]
   import Plug.Conn
 
+  alias Matara.Input
+
   def invalid(conn, fields), do: conn |> put_status(422) |> json(%{errors: fields})
 
   def bad_request(conn), do: detail(conn, 400, "Malformed request")
@@ -69,7 +71,7 @@ defmodule MataraWeb.Rest.Errors do
 
     paths =
       Enum.group_by(with_paths, fn {_, {_, opts}} -> opts[:path] end, fn {_, error} ->
-        interpolate_error(error)
+        Input.interpolate_error(error)
       end)
 
     Map.merge(changeset_fields(%{changeset | errors: other}), paths, fn _, left, right ->
@@ -78,14 +80,8 @@ defmodule MataraWeb.Rest.Errors do
   end
 
   defp changeset_fields(changeset) do
-    fields = Ecto.Changeset.traverse_errors(changeset, &interpolate_error/1)
+    fields = Input.traverse_errors(changeset)
     Map.new(fields, fn {field, messages} -> {field, error_messages(messages)} end)
-  end
-
-  defp interpolate_error({message, opts}) do
-    Regex.replace(~r/%{(\w+)}/, message, fn _, key ->
-      opts |> Keyword.get(String.to_existing_atom(key), key) |> to_string()
-    end)
   end
 
   defp error_messages(messages) when is_list(messages),

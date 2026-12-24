@@ -11,6 +11,7 @@ defmodule MataraWeb.Rest.Schemas do
   alias Matara.OpenApiSchema.ExtensionReferenceStatusResponse
   alias Matara.OpenApiSchema.ExtensionRegistrationResponse
   alias Matara.OpenApiSchema.ExtensionResponse
+  alias Matara.OpenApiSchema.ExtensionStorageEntryResponse
   alias Matara.OpenApiSchema.FloorResponse
   alias Matara.OpenApiSchema.FloorSecretResponse
   alias Matara.OpenApiSchema.HandoffDestinationResponse
@@ -49,6 +50,7 @@ defmodule MataraWeb.Rest.Schemas do
     ExtensionReferenceStatusResponse,
     ExtensionRegistrationResponse,
     ExtensionResponse,
+    ExtensionStorageEntryResponse,
     FloorResponse,
     FloorSecretResponse,
     HandoffDestinationResponse,
