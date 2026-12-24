@@ -14,7 +14,7 @@ defmodule Matara.Execution.SetupTest do
   @script "apt-get install -y ripgrep\n"
 
   setup do
-    setup_execution()
+    setup_execution(wakeups?: true)
   end
 
   defp ready(provider, wb),

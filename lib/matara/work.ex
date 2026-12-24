@@ -89,7 +89,6 @@ defmodule Matara.Work do
   defdelegate unsubscribe_inbox(work_item_id), to: UseCases.Inbox
   defdelegate subscribe_work_item_view(work_item_id), to: UseCases.WorkItems
   defdelegate subscribe_work_item_views(), to: UseCases.WorkItems
-  defdelegate subscribe_work_item_blockers(), to: UseCases.WorkItems
   defdelegate subscribe_work_item_ended(work_item_id), to: UseCases.Inbox
   defdelegate unsubscribe_work_item_ended(work_item_id), to: UseCases.Inbox
   defdelegate work_item_ended?(item), to: WorkItemState, as: :ended?

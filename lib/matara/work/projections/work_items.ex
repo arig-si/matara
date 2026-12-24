@@ -6,6 +6,8 @@ defmodule Matara.Work.Projections.WorkItems do
   alias Ecto.Multi
   alias EventSourcing.Projection
   alias Matara.Work.Codec
+  alias Matara.Work.Events.BlockerCleared
+  alias Matara.Work.Events.BlockerRaised
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemBudgetChanged
@@ -24,6 +26,8 @@ defmodule Matara.Work.Projections.WorkItems do
   alias Matara.Work.Views.WorkItem
 
   @events [
+    BlockerCleared,
+    BlockerRaised,
     WorkItemAccepted,
     WorkItemAmended,
     WorkItemBudgetChanged,
@@ -57,18 +61,24 @@ defmodule Matara.Work.Projections.WorkItems do
     |> project(event)
     |> Multi.put(:work_order_id, event.work_order_id)
     |> Multi.put(:work_item_id, to_string(event.work_item_id))
+    |> Multi.put(:change, event.__struct__)
   end
 
   defp changed(multi, _event), do: multi
 
-  defp after_commit(%{work_order_id: work_order_id, work_item_id: id}) do
-    for topic <- [topic(id), topic()],
-        do: Phoenix.PubSub.broadcast(Matara.PubSub, topic, {:work_item_view, id})
-
+  defp after_commit(%{work_order_id: work_order_id, work_item_id: id, change: change}) do
+    Phoenix.PubSub.broadcast(Matara.PubSub, topic(id), {:work_item_view, id})
+    Phoenix.PubSub.broadcast(Matara.PubSub, topic(), {:work_item_view, id, change})
     History.notify(work_order_id)
   end
 
   defp after_commit(_changes), do: :ok
+
+  defp project(multi, %BlockerRaised{} = event),
+    do: blockers(multi, event, push: [open_blocker_ids: TypeID.uuid(event.blocker_id)])
+
+  defp project(multi, %BlockerCleared{} = event),
+    do: blockers(multi, event, pull: [open_blocker_ids: TypeID.uuid(event.blocker_id)])
 
   defp project(multi, %WorkItemCreated{} = event) do
     Multi.insert(
@@ -188,6 +198,15 @@ defmodule Matara.Work.Projections.WorkItems do
 
   defp project(multi, %WorkItemWorkerAssigned{} = event),
     do: set(multi, event, :worker_assigned, nil, worker: event.worker)
+
+  defp blockers(multi, event, update) do
+    Multi.update_all(
+      multi,
+      {WorkItem, event.work_item_id, :blockers},
+      from(item in WorkItem, where: item.id == ^event.work_item_id),
+      update
+    )
+  end
 
   defp set(multi, event, step, at, changes) do
     changes =

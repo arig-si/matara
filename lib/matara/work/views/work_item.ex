@@ -21,6 +21,7 @@ defmodule Matara.Work.Views.WorkItem do
     belongs_to :acceptance_text, Text, type: Ecto.UUID
     field :profile, :string
     field :worker, :string
+    field :open_blocker_ids, {:array, Ecto.UUID}, default: []
     field :budget_nano, :integer
     field :own_spend_nano, :integer, default: 0
     field :spent_nano, :integer, default: 0

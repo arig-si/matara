@@ -38,9 +38,6 @@ defmodule Matara.Work.UseCases.WorkItems do
   def subscribe_work_item_views,
     do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.WorkItems.topic())
 
-  def subscribe_work_item_blockers,
-    do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.Blockers.topic())
-
   def subscribe_work_item_view(work_item_id),
     do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.WorkItems.topic(work_item_id))
 

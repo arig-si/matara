@@ -10,7 +10,7 @@ defmodule Matara.Execution.WorkOrderTest do
   alias Matara.WorkSubscribers
 
   setup do
-    setup_execution()
+    setup_execution(wakeups?: true)
   end
 
   test "a Work Order is carried from created to its finished Work Item through an agent", ctx do

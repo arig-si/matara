@@ -46,12 +46,9 @@ defmodule Matara.Execution.WorkItemNeeds do
 
   defp unblocked(%{worker: nil}), do: :ok
 
-  defp unblocked(%{id: id, worker: worker}) do
+  defp unblocked(%{id: id, worker: worker, open_blocker_ids: open_blocker_ids}) do
     if worker == WorkerScope.dumped_principal(id) do
-      case Work.get_work_item!(WorkerScope.scope(id), to_string(id)) do
-        %{blockers: []} -> :ok
-        %{blockers: [_blocker | _rest]} -> :unwanted
-      end
+      if open_blocker_ids == [], do: :ok, else: :unwanted
     else
       {:later, "the Work Item is not readable yet"}
     end
