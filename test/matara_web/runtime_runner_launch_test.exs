@@ -86,7 +86,7 @@ defmodule MataraWeb.RuntimeRunnerLaunchTest do
 
     elsewhere = Ecto.UUID.generate()
 
-    for forwarded <- ["mcp/crm", "extensions/com.example.tickets"] do
+    for forwarded <- ["mcp/crm"] do
       conn =
         build_conn()
         |> put_req_header("authorization", "Bearer #{runner}")

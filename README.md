@@ -88,9 +88,6 @@ optional shell script to prepare its workspace.
       may: { read: true, close: false }
   setup: |
     mkdir -p ~/.config/tickets
-    curl -fsS -H "Authorization: Bearer $MATARA_TOKEN" \
-      "$MATARA_URL/work_items/$MATARA_WORK_ITEM_ID/extensions/com.example.tickets/session" \
-      > ~/.config/tickets/session.json
 ```
 
 Use a reverse-domain identifier with at least two lowercase ASCII labels.
@@ -103,16 +100,21 @@ to remove a script. An empty string declares a no-op script.
 
 These declarations are available to Codex and Claude Code. A Station with
 any `remote-acp` Profile must omit both fields. An update can clear existing
-declarations while switching to a `remote-acp` Profile. The runner runs the
-script before starting the local harness. Files created by setup are
-available to the harness. To set variables for Codex or Claude Code and their
-tool shells, append `NAME=value` lines to the private `MATARA_ENV_FILE` during
-setup. See the [setup environment format](docs/runner-api.md#station-setup).
+declarations while switching to a `remote-acp` Profile.
+
+Setup happens in each new Workbench before its agent starts. The Extensions that
+asked to prepare it go first, then Matara runs the script there with `sh -s`.
+The script gets `MATARA_WORK_ITEM_ID`, `MATARA_FLOOR`, `MATARA_REVISION` and
+`MATARA_STATION`. The agent does not inherit the script's shell, so whatever the
+script leaves for it must be on disk. A script that exits with a non-zero code,
+or runs for more than an hour, raises a Blocker on the Work Item.
 
 An Owner registers an Extension installation-wide with
-`matara extension register com.example.tickets https://tickets.example/api`.
-Save the returned key for the Extension service. Each registration replaces
-the prior key and is the only time Matara returns the new key.
+`PUT /rest/v1/extensions/com.example.tickets` and the `websocket_url` Matara
+connects to. Save the returned key for the Extension. Each registration replaces
+the prior key and is the only time Matara returns the new key. No Work Item
+starts while an enabled Extension is not healthy. `PATCH` on the same path with
+`{"enabled": false}` turns an Extension off without removing it.
 Use `matara extension list` to see registration metadata and
 `matara extension remove com.example.tickets` to remove a registration.
 
@@ -321,7 +323,7 @@ just those tests or `mise exec -- mix test --include slow` to run the full suite
 
 - Connect an MCP client to `/mcp` with a User's bearer token to submit, monitor, and review Work Orders.
 - Runner launch, REST operations, and MCP tools are described in the [Runner API](docs/runner-api.md).
-- [Writing an Extension](docs/writing-an-extension.md) describes calls from a Station to an Extension service.
+- [Writing an Extension](docs/writing-an-extension.md) and the [Extension protocol](docs/extension-protocol.md) describe the programs Matara connects to.
 - Runtime reconciliation and runner token issuance are described in the [Runtime API](docs/runtime-api.md).
 
 List Asks with `GET /rest/v1/orders/{id}/asks`. Use `state` and

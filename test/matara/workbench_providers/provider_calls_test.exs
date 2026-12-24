@@ -8,6 +8,8 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
 
   alias Matara.Access.Scope
   alias Matara.WorkbenchProviders
+  alias Matara.WorkbenchProviders.Command
+  alias Matara.WorkbenchProviders.CommandResult
   alias Matara.WorkbenchProviders.Offer
   alias Matara.WorkbenchProviders.ProviderError
   alias Matara.WorkbenchProviders.Workbench
@@ -352,6 +354,39 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
 
       assert {:error, %ProviderError{code: -32_003, data: %{"harness" => "x"}}} =
                call(:start_agent, @owner, ctx.id, "wb_1", "x")
+    end
+
+    test "exec sends the command and returns what it ended with", ctx do
+      provider = connect(ctx)
+
+      ScriptedWorkbenchProvider.script(
+        provider,
+        "workbench/exec",
+        {:ok, %{"exitCode" => 3, "stdout" => "out!", "stderr" => "err!", "truncated" => true}}
+      )
+
+      command = %Command{command: ["true"], timeout_ms: 1_000}
+
+      assert {:ok, %CommandResult{exit_code: 3, truncated: true} = result} =
+               call(:exec_workbench, @owner, ctx.id, "wb_1", command)
+
+      assert %{stdout: "out!", stderr: "err!"} = result
+      refute inspect(result) =~ "out!"
+      refute inspect(result) =~ "err!"
+
+      assert_receive {:from_matara, "workbench/exec", params}
+
+      assert params == %{
+               "workbenchId" => "wb_1",
+               "command" => ["true"],
+               "env" => %{},
+               "timeoutMs" => 1_000
+             }
+
+      ScriptedWorkbenchProvider.script(provider, "workbench/exec", {:ok, %{}})
+
+      assert {:error, :invalid_response} =
+               call(:exec_workbench, @owner, ctx.id, "wb_1", command)
     end
 
     test "a call is accepted at once and answered by a message whenever the provider answers",

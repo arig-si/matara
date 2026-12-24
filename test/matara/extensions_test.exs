@@ -7,7 +7,7 @@ defmodule Matara.ExtensionsTest do
   alias Matara.Extensions.Extension
 
   @identifier "com.example.tickets"
-  @address "https://tickets.example/api%2Fv1/"
+  @url "wss://tickets.example:4000/matara"
 
   setup do
     %{owner: Accounts.scope_for_user(AcceptanceFixtures.user(:owner))}
@@ -25,58 +25,114 @@ defmodule Matara.ExtensionsTest do
             Enum.join(List.duplicate(String.duplicate("a", 63), 4), ".")
           ] do
         assert {:error, changeset} =
-                 Extensions.register(owner, identifier, %{"address" => @address})
+                 Extensions.register(owner, identifier, %{"websocket_url" => @url})
 
         assert %{identifier: [_]} = errors_on(changeset)
       end
     end
 
-    test "with an invalid address returns an error", %{owner: owner} do
-      for address <- [
+    test "with an invalid websocket_url returns an error", %{owner: owner} do
+      for url <- [
             nil,
-            "https:///api",
-            "ftp://tickets.example",
-            "http://user@tickets.example",
-            "http://tickets.example:",
-            "http://tickets.example:0",
-            "http://tickets.example:65536",
-            "http://tickets.example/a b",
-            "http://tickets.example/a%2",
-            "http://tickets.example/\n",
-            "http://tickets.example/?",
-            "http://tickets.example/#"
+            "",
+            "wss://",
+            "ws:///matara",
+            "https://tickets.example",
+            "tickets.example",
+            "ws://tickets.example:0",
+            "ws://tickets.example:65536",
+            "ws://tickets.example/a b"
           ] do
         assert {:error, changeset} =
-                 Extensions.register(owner, @identifier, %{"address" => address})
+                 Extensions.register(owner, @identifier, %{"websocket_url" => url})
 
-        assert %{address: [_]} = errors_on(changeset)
+        assert %{websocket_url: ["must be a ws:// or wss:// URL with a host"]} =
+                 errors_on(changeset)
       end
+    end
+
+    test "without a websocket_url returns an error", %{owner: owner} do
+      assert {:error, changeset} = Extensions.register(owner, @identifier, %{})
+
+      assert %{websocket_url: ["must be a ws:// or wss:// URL with a host"]} =
+               errors_on(changeset)
     end
 
     test "replaces the key on each registration", %{owner: owner} do
       assert {:ok, %{key: first}} =
-               Extensions.register(owner, @identifier, %{"address" => @address})
+               Extensions.register(owner, @identifier, %{"websocket_url" => @url})
 
       assert {:ok, %{key: second}} =
-               Extensions.register(owner, @identifier, %{"address" => @address})
+               Extensions.register(owner, @identifier, %{"websocket_url" => @url})
 
       assert first != second
       assert {:ok, <<_::256>>} = Base.url_decode64(second, padding: false)
     end
 
     test "stores the key encrypted and keeps the ciphertext out of inspect", %{owner: owner} do
-      {:ok, %{key: key}} = Extensions.register(owner, @identifier, %{"address" => @address})
+      {:ok, %{key: key}} = Extensions.register(owner, @identifier, %{"websocket_url" => @url})
 
       stored = Repo.get!(Extension, @identifier)
       refute stored.ciphertext =~ key
       refute inspect(stored) =~ stored.ciphertext
     end
+  end
 
-    test "keeps a long address with its encoded base path", %{owner: owner} do
-      address = "http://[::1]:65535/" <> String.duplicate("a", 2_049)
+  describe "set_enabled/3" do
+    setup %{owner: owner} do
+      {:ok, response} = Extensions.register(owner, @identifier, %{"websocket_url" => @url})
+      %{extension: Extensions.get_extension!(owner, @identifier), response: response}
+    end
 
-      assert {:ok, %{address: ^address}} =
-               Extensions.register(owner, @identifier, %{"address" => address})
+    test "turns the Extension off and on and keeps the rest", ctx do
+      assert ctx.response.enabled
+
+      assert {:ok, %{enabled: false}} =
+               Extensions.set_enabled(ctx.owner, ctx.extension, %{"enabled" => false})
+
+      disabled = Extensions.get_extension!(ctx.owner, @identifier)
+      refute disabled.enabled
+
+      assert {:ok, _enabled} =
+               Extensions.set_enabled(ctx.owner, disabled, %{
+                 "enabled" => true,
+                 "websocket_url" => "ws://elsewhere.example"
+               })
+
+      enabled = Extensions.get_extension!(ctx.owner, @identifier)
+
+      assert Map.take(enabled, [:enabled, :websocket_url, :ciphertext, :registered_at]) ==
+               Map.take(ctx.extension, [:enabled, :websocket_url, :ciphertext, :registered_at])
+    end
+
+    test "without a boolean returns an error", ctx do
+      for attrs <- [%{}, %{"enabled" => nil}, %{"enabled" => "off"}] do
+        assert {:error, changeset} = Extensions.set_enabled(ctx.owner, ctx.extension, attrs)
+        assert %{enabled: ["must be true or false"]} = errors_on(changeset)
+      end
+    end
+
+    test "refuses to enable an Extension without a websocket_url", ctx do
+      extension =
+        ctx.extension
+        |> Ecto.Changeset.change(enabled: false, websocket_url: "")
+        |> Repo.update!()
+
+      assert {:error, changeset} =
+               Extensions.set_enabled(ctx.owner, extension, %{"enabled" => true})
+
+      assert %{enabled: [_]} = errors_on(changeset)
+
+      assert {:ok, %{enabled: true}} =
+               Extensions.register(ctx.owner, @identifier, %{"websocket_url" => @url})
+    end
+
+    test "registers a disabled Extension when asked to", %{owner: owner} do
+      assert {:ok, %{enabled: false}} =
+               Extensions.register(owner, @identifier, %{
+                 "websocket_url" => @url,
+                 "enabled" => false
+               })
     end
   end
 

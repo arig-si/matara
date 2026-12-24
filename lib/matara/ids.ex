@@ -9,9 +9,11 @@ defmodule Matara.Ids do
   def blocker_prefix, do: "blk"
   def workbench_provider_prefix, do: "wprv"
   def workbench_prefix, do: "wb"
+  def timer_prefix, do: "tmr"
 
   def new_floor_id, do: TypeID.new(floor_prefix())
   def new_revision_id, do: TypeID.new(revision_prefix())
+  def new_timer_id, do: TypeID.new(timer_prefix())
   def new_work_order_id, do: TypeID.new(work_order_prefix())
   def new_work_item_id, do: TypeID.new(work_item_prefix())
   def new_ask_id, do: TypeID.new(ask_prefix())
@@ -26,6 +28,7 @@ defmodule Matara.Ids do
   def parse_ask_id(value), do: parse(value, ask_prefix())
   def parse_blocker_id(value), do: parse(value, blocker_prefix())
   def parse_workbench_provider_id(value), do: parse(value, workbench_provider_prefix())
+  def parse_timer_id(value), do: parse(value, timer_prefix())
   def parse_workbench_id(value), do: parse(value, workbench_prefix())
 
   def floor_id_format, do: ~r/\Aflr_[0-7][0-9a-hjkmnp-tv-z]{25}\z/

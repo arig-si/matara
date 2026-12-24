@@ -4,7 +4,7 @@ defmodule Matara.ExecutionFixtures do
   import ExUnit.Assertions
   import ExUnit.Callbacks, only: [start_supervised!: 1]
   import Matara.WorkbenchProvidersFixtures
-  import Matara.WorkFixtures, only: [floor_fixture: 0, submit_work_order: 2]
+  import Matara.WorkFixtures, only: [floor_fixture: 0, floor_fixture: 1, submit_work_order: 2]
   import MataraWeb.ScriptedWorkbenchProvider, only: [offer: 3, workbench: 4]
 
   alias Matara.AcceptanceFixtures
@@ -31,7 +31,12 @@ defmodule Matara.ExecutionFixtures do
   end
 
   def work_item(provider, requires \\ %{}, settings \\ %{"model" => "m"}, opts \\ []) do
-    floor = floor_fixture()
+    floor =
+      case opts[:floor_name] do
+        nil -> floor_fixture()
+        name -> floor_fixture(name)
+      end
+
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, %{data: [station]}} = Revisions.list_stations(owner, floor.default_revision_id, %{})
@@ -43,7 +48,9 @@ defmodule Matara.ExecutionFixtures do
             "harness" => %{"claude-code" => settings},
             "workbench" => %{"requires" => requires}
           }
-        }
+        },
+        "setup" => opts[:setup],
+        "extensions" => Keyword.get(opts, :extensions, %{})
       })
 
     for provider <- List.wrap(provider), do: grant(provider, floor.id)
@@ -75,6 +82,14 @@ defmodule Matara.ExecutionFixtures do
 
   def setup_execution(overrides \\ []) do
     options = unique_tree_config(Keyword.merge([callers: [self()]], overrides))
+
+    start_supervised!(
+      {Matara.Extensions.Supervisor,
+       name: options.extensions,
+       callers: [self()],
+       handlers: %{"workbench/exec" => Matara.Execution.ExtensionRequests}}
+    )
+
     start_supervised!({Matara.Execution.Supervisor, options})
 
     port = ScriptedWorkbenchProvider.start_server!()
@@ -97,7 +112,9 @@ defmodule Matara.ExecutionFixtures do
       tasks: name.(:tasks),
       workers: name.(:workers),
       dispatcher: name.(:dispatcher),
-      waiting: name.(:waiting)
+      waiting: name.(:waiting),
+      setup_drops: name.(:setup_drops),
+      extensions: name.(:extensions)
     ]
 
     TreeConfig.default(Keyword.merge(names, overrides))
@@ -133,10 +150,10 @@ defmodule Matara.ExecutionFixtures do
       ScriptedWorkbenchProvider.connect!(ctx.port, ctx.token,
         offers: [offer("general", %{}, 1)],
         owner: agent,
+        agent: agent,
         script: Map.merge(script_defaults(agent, opts), Keyword.get(opts, :script, %{}))
       )
 
-    ScriptedAgent.attach(agent, provider)
     assert_receive {:workbench_provider, _, {:offers, _}}
     provider
   end
@@ -150,6 +167,8 @@ defmodule Matara.ExecutionFixtures do
       "workbench/list" => {:ok, %{"workbenches" => []}},
       "workbench/create" => {:ok, %{}},
       "workbench/destroy" => {:ok, %{}},
+      "workbench/exec" =>
+        {:ok, %{"exitCode" => 0, "stdout" => "", "stderr" => "", "truncated" => false}},
       "agent/start" => {:ok, %{}},
       "agent/attach" =>
         Keyword.get(opts, :attach, fn %{"lastReceived" => last} ->

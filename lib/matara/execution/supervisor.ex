@@ -5,6 +5,7 @@ defmodule Matara.Execution.Supervisor do
   alias Matara.EventStore
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.EventHandlers.WorkItemWakeups
+  alias Matara.Execution.SetupDrops
   alias Matara.Execution.TreeConfig
 
   def child_spec(%TreeConfig{} = options),
@@ -15,6 +16,8 @@ defmodule Matara.Execution.Supervisor do
 
   @impl true
   def init(%TreeConfig{} = options) do
+    SetupDrops.new(options.setup_drops)
+
     children =
       [
         {Registry, keys: :unique, name: options.registry},

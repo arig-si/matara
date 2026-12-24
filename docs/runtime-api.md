@@ -19,7 +19,7 @@ The [Runtime OpenAPI document](runtime-openapi.yaml), also served at
 
 These routes serve only a Runtime token: a user or runner token receives
 403, and an invalid token 401. A Runtime token receives 403 on the REST API
-under `/rest/v1`, on the MCP and Extension routes, on the Git routes and on the
+under `/rest/v1`, on the MCP routes, on the Git routes and on the
 runner's own routes under `/runtime/v1/runner`, which serve only a runner token.
 See [Run reports](runner-api.md#run-reports).
 
@@ -114,7 +114,7 @@ frozen once a Work Order uses them, so a Runtime may keep them.
 
 Send the positive integer generation assigned as `MATARA_RUN`. The token names
 the runner of this Work Item and carries no generation. Minting records the
-generation, which Extension calls then carry even before a report. A background
+generation. A background
 job revokes the item's earlier tokens, including those for the same Run, and
 closes waiting approval requests from older Runs. A generation below the recorded one, and a Work Item that is accepted or
 cancelled, return 409.

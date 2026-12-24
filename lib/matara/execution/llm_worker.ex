@@ -11,6 +11,8 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.Prompts
   alias Matara.Execution.ProviderReplies
   alias Matara.Execution.RetransmissionBuffer
+  alias Matara.Execution.Setup
+  alias Matara.Execution.SetupDrops
   alias Matara.Execution.Spend
   alias Matara.Execution.Telemetry
   alias Matara.Execution.ToolHandler
@@ -20,11 +22,14 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.WorkerEvents
   alias Matara.Execution.WorkerScope
   alias Matara.Execution.WorkItemEvents
+  alias Matara.Extensions
   alias Matara.Work
   alias Matara.WorkbenchProviders
   alias Matara.WorkbenchProviders.Workbench
 
   require Logger
+
+  @max_setup_drops 3
 
   defmodule Data do
     @moduledoc false
@@ -51,10 +56,10 @@ defmodule Matara.Execution.LlmWorker do
       :request,
       :action,
       :restart,
-      :inserted_at,
       :request_started,
       :turn_span,
       :agent_started_at,
+      steps: [],
       delay: 0,
       attempts: 0,
       silences: 0,
@@ -109,6 +114,7 @@ defmodule Matara.Execution.LlmWorker do
     WorkbenchProviders.subscribe_to_workbench_provider(args.provider_id)
     WorkbenchProviders.subscribe_to_workbench_provider_deletion(args.provider_id)
     WorkbenchProviders.subscribe_to_agent(args.provider_id, args.workbench_id)
+    Extensions.subscribe_to_faults(args.options.extensions)
 
     data = %Data{
       options: args.options,
@@ -119,7 +125,6 @@ defmodule Matara.Execution.LlmWorker do
       harness: args.harness,
       settings: args.settings,
       deadline: System.monotonic_time(:millisecond) + remaining(args),
-      inserted_at: Map.get(args, :inserted_at),
       delay: args.options.timings.wake_retry
     }
 
@@ -175,10 +180,9 @@ defmodule Matara.Execution.LlmWorker do
         %Data{request: {ref, kind}} = data
       ), do: answered(data, kind, {:error, :not_connected})
 
-  def handle_event(:state_timeout, :no_answer, _state, %Data{request: {ref, kind}} = data) do
-    Process.demonitor(ref, [:flush])
+  def handle_event(:state_timeout, :no_answer, _state, %Data{request: {_ref, kind}} = data) do
     request_finished(data, kind, :no_answer)
-    no_answer(%{data | request: nil}, kind)
+    no_answer(forget(data), kind)
   end
 
   def handle_event(:info, {ref, reply}, _state, %Data{tools: tools} = data)
@@ -207,12 +211,32 @@ defmodule Matara.Execution.LlmWorker do
     do: :keep_state_and_data
 
   def handle_event(:info, :workbench_provider_deleted, _state, data) do
-    Workbenches.delete(data.workbench_id)
+    stop_prepare(data)
+    delete_workbench(data)
     {:stop, {:shutdown, :provider_deleted}}
   end
 
   def handle_event(:info, {:workbench_provider, _id, :connected}, state, data),
     do: connected(state, data)
+
+  def handle_event(
+        :info,
+        {:extension_faults, [_ | _] = faults},
+        :setting_up,
+        %Data{request: {_ref, :prepare}, steps: [%{action: {:prepare, identifier, _}} | _]} = data
+      ) do
+    if Extensions.unavailable?(faults, identifier),
+      do: extension_dropped(data),
+      else: close(data, :start_over)
+  end
+
+  def handle_event(:info, {:extension_faults, [_ | _]}, :setting_up, data),
+    do: close(data, :start_over)
+
+  def handle_event(:info, {:extension_faults, _faults}, _state, _data), do: :keep_state_and_data
+
+  def handle_event(:info, {:workbench_provider, _id, :disconnected}, :setting_up, data),
+    do: close(data, :start_over)
 
   def handle_event(:info, {:workbench_provider, _id, :disconnected}, _state, _data),
     do: :keep_state_and_data
@@ -354,6 +378,33 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
+  defp go(:setting_up, %Data{steps: [%{action: {:exec, command}} | _rest]} = data),
+    do:
+      issue(data, :setup, fn ->
+        WorkbenchProviders.exec_workbench(
+          Scope.system(),
+          data.provider_id,
+          data.workbench_id,
+          command
+        )
+      end)
+
+  defp go(
+         :setting_up,
+         %Data{steps: [%{action: {:prepare, identifier, params}} = step | rest]} = data
+       ) do
+    %{tasks: tasks, extensions: connection_manager} = data.options
+
+    task =
+      Task.Supervisor.async_nolink(tasks, fn ->
+        Setup.prepare(identifier, params, connection_manager)
+      end)
+
+    data = %{data | steps: [%{step | task: task.pid} | rest]}
+
+    issue(data, :prepare, fn -> {:ok, task.ref} end)
+  end
+
   defp go(:starting_agent, data),
     do:
       data
@@ -456,9 +507,13 @@ defmodule Matara.Execution.LlmWorker do
       mode: data.mode,
       attempts: data.attempts,
       silences: data.silences,
-      relist?: data.relist?
+      relist?: data.relist?,
+      step: step_name(data)
     }
   end
+
+  defp step_name(%Data{steps: [%{name: name} | _rest]}), do: name
+  defp step_name(_data), do: nil
 
   defp apply_decision({:next, :preparing, changes}, _state, _kind, _reply, data),
     do: {:next_state, :preparing, data |> struct!(changes) |> fresh()}
@@ -481,6 +536,17 @@ defmodule Matara.Execution.LlmWorker do
     Logger.warning("Could not destroy Workbench #{data.workbench_id}: #{inspect(reason)}")
     retry(data)
   end
+
+  defp apply_decision(:step_done, _state, _kind, _reply, %Data{steps: [_done]} = data),
+    do: set_up(%{data | steps: []})
+
+  defp apply_decision(:step_done, _state, _kind, _reply, %Data{steps: [_done | rest]} = data),
+    do: {:repeat_state, %{data | steps: rest}}
+
+  defp apply_decision(:start_over, _state, _kind, _reply, data), do: close(data, :start_over)
+
+  defp apply_decision(:extension_dropped, _state, _kind, _reply, data),
+    do: extension_dropped(data)
 
   defp apply_decision({:close, blocker}, _state, _kind, _reply, data), do: close(data, blocker)
   defp apply_decision(:replace, _state, _kind, _reply, data), do: replace(data)
@@ -510,7 +576,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp destroyed(data) do
-    with {:ok, workbench} <- Workbenches.delete(data.workbench_id) do
+    with {:ok, workbench} <- delete_workbench(data) do
       Telemetry.emit(
         data,
         [:workbench, :destroyed],
@@ -522,8 +588,10 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
+  defp delete_workbench(data), do: Workbenches.delete(data.workbench_id, data.options.extensions)
+
   defp replace(data) do
-    Workbenches.delete(data.workbench_id)
+    delete_workbench(data)
     {:stop, {:shutdown, :workbench_gone}}
   end
 
@@ -634,6 +702,7 @@ defmodule Matara.Execution.LlmWorker do
     case WorkerEvents.connected(state, data.request) do
       :ask_again -> {:repeat_state, data, [{:state_timeout, :cancel}]}
       :ignore -> :keep_state_and_data
+      :start_over -> close(data, :start_over)
       {:next, :listing} -> {:next_state, :listing, data}
       {:next, :attaching} -> {:next_state, :attaching, %{data | mode: :rejoin}}
     end
@@ -691,9 +760,49 @@ defmodule Matara.Execution.LlmWorker do
         {:next_state, :starting_agent, %{data | link: link, mode: :fresh}}
 
       nil ->
-        link = AcpLinks.insert(data.workbench_id, data.work_item_id)
-        {:next_state, :starting_agent, %{data | link: link, mode: :fresh}}
+        if Workbenches.setup_started?(data.workbench_id),
+          do: close(data, :start_over),
+          else: begin_setup(data)
     end
+  end
+
+  defp begin_setup(data) do
+    workbench = Map.take(data, [:work_item_id, :workbench_id, :harness])
+
+    case Setup.steps(workbench, data.options.extensions) do
+      {:ok, []} ->
+        Workbenches.update(data.workbench_id, state: :ready)
+        set_up(data)
+
+      {:ok, steps} ->
+        Workbenches.update(data.workbench_id, state: :ready, setup_started_at: DateTime.utc_now())
+        {:next_state, :setting_up, %{data | steps: steps}}
+
+      :unhealthy ->
+        retry(data)
+
+      {:error, :not_found} ->
+        close(data, Blockers.setup_unreadable())
+
+      {:error, {:unregistered, identifier}} ->
+        close(data, Blockers.extension_unregistered(identifier))
+
+      {:error, {:disabled, identifier}} ->
+        close(data, Blockers.extension_disabled(identifier))
+    end
+  end
+
+  defp extension_dropped(%Data{steps: [%{name: name} | _rest]} = data) do
+    case SetupDrops.add(data.options.setup_drops, data.work_item_id) do
+      drops when drops < @max_setup_drops -> close(data, :start_over)
+      drops -> close(data, Blockers.setup_dropped(name, drops))
+    end
+  end
+
+  defp set_up(data) do
+    SetupDrops.clear(data.options.setup_drops, data.work_item_id)
+    link = AcpLinks.insert(data.workbench_id, data.work_item_id)
+    {:next_state, :starting_agent, %{data | link: link, mode: :fresh}}
   end
 
   defp cursor(%Data{mode: :fresh}), do: 0
@@ -939,22 +1048,18 @@ defmodule Matara.Execution.LlmWorker do
   defp forget(%Data{request: nil} = data), do: data
 
   defp forget(%Data{request: {ref, _kind}} = data) do
+    stop_prepare(data)
     Process.demonitor(ref, [:flush])
     %{data | request: nil}
   end
 
-  defp close(data, action, actions \\ []) do
-    data = %{data | action: action}
+  defp stop_prepare(%Data{request: {_ref, :prepare}, steps: [%{task: pid} | _rest]} = data),
+    do: Task.Supervisor.terminate_child(data.options.tasks, pid)
 
-    case data.request do
-      nil ->
-        {:next_state, :closing, data, actions}
+  defp stop_prepare(_data), do: :ok
 
-      {ref, _kind} ->
-        Process.demonitor(ref, [:flush])
-        {:next_state, :closing, %{data | request: nil}, actions}
-    end
-  end
+  defp close(data, action, actions \\ []),
+    do: {:next_state, :closing, forget(%{data | action: action}), actions}
 
   defp close_cleared(data), do: %{data | attempts: 0, delay: data.options.timings.wake_retry}
 
@@ -967,6 +1072,7 @@ defmodule Matara.Execution.LlmWorker do
   defp closing_step(%Data{action: {:blocker, reason, detail}, blocker_raised?: false} = data) do
     case WorkerScope.raise_blocker(data.work_item_id, reason, detail) do
       :ok ->
+        SetupDrops.clear(data.options.setup_drops, data.work_item_id)
         Telemetry.emit(data, [:blocker_raised], %{}, %{reason: reason})
         WorkItemEvents.publish(data.work_item_id, {:blocker_raised, reason})
         {:stop, :normal}
@@ -981,6 +1087,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp closing_step(%Data{action: :done}), do: {:stop, :normal}
+  defp closing_step(%Data{action: :start_over}), do: {:stop, {:shutdown, :setup_interrupted}}
 
   defp retry(data),
     do:

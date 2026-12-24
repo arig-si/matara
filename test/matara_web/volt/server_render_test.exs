@@ -11,6 +11,20 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert LazyHTML.attribute(fieldset, "data-slot") != []
   end
 
+  test "the top bar has a red dot only while there are Extension faults" do
+    dot = fn faults ->
+      SSR.render("AppTopBar", %{links: [], email: "duck@pond.example", faults: faults}, %{})[
+        "html"
+      ]
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(~s([aria-label="Extensions are not healthy"] .bg-destructive))
+      |> Enum.count()
+    end
+
+    assert dot.([]) == 0
+    assert dot.(["Extension com.example.clone is unavailable"]) == 1
+  end
+
   test "a tooltip's content is left out until the browser can hide it" do
     moment = %{
       datetime: "2026-03-10T12:00:00Z",

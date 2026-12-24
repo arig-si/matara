@@ -46,7 +46,7 @@ defmodule Matara.Execution.WorkbenchCleanup do
     if Dispatcher.hold(options, work_item_id) == :ok do
       try do
         WorkItemNeeds.fetch(work_item_id) == :unwanted and
-          destroy(provider_id, to_string(row.id)) == :ok and destroyed(row)
+          destroy(provider_id, to_string(row.id)) == :ok and destroyed(options, row)
       after
         Dispatcher.release(options, work_item_id)
       end
@@ -55,8 +55,8 @@ defmodule Matara.Execution.WorkbenchCleanup do
     end
   end
 
-  defp destroyed(row) do
-    case Workbenches.delete(row.id) do
+  defp destroyed(options, row) do
+    case Workbenches.delete(row.id, options.extensions) do
       {:ok, deleted} ->
         Telemetry.emit(
           %{

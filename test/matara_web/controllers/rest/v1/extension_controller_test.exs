@@ -6,8 +6,8 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
   alias Matara.Extensions
 
   @identifier "com.example.tickets"
-  @update_attrs %{"address" => "https://tickets.example/api%2Fv1/"}
-  @invalid_attrs %{"address" => nil}
+  @update_attrs %{"websocket_url" => "wss://tickets.example:4000/matara"}
+  @invalid_attrs %{"websocket_url" => nil}
 
   setup :register_and_authorize_owner
 
@@ -28,7 +28,7 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
 
       assert %{
                "identifier" => @identifier,
-               "address" => "https://tickets.example/api%2Fv1/",
+               "websocket_url" => "wss://tickets.example:4000/matara",
                "key" => _
              } =
                json_response(conn, 200)["data"]
@@ -40,6 +40,25 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
     test "renders errors when data is invalid", %{conn: conn} do
       conn = put(conn, ~p"/rest/v1/extensions/#{@identifier}", JSON.encode!(@invalid_attrs))
       assert json_response(conn, 422)["errors"] != %{}
+    end
+  end
+
+  describe "set extension enabled" do
+    setup [:create_extension]
+
+    test "renders the extension turned off, without a key", %{conn: conn} do
+      conn = patch(conn, ~p"/rest/v1/extensions/#{@identifier}", JSON.encode!(%{enabled: false}))
+
+      assert %{"enabled" => false, "websocket_url" => "wss://" <> _} =
+               extension = json_response(conn, 200)["data"]
+
+      refute Map.has_key?(extension, "key")
+      assert_operation_response(conn, "set_extension_enabled")
+    end
+
+    test "renders errors when enabled is missing", %{conn: conn} do
+      conn = patch(conn, ~p"/rest/v1/extensions/#{@identifier}", JSON.encode!(%{}))
+      assert json_response(conn, 422)["errors"]["enabled"]
     end
   end
 

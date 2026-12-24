@@ -26,6 +26,8 @@ config :matara, Matara.Execution,
     wake_retry: 250,
     create: to_timeout(second: 30),
     list: to_timeout(second: 30),
+    prepare: to_timeout(minute: 62),
+    setup: to_timeout(minute: 62),
     start_agent: to_timeout(minute: 5),
     attach: to_timeout(second: 30),
     stop_agent: to_timeout(minute: 2),
@@ -64,7 +66,7 @@ config :matara, Oban,
   engine: Oban.Engines.Basic,
   notifier: Oban.Notifiers.Postgres,
   repo: Matara.Repo,
-  queues: [default: 10],
+  queues: [default: 10, extension_timers: 10],
   plugins: [
     {Oban.Plugins.Cron, crontab: [{"*/10 * * * *", Matara.CrossContext.ScheduleFloorHardDeletes}]}
   ]

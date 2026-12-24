@@ -13,6 +13,25 @@ defmodule Matara.Execution.Blockers do
   def create_unanswered,
     do: blocker("workbench_failed", "The Workbench Provider did not answer create.")
 
+  def setup_failed(step, why), do: blocker("setup_failed", "Setup failed at #{step}: #{why}")
+
+  def setup_dropped(step, times),
+    do: setup_failed(step, "its connection dropped #{times} times while preparing the Workbench")
+
+  def extension_unregistered(identifier),
+    do:
+      setup_failed("Extension #{identifier}", "the Station declares it, and it is not registered")
+
+  def extension_disabled(identifier),
+    do: setup_failed("Extension #{identifier}", "the Station declares it, and it is disabled")
+
+  def setup_unreadable,
+    do:
+      blocker(
+        "setup_failed",
+        "Setup failed at the Station's setup script: the Work Item's Station or Floor could not be read"
+      )
+
   def agent_exited(code),
     do: blocker("agent_exited", "The agent exited#{if code, do: " with code #{code}"}.")
 

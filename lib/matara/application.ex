@@ -22,16 +22,28 @@ defmodule Matara.Application do
       Matara.WorkbenchProviders.Presence,
       {Oban, oban_opts()},
       Matara.Work.Supervisor,
-      Matara.Runtime.Supervisor,
-      {Matara.Execution.Supervisor, execution_options()},
-      MataraWeb.Volt.SSR,
-      MataraWeb.Endpoint
+      Matara.Runtime.Supervisor
     ]
+
+    children =
+      children ++
+        extensions() ++
+        [
+          {Matara.Execution.Supervisor, execution_options()},
+          MataraWeb.Volt.SSR,
+          MataraWeb.Endpoint
+        ]
 
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: Matara.Supervisor]
     Supervisor.start_link(children, opts)
+  end
+
+  defp extensions do
+    handlers = %{"workbench/exec" => Matara.Execution.ExtensionRequests}
+
+    if Environment.sandbox?(), do: [], else: [{Matara.Extensions.Supervisor, handlers: handlers}]
   end
 
   defp execution_options do

@@ -3,7 +3,7 @@ defmodule Matara.Execution.WorkerEventsTest do
 
   alias Matara.Execution.WorkerEvents
 
-  @states ~w(assigning creating awaiting_ready listing preparing starting_agent attaching stopping attached closing)a
+  @states ~w(assigning creating awaiting_ready listing preparing setting_up starting_agent attaching stopping attached closing)a
 
   test "a Workbench that fails closes the worker in every state but closing" do
     for state <- @states -- [:closing],
@@ -44,5 +44,10 @@ defmodule Matara.Execution.WorkerEventsTest do
     assert {:next, :attaching} = WorkerEvents.connected(:attached, nil)
     assert :ignore = WorkerEvents.connected(:assigning, nil)
     assert :ignore = WorkerEvents.connected(:preparing, nil)
+  end
+
+  test "a connection that came back during Setup starts it over" do
+    assert :start_over = WorkerEvents.connected(:setting_up, nil)
+    assert :start_over = WorkerEvents.connected(:setting_up, {make_ref(), :prepare})
   end
 end

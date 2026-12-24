@@ -157,4 +157,91 @@ defmodule Matara.Execution.ProviderRepliesTest do
       end
     end
   end
+
+  describe "an Extension Hook" do
+    @hook Map.put(@ctx, :step, "Extension a.b")
+
+    defp hook(reply), do: ProviderReplies.reply(:setting_up, :prepare, reply, @hook)
+
+    test "is done when the Extension answers" do
+      assert :step_done = hook({:ok, %{}})
+    end
+
+    test "counts a drop when the connection is lost" do
+      assert :extension_dropped = hook({:error, :not_connected})
+    end
+
+    test "fails with the reason" do
+      for {reply, why} <- [
+            {{:error, {:refused, -32_603, "no"}}, "no"},
+            {{:error, {:refused, -32_603, nil}}, "the Extension answered with error -32603"},
+            {{:error, :timeout}, "no answer within 60 minutes"},
+            {{:error, :too_large}, "the request to the Extension is too large"}
+          ] do
+        detail = "Setup failed at Extension a.b: " <> why
+        assert {:close, {:blocker, "setup_failed", ^detail}} = hook(reply)
+      end
+
+      assert {:close, {:blocker, "setup_failed", "Setup failed at Extension a.b: no answer" <> _}} =
+               ProviderReplies.silence(:prepare, @hook)
+    end
+  end
+
+  describe "a step of Setup" do
+    @step Map.put(@ctx, :step, "the step")
+
+    defp ran(reply), do: ProviderReplies.reply(:setting_up, :setup, reply, @step)
+
+    defp failed(reply) do
+      assert {:close, {:blocker, "setup_failed", "Setup failed at the step: " <> why}} =
+               ran(reply)
+
+      why
+    end
+
+    defp exited(code, stderr), do: {:ok, %{exit_code: code, stdout: "", stderr: stderr}}
+
+    test "is done when its command exits with 0" do
+      assert :step_done = ran(exited(0, "warning"))
+    end
+
+    test "fails with the last lines of stderr" do
+      lines = Enum.map_join(1..30, "\n", &"line #{&1}")
+      assert failed(exited(2, lines <> "\n")) =~ ~r/\Aline 11\n.*line 30\z/s
+      assert failed(exited(2, String.duplicate("a", 5_000) <> "z")) =~ ~r/\Aa{1799}z\z/
+      assert failed(exited(2, "a\0b")) == "ab"
+      assert failed(exited(2, "")) == "the command exited with code 2"
+    end
+
+    test "fails with the provider's message" do
+      error = %ProviderError{code: -32_007, message: "Command timed out"}
+      assert failed({:error, error}) == "Command timed out"
+      assert failed({:error, %{error | message: "a\0b"}}) == "ab"
+
+      assert failed({:error, %ProviderError{code: -32_603, message: nil}}) ==
+               "the Workbench Provider answered with error -32603"
+    end
+
+    test "says in words why the answer could not be used" do
+      assert failed({:error, :invalid_response}) ==
+               "the Workbench Provider's answer was not valid"
+
+      assert failed({:error, :invalid_request}) ==
+               "the command could not be sent to the Workbench Provider"
+    end
+
+    test "fails when the provider stays silent" do
+      assert {:close, {:blocker, "setup_failed", "Setup failed at the step: Command timed out"}} =
+               ProviderReplies.silence(:setup, @step)
+    end
+
+    test "starts over when the connection is lost" do
+      assert :start_over = ran({:error, :not_connected})
+      assert :start_over = ran({:error, :timeout})
+    end
+
+    test "replaces a Workbench the provider does not know" do
+      assert :replace = ran({:error, %ProviderError{code: -32_004, message: "Unknown Workbench"}})
+    end
+  end
 end

@@ -155,7 +155,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     AcpLinks.insert(to_string(wb), id)
     assert AcpLinks.fetch(to_string(wb))
 
-    Workbenches.delete(wb)
+    Workbenches.delete(wb, Matara.Extensions.ConnectionManager)
 
     assert AcpLinks.fetch(to_string(wb)) == nil
   end

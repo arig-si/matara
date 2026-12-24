@@ -582,6 +582,103 @@ paths:
           description: Invalid request fields
       summary: Delete extension
       tags: []
+    patch:
+      callbacks: {}
+      deprecated: false
+      description: Owner only. Turns the Extension on or off. Its key and websocket_url stay as they are.
+      operationId: set_extension_enabled
+      parameters:
+        - description: Extension identifier
+          in: path
+          name: identifier
+          required: true
+          schema:
+            $ref: "#/components/schemas/ExtensionIdentifier"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                enabled:
+                  default: true
+                  description: Whether Matara connects to the Extension and calls it.
+                  type: boolean
+              required:
+                - enabled
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Extension"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Set extension enabled
+      tags: []
     put:
       callbacks: {}
       deprecated: false
@@ -600,12 +697,16 @@ paths:
             schema:
               additionalProperties: false
               properties:
-                address:
-                  description: Absolute HTTP(S) URL without credentials, a query or a fragment. An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes.
+                enabled:
+                  default: true
+                  description: Whether Matara connects to the Extension and calls it.
+                  type: boolean
+                websocket_url:
+                  description: "The address Matara connects to: a ws:// or wss:// URL with a host."
                   format: uri
                   type: string
               required:
-                - address
+                - websocket_url
               type: object
         description: Request attributes
         required: true
@@ -5163,7 +5264,7 @@ paths:
                   nullable: true
                   type: string
                 setup:
-                  description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Setup can pass environment values to the harness as NAME=value lines in MATARA_ENV_FILE.
+                  description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Matara runs it in the Workbench before the agent starts.
                   nullable: true
                   type: string
                 skills:
@@ -5691,7 +5792,7 @@ paths:
                   nullable: true
                   type: string
                 setup:
-                  description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Setup can pass environment values to the harness as NAME=value lines in MATARA_ENV_FILE.
+                  description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Matara runs it in the Workbench before the agent starts.
                   nullable: true
                   type: string
                 skills:
@@ -7653,14 +7754,15 @@ components:
       additionalProperties: false
       description: A registered Extension.
       example:
-        address: ""
+        enabled: false
         identifier: a
         registered_at: "2020-04-20T16:20:00Z"
+        websocket_url: ""
       properties:
-        address:
-          description: Absolute HTTP(S) URL without credentials, a query or a fragment. An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes.
-          format: uri
-          type: string
+        enabled:
+          default: true
+          description: Whether Matara connects to the Extension and calls it.
+          type: boolean
         identifier:
           maxLength: 253
           minLength: 1
@@ -7669,16 +7771,22 @@ components:
         registered_at:
           format: date-time
           type: string
+        websocket_url:
+          description: "The address Matara connects to: a ws:// or wss:// URL with a host."
+          format: uri
+          type: string
       readOnly: true
       required:
         - identifier
-        - address
+        - websocket_url
+        - enabled
         - registered_at
       title: ExtensionResponse
       type: object
       x-order:
         - identifier
-        - address
+        - websocket_url
+        - enabled
         - registered_at
     ExtensionIdentifier:
       maxLength: 253
@@ -7712,15 +7820,16 @@ components:
       additionalProperties: false
       description: An Extension as its registration returns it, with its key.
       example:
-        address: ""
+        enabled: false
         identifier: a
         key: exampleexampleexampleexampleexampleexamplee
         registered_at: "2020-04-20T16:20:00Z"
+        websocket_url: ""
       properties:
-        address:
-          description: Absolute HTTP(S) URL without credentials, a query or a fragment. An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes.
-          format: uri
-          type: string
+        enabled:
+          default: true
+          description: Whether Matara connects to the Extension and calls it.
+          type: boolean
         identifier:
           maxLength: 253
           minLength: 1
@@ -7735,17 +7844,23 @@ components:
         registered_at:
           format: date-time
           type: string
+        websocket_url:
+          description: "The address Matara connects to: a ws:// or wss:// URL with a host."
+          format: uri
+          type: string
       readOnly: true
       required:
         - identifier
-        - address
+        - websocket_url
+        - enabled
         - registered_at
         - key
       title: ExtensionRegistrationResponse
       type: object
       x-order:
         - identifier
-        - address
+        - websocket_url
+        - enabled
         - registered_at
         - key
     Floor:
@@ -8133,7 +8248,7 @@ components:
           pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         setup:
-          description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Setup can pass environment values to the harness as NAME=value lines in MATARA_ENV_FILE.
+          description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Matara runs it in the Workbench before the agent starts.
           nullable: true
           type: string
         skills:
