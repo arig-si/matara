@@ -21,6 +21,7 @@ defmodule Matara.ExecutionFixtures do
   alias MataraWeb.ScriptedWorkbenchProvider
 
   @owner %Scope{kind: :user, role: :owner}
+  @ready_after to_timeout(second: 16)
 
   def crash(pid, owner_name) do
     log = ExUnit.CaptureLog.capture_log(fn -> GenServer.stop(pid, :boom) end)
@@ -118,6 +119,11 @@ defmodule Matara.ExecutionFixtures do
       setup_drops: name.(:setup_drops),
       extensions: name.(:extensions)
     ]
+
+    overrides =
+      Keyword.update(overrides, :timings, [ready_after: @ready_after], fn timings ->
+        Keyword.put_new(timings, :ready_after, @ready_after)
+      end)
 
     TreeConfig.default(Keyword.merge(names, overrides))
   end
