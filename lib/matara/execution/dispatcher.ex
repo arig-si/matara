@@ -301,13 +301,13 @@ defmodule Matara.Execution.Dispatcher do
     }
   end
 
-  defp later(state, work_item_id, reason) do
+  defp later(state, %{work_item_id: work_item_id} = need, reason) do
     attempts = Map.get(state.attempts, work_item_id, 0) + 1
 
     if attempts > @max_attempts do
       forget(state, work_item_id)
     else
-      explain(state, work_item_id, reason)
+      explain(state, need, reason)
 
       state
       |> schedule(work_item_id, state.options.timings.wake_retry)
@@ -315,10 +315,10 @@ defmodule Matara.Execution.Dispatcher do
     end
   end
 
-  defp explain(state, work_item_id, reason) do
+  defp explain(state, %{work_item_id: work_item_id} = need, reason) do
     if :ets.lookup(state.options.waiting, work_item_id) != [{work_item_id, reason}] do
       :ets.insert(state.options.waiting, {work_item_id, reason})
-      Timekeeping.workbench_wait_started(work_item_id, reason)
+      Timekeeping.workbench_wait_started(need.item.work_order_id, work_item_id, reason)
     end
   end
 
@@ -354,7 +354,7 @@ defmodule Matara.Execution.Dispatcher do
         forget(state, work_item_id)
 
       is_map_key(state.releasing, work_item_id) ->
-        later(state, work_item_id, "its Workbench is being released")
+        later(state, need, "its Workbench is being released")
 
       true ->
         place_free(state, need)
@@ -405,7 +405,7 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   defp wait(state, need, reason) do
-    explain(state, need.work_item_id, reason)
+    explain(state, need, reason)
     %{state | needs_offer: Map.put(state.needs_offer, need.work_item_id, need)}
   end
 
@@ -432,6 +432,7 @@ defmodule Matara.Execution.Dispatcher do
 
   defp launch(state, need, workbench, resume?) do
     args = %{
+      work_order_id: need.item.work_order_id,
       work_item_id: need.work_item_id,
       workbench_id: to_string(workbench.id),
       provider_id: workbench.provider_id,
@@ -470,7 +471,7 @@ defmodule Matara.Execution.Dispatcher do
             {state, [work_item_id | ready]}
 
           {:error, reason} ->
-            explain(state, work_item_id, reason)
+            explain(state, need, reason)
             {state, ready}
         end
       end)

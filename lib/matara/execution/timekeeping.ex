@@ -6,11 +6,13 @@ defmodule Matara.Execution.Timekeeping do
 
   require Logger
 
-  def turn_started(work_item_id), do: tell(work_item_id, &Timesheets.turn_started/3)
+  def turn_started(work_order_id, work_item_id),
+    do: tell(work_item_id, &Timesheets.turn_started(&1, work_order_id, &2, &3))
+
   def turn_ended(work_item_id), do: tell(work_item_id, &Timesheets.turn_ended/3)
 
-  def workbench_wait_started(work_item_id, reason),
-    do: tell(work_item_id, &Timesheets.workbench_wait_started(&1, &2, reason, &3))
+  def workbench_wait_started(work_order_id, work_item_id, reason),
+    do: tell(work_item_id, &Timesheets.workbench_wait_started(&1, work_order_id, &2, reason, &3))
 
   def workbench_wait_ended(work_item_id),
     do: tell(work_item_id, &Timesheets.workbench_wait_ended/3)

@@ -36,6 +36,7 @@ defmodule Matara.Execution.LlmWorker do
     @moduledoc false
     @enforce_keys [
       :options,
+      :work_order_id,
       :work_item_id,
       :workbench_id,
       :provider_id,
@@ -45,6 +46,7 @@ defmodule Matara.Execution.LlmWorker do
     ]
     defstruct [
       :options,
+      :work_order_id,
       :work_item_id,
       :workbench_id,
       :provider_id,
@@ -66,7 +68,6 @@ defmodule Matara.Execution.LlmWorker do
       silences: 0,
       relist?: false,
       mode: :fresh,
-      blocker_raised?: false,
       destroyed?: false,
       subscribed?: false,
       dirty?: false,
@@ -119,6 +120,7 @@ defmodule Matara.Execution.LlmWorker do
 
     data = %Data{
       options: args.options,
+      work_order_id: args.work_order_id,
       work_item_id: args.work_item_id,
       workbench_id: args.workbench_id,
       provider_id: args.provider_id,
@@ -992,7 +994,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp start_turn(data, turn) do
-    Timekeeping.turn_started(data.work_item_id)
+    Timekeeping.turn_started(data.work_order_id, data.work_item_id)
     WorkItemEvents.publish(data.work_item_id, {:turn_started, %{turn: turn}})
     start_turn_span(data, turn)
   end
@@ -1076,7 +1078,7 @@ defmodule Matara.Execution.LlmWorker do
         WorkbenchProviders.destroy_workbench(Scope.system(), data.provider_id, data.workbench_id)
       end)
 
-  defp closing_step(%Data{action: {:blocker, reason, detail}, blocker_raised?: false} = data) do
+  defp closing_step(%Data{action: {:blocker, reason, detail}} = data) do
     case WorkerScope.raise_blocker(data.work_item_id, reason, detail) do
       :ok ->
         SetupDrops.clear(data.options.setup_drops, data.work_item_id)
