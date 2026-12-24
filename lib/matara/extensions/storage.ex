@@ -3,7 +3,7 @@ defmodule Matara.Extensions.Storage do
 
   @behaviour Matara.Extensions.RequestHandler
 
-  import Ecto.Changeset, only: [add_error: 4, apply_action: 2, change: 2]
+  import Ecto.Changeset, only: [add_error: 3, add_error: 4, apply_action: 2, change: 2]
   import Ecto.Query
 
   alias Matara.Encryption
@@ -73,22 +73,26 @@ defmodule Matara.Extensions.Storage do
     end
   end
 
-  defp handle(identifier, "storage/list", %{"prefix" => prefix}) when is_binary(prefix) do
+  defp handle(identifier, "storage/list", %{} = params) do
+    case Map.get(params, "prefix", "") do
+      prefix when is_binary(prefix) -> {:ok, %{entries: list(identifier, prefix)}}
+      _other -> {:error, add_error(change(%StorageEntry{}, %{}), :prefix, "is invalid")}
+    end
+  end
+
+  defp handle(_identifier, _method, _params), do: :error
+
+  defp list(identifier, prefix) do
     query =
       from entry in StorageEntry,
         where: entry.extension_identifier == ^identifier,
         order_by: entry.key,
         select: %{key: entry.key, secret: entry.secret}
 
-    entries =
-      query
-      |> Repo.all(@private_query)
-      |> Enum.filter(&String.starts_with?(&1.key, prefix))
-
-    {:ok, %{entries: entries}}
+    query
+    |> Repo.all(@private_query)
+    |> Enum.filter(&String.starts_with?(&1.key, prefix))
   end
-
-  defp handle(_identifier, _method, _params), do: :error
 
   defp fetch_key(params) do
     changeset = StorageEntry.key_changeset(%StorageEntry{}, params)

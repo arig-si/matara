@@ -75,6 +75,7 @@ defmodule Matara.Extensions.StorageTest do
 
     assert keys("app/") == ["app/key", "app/one", "app/two"]
     assert keys("none") == []
+    assert call("storage/list", %{}) == call("storage/list", %{"prefix" => ""})
   end
 
   test "deletes a key, set or not" do
@@ -106,6 +107,7 @@ defmodule Matara.Extensions.StorageTest do
 
     for {key, message} <- [
           {"", "can't be blank"},
+          {" \t\n", "can't be blank"},
           {1, "is invalid"},
           {longest <> "a", "should be at most 256 byte(s)"},
           {"nul\u0000", "must not contain U+0000"}
@@ -173,11 +175,11 @@ defmodule Matara.Extensions.StorageTest do
     assert call("storage/set", %{"key" => "app"}) == refused(%{value: ["can't be blank"]})
     assert call("storage/get", %{}) == refused(%{key: ["can't be blank"]})
 
-    for {method, params} <- [
-          {"storage/delete", []},
-          {"storage/list", %{}},
-          {"storage/list", %{"prefix" => 1}}
-        ] do
+    for prefix <- [1, nil] do
+      assert call("storage/list", %{"prefix" => prefix}) == refused(%{prefix: ["is invalid"]})
+    end
+
+    for {method, params} <- [{"storage/delete", []}, {"storage/list", []}] do
       assert call(method, params) == {:error, -32_602, "Invalid params"}
     end
   end

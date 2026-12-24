@@ -84,6 +84,8 @@ A receiver:
 - MUST answer a request whose method it does not know with "Method not found".
 - MUST ignore a notification whose method it does not know.
 
+Matara may handle requests at the same time, so an Extension waits for the answer before sending a request that depends on it.
+
 Version 1 defines these methods:
 
 | Method | Kind | Sent by |
@@ -314,7 +316,7 @@ Matara does not log values, but the report of a crash inside Matara may include 
 
 | Limit | |
 | --- | --- |
-| A key | 1 to 256 bytes of UTF-8, without U+0000 |
+| A key | 1 to 256 bytes of UTF-8, without U+0000, and not only whitespace |
 | A value | at most 65,536 bytes as JSON, measured on the value as Matara encodes it, not as it was sent |
 | Keys of one Extension | at most 1,000; concurrent writes of new keys may exceed it by a few |
 
@@ -378,7 +380,7 @@ The Extension gets every value back, secret or not.
 | | |
 | --- | --- |
 | Direction | Extension to Matara |
-| Params | `prefix`: string, `""` for every key |
+| Params | `prefix`: string, optional, `""` when left out, which lists every key |
 | Result | `entries`: list of `key` and `secret`, ordered by the bytes of `key` |
 | Errors | "Invalid params", "Internal error" |
 
