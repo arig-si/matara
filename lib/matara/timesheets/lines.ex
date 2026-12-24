@@ -17,10 +17,10 @@ defmodule Matara.Timesheets.Lines do
     )
   end
 
-  def start(work_order_id, work_item_id, %{kind: kind, started_at: at} = attrs) do
-    open_line_query = open_line_query(work_item_id, kind)
+  def start(work_order_id, work_item_id, attrs) do
+    open_line = get_open_line(work_item_id, attrs.kind)
 
-    if goes_on?(open_line_query, attrs) do
+    if goes_on?(open_line, attrs) do
       :ok
     else
       timesheet =
@@ -30,7 +30,7 @@ defmodule Matara.Timesheets.Lines do
         })
 
       Multi.new()
-      |> Multi.update_all(:ended, open_line_query, set: [ended_at: at])
+      |> end_line(open_line, attrs.started_at)
       |> Multi.insert(:timesheet, timesheet,
         conflict_target: :work_item_id,
         on_conflict: [inc: [version: 1]],
@@ -42,13 +42,11 @@ defmodule Matara.Timesheets.Lines do
   end
 
   def finish(work_item_id, kind, at) do
-    open_line_query = open_line_query(work_item_id, kind)
-
-    if Repo.exists?(open_line_query) do
-      timesheet = from t in Timesheet, where: t.work_item_id == ^work_item_id, select: t
+    if open_line = get_open_line(work_item_id, kind) do
+      timesheet = from t in Timesheet, where: t.id == ^open_line.timesheet_id, select: t
 
       Multi.new()
-      |> Multi.update_all(:ended, open_line_query, set: [ended_at: at])
+      |> end_line(open_line, at)
       |> Multi.update_all(:timesheet, timesheet, inc: [version: 1])
       |> save()
     else
@@ -56,23 +54,28 @@ defmodule Matara.Timesheets.Lines do
     end
   end
 
+  defp get_open_line(work_item_id, kind) do
+    Repo.one(
+      from line in Line,
+        join: timesheet in assoc(line, :timesheet),
+        where: timesheet.work_item_id == ^work_item_id,
+        where: line.kind == ^kind and is_nil(line.ended_at)
+    )
+  end
+
+  defp goes_on?(%Line{kind: :workbench_wait, reason: reason}, %{reason: reason}), do: true
+  defp goes_on?(_open_line, _attrs), do: false
+
+  defp end_line(multi, nil, _at), do: multi
+
+  defp end_line(multi, open_line, at),
+    do: Multi.update(multi, :ended, Line.changeset(open_line, %{ended_at: at}))
+
   defp save(multi) do
     case Repo.transact(multi) do
       {:ok, %{timesheet: {1, [timesheet]}}} -> Events.publish(timesheet)
       {:ok, %{timesheet: timesheet}} -> Events.publish(timesheet)
       {:error, _step, changeset, _changes} -> {:error, changeset}
     end
-  end
-
-  defp goes_on?(open_line_query, %{kind: :workbench_wait, reason: reason}),
-    do: open_line_query |> where(reason: ^reason) |> Repo.exists?()
-
-  defp goes_on?(_open_line_query, _attrs), do: false
-
-  defp open_line_query(work_item_id, kind) do
-    from line in Line,
-      join: timesheet in assoc(line, :timesheet),
-      where: timesheet.work_item_id == ^work_item_id,
-      where: line.kind == ^kind and is_nil(line.ended_at)
   end
 end
