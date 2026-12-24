@@ -19,10 +19,7 @@ defmodule Matara.PlanningTest do
   defp upsert(ctx, parts),
     do: Planning.upsert_work_plan(ctx.supplier, work_item(ctx), %{"parts" => parts})
 
-  defp parts(ctx) do
-    {:ok, work_plan} = Planning.fetch_work_plan(ctx.supplier, work_item(ctx))
-    work_plan.parts
-  end
+  defp parts(ctx), do: Planning.get_work_plan!(ctx.supplier, work_item(ctx)).parts
 
   defp refusal(ctx, parts) do
     {:error, changeset} = upsert(ctx, parts)
@@ -56,7 +53,7 @@ defmodule Matara.PlanningTest do
 
   describe "upsert_work_plan/3" do
     test "creates parts and changes only the fields given", ctx do
-      assert parts(ctx) == []
+      assert Planning.get_work_plan(ctx.supplier, work_item(ctx)) == nil
 
       {:ok, _} =
         upsert(ctx, [
@@ -129,7 +126,7 @@ defmodule Matara.PlanningTest do
                %{title: ["can't be blank"]}
              ]
 
-      assert parts(ctx) == []
+      assert Planning.get_work_plan(ctx.supplier, work_item(ctx)) == nil
     end
 
     test "refuses a key given twice", ctx do
@@ -228,12 +225,8 @@ defmodule Matara.PlanningTest do
     assert [%{key: "core", state: :planned}] = parts(ctx)
   end
 
-  test "a Work Plan is for the Worker of the Work Item only", ctx do
+  test "only the Worker of the Work Item can change its Work Plan", ctx do
     for scope <- [ctx.member, ctx.owner, stranger_scope(ctx.root)] do
-      assert Planning.fetch_work_plan(scope, work_item(ctx)) ==
-               {:error,
-                {:forbidden, "Only the Worker of Work Item #{ctx.root} can read its Work Plan."}}
-
       assert Planning.upsert_work_plan(scope, work_item(ctx), %{"parts" => []}) ==
                {:error,
                 {:forbidden, "Only the Worker of Work Item #{ctx.root} can change its Work Plan."}}
@@ -270,12 +263,6 @@ defmodule Matara.PlanningTest do
 
       {:ok, _} = upsert(ctx, [%{"key" => "release", "state" => "done"}])
       assert check(ctx.supplier, ctx) == :ok
-    end
-
-    test "is for the Worker of the Work Item only", ctx do
-      assert check(ctx.member, ctx) ==
-               {:error,
-                {:forbidden, "Only the Worker of Work Item #{ctx.root} can read its Work Plan."}}
     end
   end
 end

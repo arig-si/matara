@@ -17,9 +17,12 @@ defmodule MataraWeb.WorkItemMcp.Tools.GetWorkPlan do
   @impl true
   def execute(_params, frame) do
     reply(frame, fn scope ->
-      with {:ok, work_item} <- Work.fetch_work_item(scope.subject_id),
-           {:ok, work_plan} <- Planning.fetch_work_plan(scope, work_item),
-           do: {:ok, render(work_plan, WorkPlanResponse)}
+      with {:ok, work_item} <- Work.fetch_work_item(scope.subject_id) do
+        case Planning.get_work_plan(scope, work_item) do
+          nil -> {:ok, %{"parts" => []}}
+          work_plan -> {:ok, render(work_plan, WorkPlanResponse)}
+        end
+      end
     end)
   end
 end

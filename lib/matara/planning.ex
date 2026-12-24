@@ -13,31 +13,36 @@ defmodule Matara.Planning do
   @changed "Another call changed your Work Plan at the same time, so nothing of this one was " <>
              "saved. Call upsert_work_plan again."
 
-  def fetch_work_plan(%Scope{} = scope, work_item) do
-    with :ok <- authorize(scope, work_item, "read"), do: {:ok, work_plan(work_item)}
-  end
+  def get_work_plan(%Scope{}, work_item),
+    do: WorkPlan |> preload(:parts) |> Repo.get_by(work_item_id: work_item.id)
+
+  def get_work_plan!(%Scope{}, work_item),
+    do: WorkPlan |> preload(:parts) |> Repo.get_by!(work_item_id: work_item.id)
 
   def upsert_work_plan(%Scope{} = scope, work_item, attrs) do
-    with :ok <- authorize(scope, work_item, "change"),
+    with :ok <- authorize(scope, work_item),
          :ok <- check_state(work_item) do
-      work_item
-      |> work_plan()
+      work_plan = get_work_plan(scope, work_item) || new_work_plan(work_item)
+
+      work_plan
       |> WorkPlan.changeset(attrs, DateTime.utc_now(:second))
       |> save()
     end
   end
 
   def check_all_work_parts_ended(scope, work_item) do
-    with {:ok, work_plan} <- fetch_work_plan(scope, work_item),
-         do: WorkPlan.check_all_work_parts_ended(work_plan)
+    case get_work_plan(scope, work_item) do
+      nil -> :ok
+      work_plan -> WorkPlan.check_all_work_parts_ended(work_plan)
+    end
   end
 
-  defp authorize(scope, work_item, action) do
+  defp authorize(scope, work_item) do
     if Work.worker?(work_item, scope),
       do: :ok,
       else:
         {:error,
-         {:forbidden, "Only the Worker of Work Item #{work_item.id} can #{action} its Work Plan."}}
+         {:forbidden, "Only the Worker of Work Item #{work_item.id} can change its Work Plan."}}
   end
 
   defp check_state(%{state: state}) when state in @upsert_states, do: :ok
@@ -49,9 +54,8 @@ defmodule Matara.Planning do
         "#{Enum.join(@upsert_states, " or ")}."}}
   end
 
-  defp work_plan(work_item) do
-    Repo.one(from WorkPlan, where: [work_item_id: ^work_item.id], preload: :parts) ||
-      %WorkPlan{work_order_id: work_item.work_order_id, work_item_id: work_item.id, parts: []}
+  defp new_work_plan(work_item) do
+    %WorkPlan{work_order_id: work_item.work_order_id, work_item_id: work_item.id, parts: []}
   end
 
   defp save(changeset) do
