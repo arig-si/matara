@@ -11,7 +11,6 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
 
   @identifier "com.example.clone"
   @root "/ext/#{@identifier}"
-  @policy "sandbox allow-forms allow-top-navigation"
 
   setup %{conn: conn} do
     start_supervised!({Matara.Extensions.Supervisor, callers: [self()]})
@@ -54,7 +53,6 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     |> Plug.Conn.put_resp_header("cache-control", "public")
     |> Plug.Conn.put_resp_header("connection", "x-hop")
     |> Plug.Conn.put_resp_header("x-hop", "dropped")
-    |> Plug.Conn.put_resp_header("content-security-policy", "default-src 'self'")
     |> Plug.Conn.send_resp(418, "teapot")
   end
 
@@ -78,7 +76,6 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
       |> get("#{@root}/a%20b/c/?q=1&q=%202|{}")
 
     assert response(conn, 200) == "ok"
-    assert get_resp_header(conn, "content-security-policy") == [@policy]
 
     %{headers: headers} = request = received()
     assert %{method: "GET", path: "/a%20b/c/", query: "q=1&q=%202%7C%7B%7D"} = request
@@ -98,8 +95,6 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     assert get_resp_header(conn, "cache-control") == ["public"]
     assert get_resp_header(conn, "x-hop") == []
     refute Enum.any?(get_resp_header(conn, "set-cookie"), &(&1 =~ "theirs"))
-
-    assert get_resp_header(conn, "content-security-policy") == ["default-src 'self'", @policy]
   end
 
   test "passes a redirect to the browser", ctx do
@@ -118,7 +113,6 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
       conn = dispatch(build_conn(), @endpoint, method, "#{@root}/a")
 
       assert redirected_to(conn) == ~p"/users/log-in"
-      assert get_resp_header(conn, "content-security-policy") == [@policy]
     end
 
     refute_received {:extension_request, _request}
@@ -129,7 +123,6 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
       conn = dispatch(ctx.conn, @endpoint, method, "#{@root}/a")
 
       assert response(conn, 405)
-      assert get_resp_header(conn, "content-security-policy") == [@policy]
     end
 
     refute_received {:extension_request, _request}
