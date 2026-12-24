@@ -37,7 +37,11 @@ defmodule Matara.Timesheets.Lines do
         returning: true
       )
       |> Multi.insert(:line, &Line.changeset(%Line{timesheet_id: &1.timesheet.id}, attrs))
-      |> save()
+      |> Repo.transact()
+      |> case do
+        {:ok, %{timesheet: timesheet}} -> Events.publish(timesheet)
+        {:error, _step, changeset, _changes} -> {:error, changeset}
+      end
     end
   end
 
@@ -48,7 +52,11 @@ defmodule Matara.Timesheets.Lines do
       Multi.new()
       |> end_line(open_line, at)
       |> Multi.update_all(:timesheet, timesheet, inc: [version: 1])
-      |> save()
+      |> Repo.transact()
+      |> case do
+        {:ok, %{timesheet: {1, [timesheet]}}} -> Events.publish(timesheet)
+        {:error, _step, changeset, _changes} -> {:error, changeset}
+      end
     else
       :ok
     end
@@ -70,12 +78,4 @@ defmodule Matara.Timesheets.Lines do
 
   defp end_line(multi, open_line, at),
     do: Multi.update(multi, :ended, Line.changeset(open_line, %{ended_at: at}))
-
-  defp save(multi) do
-    case Repo.transact(multi) do
-      {:ok, %{timesheet: {1, [timesheet]}}} -> Events.publish(timesheet)
-      {:ok, %{timesheet: timesheet}} -> Events.publish(timesheet)
-      {:error, _step, changeset, _changes} -> {:error, changeset}
-    end
-  end
 end
