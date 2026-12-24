@@ -1,57 +1,58 @@
 defmodule Matara.Extensions.Workers.FireTimer do
   @moduledoc false
 
-  use Oban.Worker, queue: :default
+  use Oban.Worker, queue: :extension_timers, max_attempts: 64
 
+  alias JSONRPC.Error
   alias Matara.Extensions
-  alias Matara.Extensions.Timers
 
   require Logger
 
-  @deliveries 61
-  @seconds_between_deliveries 60
-  @answer_timeout to_timeout(minute: 1)
+  @first_waits [5, 10, 20, 40]
+  @later_wait 60
+  @answer_timeout to_timeout(second: 10)
+  @job_timeout to_timeout(second: 12)
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"identifier" => identifier}} = job) do
     case Extensions.enabled_by_identifier([identifier]) do
-      %{^identifier => enabled} ->
-        send_or_drop(job, enabled)
+      %{^identifier => true} ->
+        deliver(job)
+
+      %{^identifier => false} ->
+        {:snooze, @later_wait}
 
       _not_registered ->
         Logger.warning("A timer fired for Extension #{identifier}, which is not registered")
     end
   end
 
-  defp send_or_drop(%Oban.Job{args: args, meta: meta} = job, enabled) do
+  @impl Oban.Worker
+  def backoff(%Oban.Job{attempt: attempt}), do: Enum.at(@first_waits, attempt - 1, @later_wait)
+
+  @impl Oban.Worker
+  def timeout(_job), do: @job_timeout
+
+  defp deliver(%Oban.Job{args: args} = job) do
     %{"identifier" => identifier, "timer_id" => timer_id, "at" => at, "payload" => payload} = args
-    held = Map.get(meta, "held", 0)
+    params = %{timerId: timer_id, at: at, payload: JSON.decode!(payload)}
 
-    cond do
-      Map.get(meta, "snoozed", 0) - held >= @deliveries ->
-        Logger.warning(
-          "Dropped timer #{timer_id} of Extension #{identifier}: it was not answered in an hour"
-        )
-
-      enabled ->
-        params = %{timerId: timer_id, at: at, payload: JSON.decode!(payload)}
-        deliver(identifier, timer_id, params)
-        {:snooze, @seconds_between_deliveries}
-
-      true ->
-        hold(job, held)
+    case Extensions.request(identifier, "timer/fired", params, @answer_timeout) do
+      {:ok, _result} -> :ok
+      {:error, reason} -> not_delivered(job, reason)
     end
   end
 
-  defp hold(job, held) do
-    {:ok, _job} = Oban.update_job(job, %{meta: Map.put(job.meta, "held", held + 1)})
-    {:snooze, @seconds_between_deliveries}
+  defp not_delivered(%Oban.Job{args: args} = job, reason) do
+    if job.attempt >= job.max_attempts do
+      Logger.warning(
+        "Dropped timer #{args["timer_id"]} of Extension #{args["identifier"]}: it was not answered in an hour"
+      )
+    end
+
+    {:error, cause(reason)}
   end
 
-  defp deliver(identifier, timer_id, params) do
-    Extensions.request_in_background(identifier, "timer/fired", params, @answer_timeout, fn
-      {:ok, _result} -> Timers.cancel(identifier, timer_id)
-      {:error, _reason} -> :ok
-    end)
-  end
+  defp cause(%Error{code: code}), do: {:answered_with_error, code}
+  defp cause(reason), do: reason
 end

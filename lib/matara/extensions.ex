@@ -10,7 +10,6 @@ defmodule Matara.Extensions do
   alias Matara.Extensions.ConnectionManager
   alias Matara.Extensions.Extension
   alias Matara.Extensions.Health
-  alias Matara.Extensions.Supervisor, as: ExtensionsSupervisor
   alias Matara.Extensions.Timers
   alias Matara.Page
   alias Matara.Repo
@@ -166,22 +165,6 @@ defmodule Matara.Extensions do
   def request(identifier, method, params, timeout, connection_manager \\ ConnectionManager) do
     with {:ok, connection} <- connection(connection_manager, identifier),
          do: Connection.request(connection, method, params, timeout)
-  end
-
-  def request_in_background(
-        identifier,
-        method,
-        params,
-        timeout,
-        answered,
-        connection_manager \\ ConnectionManager
-      ) do
-    with {:ok, connection} <- connection(connection_manager, identifier),
-         {:ok, _task} <-
-           Task.Supervisor.start_child(ExtensionsSupervisor.tasks(connection_manager), fn ->
-             answered.(Connection.request(connection, method, params, timeout))
-           end),
-         do: :ok
   end
 
   def notify(identifier, method, params, connection_manager \\ ConnectionManager) do

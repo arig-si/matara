@@ -279,8 +279,9 @@ Rules:
 
 - Matara sends `timer/fired` at `at` or up to a minute after it, never before. A time already past fires at once.
 - It goes only to the Extension that created the timer. It is not an Extension Hook and is not named in `hooks`.
-- The Extension answers within 60 seconds, so it MAY do its work before it answers.
-- A result ends the timer. A minute after sending it, Matara sends it again if it has no result: the Extension was not connected, answered with an error or did not answer. It does so each minute for an hour, then drops the timer and logs that. A timer may therefore arrive late, and may arrive more than once.
+- Matara waits 10 seconds for the answer, so the Extension MAY do its work before it answers. A later answer is ignored.
+- A result ends the timer. When there is none, because the Extension is not connected, answers with an error or does not answer in time, Matara sends the timer again: after 5, 10, 20 and 40 seconds, then each minute, for an hour. It then drops the timer and logs that. A timer may therefore arrive late, and may arrive more than once.
+- The waits start when a send has failed. An Extension that does not answer adds up to 10 seconds to each, so the last send then comes about an hour and ten minutes after the first.
 - Destroying a Workbench cancels no timer. Deleting an Extension drops its timers. One created at the very moment of the deletion may survive until its `at`; Matara then drops it without sending it.
 
 ### `timer/cancel`
@@ -292,7 +293,7 @@ Rules:
 | Result | `{}` |
 | Errors | "Unknown timer" |
 
-A timer that the Extension has not answered yet can be cancelled, also while Matara is sending it again.
+A timer that the Extension has not answered yet can be cancelled, also while Matara is sending it or waiting to send it again.
 "Unknown timer" answers a timer that was answered, dropped or cancelled, never existed or belongs to another Extension.
 
 ## Health
