@@ -153,16 +153,6 @@ defmodule MataraWeb.Volt.GanttMathTest do
       assert ["Wed, Dec 2", "Thu, Dec 3"] = Enum.map(days, & &1["label"])
     end
 
-    test "goes down to seconds when a minute is wide", ctx do
-      tasks = [task("a", 0, 0.5)]
-
-      assert %{"ticks" => ticks, "now" => %{"label" => "10:00:20"}} =
-               layout(ctx, tasks, slot_minutes: 0.25, now: 1 / 3)
-
-      assert ["10:00:00", "10:00:15"] = Enum.map(ticks, & &1["label"])
-      assert %{"now" => %{"label" => "10:00"}} = layout(ctx, tasks, now: 1 / 3)
-    end
-
     test "draws the rows of a lane under it, one level deeper", ctx do
       lanes = [
         %{id: "a", name: "A", rows: [%{id: "b", name: "B", rows: [%{id: "c", name: "C"}]}]},
@@ -239,9 +229,7 @@ defmodule MataraWeb.Volt.GanttMathTest do
 
   defp layout(ctx, tasks, opts \\ []) do
     gaps = for {from, to} <- Keyword.get(opts, :gaps, []), do: gap(from, to)
-    lanes = Keyword.get(opts, :lanes, lanes(tasks))
-    now = opts[:now] && iso(opts[:now])
-    call(ctx, "layout", [lanes, tasks, now, gaps, Keyword.get(opts, :slot_minutes, 5)])
+    call(ctx, "layout", [Keyword.get(opts, :lanes, lanes(tasks)), tasks, nil, gaps])
   end
 
   defp call(ctx, name, args) do

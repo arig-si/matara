@@ -4,8 +4,8 @@ interface RunItem {
   title: string
   station: string
   created: string
-  accepted?: string
-  turns: [start: string, end?: string][]
+  accepted: string
+  turns: [start: string, end: string][]
   sent?: RunItem[]
 }
 
@@ -18,115 +18,125 @@ const lane = (item: RunItem): GanttLane => ({
   rows: item.sent?.map(lane),
 })
 
-const bars = (item: RunItem, now = ''): GanttTask[] => [
-  {
-    id: item.title,
-    laneId: item.title,
-    name: item.title,
-    start: at(item.created),
-    end: at(item.accepted ?? now),
-    status: item.accepted ? 'done' : 'doing',
-    segments: item.turns.map(([start, end = now]) => ({ kind: 'working', start: at(start), end: at(end) })),
-  },
+function bar(item: RunItem, now: string): GanttTask {
+  const base = { id: item.title, laneId: item.title, name: item.title, start: at(item.created) }
+  if (item.created > now) return { ...base, end: at(item.accepted), status: 'todo' }
+
+  const open = item.accepted > now
+  const end = open ? now : item.accepted
+  return {
+    ...base,
+    end: at(end),
+    status: open ? 'doing' : 'done',
+    segments: item.turns
+      .filter(([start]) => start < end)
+      .map(([start, stop]) => ({ kind: 'working', start: at(start), end: at(stop < end ? stop : end) })),
+  }
+}
+
+const bars = (item: RunItem, now: string): GanttTask[] => [
+  bar(item, now),
   ...(item.sent ?? []).flatMap((sent) => bars(sent, now)),
 ]
+
+const run = (item: RunItem, now: string) => ({ lanes: [lane(item)], tasks: bars(item, now), now: at(now) })
 
 const threePostcards: RunItem = {
   title: 'Three postcards, in English and in French',
   station: 'Editor',
-  created: '17:56:53.606',
-  accepted: '17:58:59.807',
+  created: '09:00:00',
+  accepted: '11:06:12',
   turns: [
-    ['17:56:56.106', '17:57:06.637'],
-    ['17:57:10.390', '17:57:15.823'],
-    ['17:57:15.827', '17:57:23.919'],
-    ['17:57:23.923', '17:57:31.295'],
-    ['17:57:31.299', '17:57:36.647'],
-    ['17:57:36.649', '17:57:43.656'],
-    ['17:57:43.660', '17:57:46.556'],
-    ['17:57:46.558', '17:57:52.716'],
-    ['17:57:52.719', '17:57:55.966'],
-    ['17:57:57.962', '17:58:13.294'],
-    ['17:58:18.455', '17:58:21.093'],
-    ['17:58:39.818', '17:58:51.990'],
+    ['09:02:30', '09:13:01'],
+    ['09:16:47', '09:22:13'],
+    ['09:22:13', '09:30:18'],
+    ['09:30:19', '09:37:41'],
+    ['09:37:41', '09:43:02'],
+    ['09:43:02', '09:50:03'],
+    ['09:50:03', '09:52:56'],
+    ['09:52:57', '09:59:06'],
+    ['09:59:06', '10:02:21'],
+    ['10:04:21', '10:19:41'],
+    ['10:24:50', '10:27:29'],
+    ['10:46:12', '10:58:23'],
   ],
   sent: [
     {
       title: 'Postcard from Lisbon',
       station: 'Writer',
-      created: '17:57:05.372',
-      accepted: '17:57:42.672',
-      turns: [['17:57:06.860', '17:57:14.265']],
+      created: '09:11:45',
+      accepted: '09:49:03',
+      turns: [['09:13:15', '09:20:39']],
     },
     {
       title: 'Postcard from Kyoto',
       station: 'Writer',
-      created: '17:57:05.448',
-      accepted: '17:58:03.728',
-      turns: [['17:57:06.646', '17:57:13.253'], ['17:57:30.347', '17:57:35.448']],
+      created: '09:11:50',
+      accepted: '10:10:07',
+      turns: [['09:13:02', '09:19:38'], ['09:36:44', '09:41:50']],
     },
     {
       title: 'Postcard',
       station: 'Writer',
-      created: '17:57:05.515',
-      accepted: '17:57:51.767',
-      turns: [['17:57:07.883', '17:57:18.002'], ['17:57:22.947', '17:57:28.119']],
+      created: '09:11:54',
+      accepted: '09:58:09',
+      turns: [['09:14:16', '09:24:23'], ['09:29:20', '09:34:30']],
     },
     {
       title: 'Review Kyoto postcard',
       station: 'Critic',
-      created: '17:57:14.920',
-      accepted: '17:57:30.365',
-      turns: [['17:57:16.311', '17:57:26.651']],
+      created: '09:21:18',
+      accepted: '09:36:45',
+      turns: [['09:22:42', '09:33:02']],
     },
     {
       title: 'Review Lisbon postcard',
       station: 'Critic',
-      created: '17:57:23.012',
-      accepted: '17:57:42.638',
-      turns: [['17:57:25.418', '17:57:38.982']],
+      created: '09:29:24',
+      accepted: '09:49:01',
+      turns: [['09:31:48', '09:45:22']],
     },
     {
       title: 'Review Oslo postcard',
       station: 'Critic',
-      created: '17:57:35.805',
-      accepted: '17:57:51.739',
-      turns: [['17:57:37.050', '17:57:47.190']],
+      created: '09:42:11',
+      accepted: '09:58:07',
+      turns: [['09:43:26', '09:53:35']],
     },
     {
       title: 'Review reworked Kyoto postcard',
       station: 'Critic',
-      created: '17:57:42.708',
-      accepted: '17:58:03.697',
-      turns: [['17:57:43.859', '17:57:59.740']],
+      created: '09:49:06',
+      accepted: '10:10:05',
+      turns: [['09:50:15', '10:06:08']],
     },
     {
       title: 'translate all three',
       station: 'Translation lead',
-      created: '17:58:12.442',
-      accepted: '17:58:49.593',
-      turns: [['17:58:15.061', '17:58:24.887'], ['17:58:28.618', '17:58:30.978'], ['17:58:30.982', '17:58:41.156']],
+      created: '10:18:50',
+      accepted: '10:55:59',
+      turns: [['10:21:27', '10:31:16'], ['10:35:00', '10:37:22'], ['10:37:22', '10:47:33']],
       sent: [
         {
           title: 'Translate Lisbon postcard into French',
           station: 'Translator',
-          created: '17:58:23.978',
-          accepted: '17:58:36.042',
-          turns: [['17:58:25.181', '17:58:31.656']],
+          created: '10:30:22',
+          accepted: '10:42:26',
+          turns: [['10:31:34', '10:38:03']],
         },
         {
           title: 'Translate Kyoto postcard into French',
           station: 'Translator',
-          created: '17:58:24.014',
-          accepted: '17:58:36.075',
-          turns: [['17:58:25.317', '17:58:31.319']],
+          created: '10:30:24',
+          accepted: '10:42:28',
+          turns: [['10:31:42', '10:37:42']],
         },
         {
           title: 'Translate Oslo postcard into French',
           station: 'Translator',
-          created: '17:58:24.049',
-          accepted: '17:58:36.108',
-          turns: [['17:58:25.317', '17:58:33.513']],
+          created: '10:30:26',
+          accepted: '10:42:30',
+          turns: [['10:31:42', '10:39:54']],
         },
       ],
     },
@@ -136,95 +146,104 @@ const threePostcards: RunItem = {
 const sixPostcards: RunItem = {
   title: 'Six postcards, each reviewed',
   station: 'Editor',
-  created: '18:14:10.827',
+  created: '09:00:00',
+  accepted: '10:41:50',
   turns: [
-    ['18:14:12.183', '18:14:24.523'],
-    ['18:14:27.856', '18:14:30.376'],
-    ['18:14:30.379', '18:14:42.368'],
-    ['18:14:46.655', '18:14:50.262'],
-    ['18:14:50.268'],
+    ['09:01:21', '09:13:41'],
+    ['09:17:01', '09:19:32'],
+    ['09:19:33', '09:31:32'],
+    ['09:35:49', '09:39:26'],
+    ['09:39:26', '09:48:20'],
+    ['09:48:20', '10:09:19'],
+    ['10:09:19', '10:24:04'],
   ],
   sent: [
     {
       title: 'Postcard from Lisbon',
       station: 'Writer',
-      created: '18:14:22.933',
-      turns: [['18:14:24.247', '18:14:32.137']],
+      created: '09:12:06',
+      accepted: '09:58:12',
+      turns: [['09:13:25', '09:21:18']],
     },
     {
       title: 'Postcard from Kyoto',
       station: 'Writer',
-      created: '18:14:23.003',
-      turns: [['18:14:24.402', '18:14:31.533']],
+      created: '09:12:10',
+      accepted: '09:47:13',
+      turns: [['09:13:34', '09:20:42']],
     },
     {
       title: 'Postcard from Oslo',
       station: 'Writer',
-      created: '18:14:23.069',
-      turns: [['18:14:24.615', '18:14:30.862']],
+      created: '09:12:14',
+      accepted: '10:02:56',
+      turns: [['09:13:47', '09:20:02']],
     },
     {
       title: 'Postcard from Lima',
       station: 'Writer',
-      created: '18:14:23.100',
-      turns: [['18:14:24.426', '18:14:31.194']],
+      created: '09:12:16',
+      accepted: '10:08:17',
+      turns: [['09:13:35', '09:20:21']],
     },
     {
       title: 'Postcard from Cairo',
       station: 'Writer',
-      created: '18:14:23.140',
-      turns: [['18:14:24.410', '18:14:32.111']],
+      created: '09:12:18',
+      accepted: '10:05:45',
+      turns: [['09:13:34', '09:21:17']],
     },
     {
       title: 'Postcard from Hanoi',
       station: 'Writer',
-      created: '18:14:23.211',
-      turns: [['18:14:25.831', '18:14:33.401']],
+      created: '09:12:22',
+      accepted: '10:15:36',
+      turns: [['09:15:00', '09:22:34']],
     },
     {
       title: 'Review postcard from Lisbon',
       station: 'Critic',
-      created: '18:14:41.144',
-      turns: [['18:14:42.440']],
+      created: '09:30:18',
+      accepted: '09:52:37',
+      turns: [['09:31:36', '09:42:22']],
     },
     {
       title: 'Review postcard from Kyoto',
       station: 'Critic',
-      created: '18:14:41.180',
-      turns: [['18:14:42.717']],
+      created: '09:30:21',
+      accepted: '09:44:56',
+      turns: [['09:31:53', '09:40:44']],
     },
     {
       title: 'Review postcard from Oslo',
       station: 'Critic',
-      created: '18:14:41.260',
-      turns: [['18:14:43.750']],
+      created: '09:30:25',
+      accepted: '09:58:13',
+      turns: [['09:32:55', '09:42:11']],
     },
     {
       title: 'Review postcard from Lima',
       station: 'Critic',
-      created: '18:14:41.286',
-      turns: [['18:14:43.887']],
+      created: '09:30:27',
+      accepted: '10:05:47',
+      turns: [['09:33:03', '09:43:42']],
     },
     {
       title: 'Review postcard from Cairo',
       station: 'Critic',
-      created: '18:14:41.328',
-      turns: [['18:14:43.987']],
+      created: '09:30:30',
+      accepted: '10:02:57',
+      turns: [['09:33:09', '09:42:42']],
     },
     {
       title: 'Review postcard from Hanoi',
       station: 'Critic',
-      created: '18:14:41.363',
-      turns: [],
+      created: '09:30:32',
+      accepted: '10:13:56',
+      turns: [['09:46:10', '09:58:00']],
     },
   ],
 }
 
-export const endedLanes = [lane(threePostcards)]
-export const endedTasks = bars(threePostcards)
-
-const stoppedAt = '18:14:50.827'
-
-export const runningNow = at(stoppedAt)
-export const runningLanes = [lane(sixPostcards)]
-export const runningTasks = bars(sixPostcards, stoppedAt)
+export const threePostcardsRun = run(threePostcards, '10:00:00')
+export const sixPostcardsRun = run(sixPostcards, '09:40:00')

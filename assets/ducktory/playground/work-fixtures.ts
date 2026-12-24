@@ -17,6 +17,7 @@ export const workTasks: GanttTask[] = [
     name: 'Reopen the pond',
     start: '2026-12-16T21:40:05',
     end: '2026-12-17T08:19:30',
+    status: 'doing',
     segments: [
       { kind: 'working', start: '2026-12-16T21:40:05', end: '2026-12-16T21:43:12' },
       { kind: 'working', start: '2026-12-17T08:12:00', end: '2026-12-17T08:19:30' },
@@ -28,6 +29,7 @@ export const workTasks: GanttTask[] = [
     name: 'Survey the pond bed',
     start: '2026-12-16T21:43:12',
     end: '2026-12-16T21:52:00',
+    status: 'done',
     segments: [{ kind: 'working', start: '2026-12-16T21:43:12', end: '2026-12-16T21:52:00' }],
   },
   {
@@ -36,6 +38,7 @@ export const workTasks: GanttTask[] = [
     name: 'Replace the torn liner',
     start: '2026-12-16T21:45:30',
     end: '2026-12-17T08:19:30',
+    status: 'doing',
     segments: [
       { kind: 'working', start: '2026-12-16T21:45:30', end: '2026-12-16T21:58:40' },
       { kind: 'working', start: '2026-12-17T08:12:00', end: '2026-12-17T08:19:30' },
@@ -46,11 +49,10 @@ export const workTasks: GanttTask[] = [
     laneId: 'pump',
     name: 'Order a new pump',
     start: '2026-12-16T21:46:00',
-    end: '2026-12-16T21:49:20',
+    end: '2026-12-17T08:19:30',
+    status: 'doing',
     segments: [
       { kind: 'working', start: '2026-12-16T21:46:00', end: '2026-12-16T21:49:20' },
-      { kind: 'on-hold', start: '2026-12-16T21:49:20', end: '2026-12-16T21:58:40' },
-      { kind: 'on-hold', start: '2026-12-17T08:12:00', end: '2026-12-17T08:19:30' },
     ],
   },
   {
@@ -59,9 +61,12 @@ export const workTasks: GanttTask[] = [
     name: 'Paint the opening signs',
     start: '2026-12-17T08:13:10',
     end: '2026-12-17T08:19:30',
+    status: 'doing',
     segments: [{ kind: 'working', start: '2026-12-17T08:13:10', end: '2026-12-17T08:19:30' }],
   },
 ]
+
+export const endedWorkTasks: GanttTask[] = workTasks.map((task) => ({ ...task, status: 'done' }))
 
 export const workGaps: GanttGap[] = [
   { start: '2026-12-16T21:58:40', end: '2026-12-17T08:12:00', reason: 'paused, out of budget' },
