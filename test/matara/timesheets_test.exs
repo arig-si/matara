@@ -34,7 +34,7 @@ defmodule Matara.TimesheetsTest do
         do: {line.kind, line.started_at, line.ended_at, line.reason}
   end
 
-  test "a Turn is open until it ends", %{order: order, timesheet: timesheet} do
+  test "a Turn is open until it ends", %{timesheet: timesheet} do
     assert :ok = Timesheets.turn_started(@system, timesheet, @t1)
     assert lines(timesheet) == [{:turn, @t1, nil, nil}]
 
@@ -43,14 +43,13 @@ defmodule Matara.TimesheetsTest do
     assert lines(timesheet) == [{:turn, @t1, @t2, nil}]
   end
 
-  test "a Turn that starts ends the one still open", %{order: order, timesheet: timesheet} do
+  test "a Turn that starts ends the one still open", %{timesheet: timesheet} do
     :ok = Timesheets.turn_started(@system, timesheet, @t1)
     :ok = Timesheets.turn_started(@system, timesheet, @t2)
     assert lines(timesheet) == [{:turn, @t1, @t2, nil}, {:turn, @t2, nil, nil}]
   end
 
   test "a wait goes on while its reason stays, and a new reason starts a new wait", %{
-    order: order,
     timesheet: timesheet
   } do
     :ok = Timesheets.workbench_wait_started(@system, timesheet, "full", @t1)
@@ -66,7 +65,7 @@ defmodule Matara.TimesheetsTest do
            ]
   end
 
-  test "a Turn and a wait do not end each other", %{order: order, timesheet: timesheet} do
+  test "a Turn and a wait do not end each other", %{timesheet: timesheet} do
     :ok = Timesheets.workbench_wait_started(@system, timesheet, "full", @t1)
     :ok = Timesheets.turn_started(@system, timesheet, @t2)
     :ok = Timesheets.workbench_wait_ended(@system, timesheet, @t3)
@@ -151,10 +150,7 @@ defmodule Matara.TimesheetsTest do
     assert bare |> Timesheets.preload() |> Enum.flat_map(& &1.lines) |> length() == 1
   end
 
-  test "a Line that started earlier comes first, whenever it was written", %{
-    order: order,
-    timesheet: timesheet
-  } do
+  test "a Line that started earlier comes first, whenever it was written", %{timesheet: timesheet} do
     :ok = Timesheets.turn_started(@system, timesheet, @t2)
     :ok = Timesheets.workbench_wait_started(@system, timesheet, "full", @t1)
     assert lines(timesheet) == [{:workbench_wait, @t1, nil, "full"}, {:turn, @t2, nil, nil}]
