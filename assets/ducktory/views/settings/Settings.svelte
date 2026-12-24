@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { Element } from './ExtensionContent.svelte'
+  import type { Element } from '../../components/UiFragment.svelte'
 
   export interface ExtensionCard {
     identifier: string
@@ -10,7 +10,7 @@
 
 <script lang="ts">
   import { Alert, Card, EmptyState, Page, PageHeader, SecondaryText } from '../../design-system'
-  import ExtensionContent from './ExtensionContent.svelte'
+  import UiFragment from '../../components/UiFragment.svelte'
 
   let { cards, failed = false }: { cards: ExtensionCard[] | false | null; failed?: boolean } = $props()
 </script>
@@ -30,7 +30,7 @@
     {#each cards as card (card.identifier)}
       <Card title={card.title} data-extension={card.identifier}>
         {#if card.content}
-          <ExtensionContent content={card.content} />
+          <UiFragment fragment={card.content} />
         {:else}
           <Alert tone="warning">This Extension's settings could not be shown</Alert>
         {/if}

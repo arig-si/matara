@@ -14,9 +14,9 @@
 </script>
 
 <script lang="ts">
-  import { Badge, BlockStack, ButtonLink, Fact as FactView, Facts, SecondaryText } from '../../design-system'
+  import { Badge, BlockStack, ButtonLink, Fact as FactView, Facts, SecondaryText } from '../design-system'
 
-  let { content }: { content: Element } = $props()
+  let { fragment }: { fragment: Element } = $props()
 
   const badges = { neutral: 'neutral', success: 'success', warning: 'warning', danger: 'destructive' } as const
 </script>
@@ -45,4 +45,4 @@
   {/if}
 {/snippet}
 
-<BlockStack align="start">{@render draw(content)}</BlockStack>
+<BlockStack align="start">{@render draw(fragment)}</BlockStack>

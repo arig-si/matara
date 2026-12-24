@@ -37,6 +37,10 @@ The new UI is built from Svelte components under `assets/ducktory/`, organized b
 
 Sections that only make sense for this product, such as a state badge with its state-to-colour map or a revision picker, stay out of the design system. They live beside the view that uses them under `views/<page>/`, and move to `views/shared/` when a second page needs one.
 
+## Components shared across views
+
+A component that draws a product concept and can appear on any page, such as `UiFragment`, is neither a view nor part of the design system. It lives in `components/`. It is built from design system components, as a view is, takes its data as props and knows nothing about the page it is on or about LiveView.
+
 ## Folders
 
 ```
@@ -50,6 +54,7 @@ assets/ducktory/
     organisms/<name>/
     templates/<name>/
     index.ts          public entry
+  components/         product components any view may use
   views/
     shared/
     <page>/
