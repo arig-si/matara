@@ -2,6 +2,7 @@ defmodule Matara.Work.Partition do
   @moduledoc false
   use Agent
 
+  alias Matara.Environment
   alias Matara.EventStore
 
   @partition "work"
@@ -16,7 +17,11 @@ defmodule Matara.Work.Partition do
     )
   end
 
-  def id, do: Agent.get(__MODULE__, & &1)
+  def id do
+    if Environment.sandbox?(),
+      do: EventStore.sandbox_partition(@partition).id,
+      else: Agent.get(__MODULE__, & &1)
+  end
 
   def name, do: @partition
 end

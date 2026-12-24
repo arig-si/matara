@@ -59,7 +59,9 @@ defmodule Matara.Work.UseCases.InboxTest do
       | name: "work_item_inbox_#{System.unique_integer([:positive])}"
     }
 
-    start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]))
+    start_supervised!(
+      EventStore.subscriber_spec(EventStore.in_sandbox(projection), callers: [self()])
+    )
 
     %{
       member: member,
@@ -74,7 +76,14 @@ defmodule Matara.Work.UseCases.InboxTest do
 
   defp settle(ctx) do
     {:ok, events} = EventStore.read(ctx.stream)
-    :ok = EventStore.await_subscriber(ctx.projection, ctx.stream, length(events))
+
+    :ok =
+      EventStore.await_subscriber(
+        EventStore.in_sandbox(ctx.projection),
+        ctx.stream,
+        length(events)
+      )
+
     length(events)
   end
 
@@ -129,10 +138,18 @@ defmodule Matara.Work.UseCases.InboxTest do
     {:ok, %{entries: [first, second]}} = Work.list_unread_entries(ctx.supplier, ctx.root)
     {:ok, _} = Work.mark_entries_read(ctx.supplier, ctx.root, first.position)
 
-    :ok = stop_supervised!({EventStore, ctx.projection.partition, ctx.projection.name})
+    :ok =
+      stop_supervised!(
+        {EventStore, EventStore.in_sandbox(ctx.projection).partition, ctx.projection.name}
+      )
+
     Repo.delete_all(Views.WorkItemInboxEntry)
     Repo.update_all(where(Subscription, name: ^ctx.projection.name), set: [last_seen: 0])
-    start_supervised!(EventStore.subscriber_spec(ctx.projection, callers: [self()]))
+
+    start_supervised!(
+      EventStore.subscriber_spec(EventStore.in_sandbox(ctx.projection), callers: [self()])
+    )
+
     settle(ctx)
 
     assert {:ok, %{entries: [^second], pending: 0}} =

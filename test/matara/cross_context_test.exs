@@ -407,7 +407,9 @@ defmodule Matara.CrossContextTest do
       | name: "work_order_history_#{System.unique_integer([:positive])}"
     }
 
-    start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]))
+    start_supervised!(
+      EventStore.subscriber_spec(EventStore.in_sandbox(projection), callers: [self()])
+    )
 
     %{
       owner: owner,
@@ -429,7 +431,11 @@ defmodule Matara.CrossContextTest do
         {:ok, [_ | _] = events} <- [EventStore.read(stream)],
         do:
           true =
-            EventStore.await_subscriber(ctx.projection, stream, length(events)) in [
+            EventStore.await_subscriber(
+              EventStore.in_sandbox(ctx.projection),
+              stream,
+              length(events)
+            ) in [
               :ok,
               {:error, :event_not_found}
             ]

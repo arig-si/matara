@@ -93,7 +93,9 @@ defmodule Matara.ExecutionFixtures do
     start_supervised!({Matara.Execution.Supervisor, options})
 
     port = ScriptedWorkbenchProvider.start_server!()
-    provider = workbench_provider_fixture(@owner, %{name: "home"})
+
+    provider =
+      workbench_provider_fixture(@owner, %{name: "home-#{System.unique_integer([:positive])}"})
 
     {:ok, token} =
       WorkbenchProviders.create_workbench_provider_token(@owner, provider, %{"name" => "t"})
