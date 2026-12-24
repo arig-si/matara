@@ -53,6 +53,15 @@ defmodule Matara.Extensions.StorageTest do
     assert get("app") == {:ok, %{value: "second", secret: false}}
   end
 
+  test "setting a key again keeps when it was created" do
+    set("app", 1)
+    %{inserted_at: inserted_at, updated_at: updated_at} = Repo.one!(StorageEntry)
+    set("app", 2)
+
+    assert %{inserted_at: ^inserted_at} = entry = Repo.one!(StorageEntry)
+    assert DateTime.after?(entry.updated_at, updated_at)
+  end
+
   test "stores the value encrypted" do
     set("app", "plain-value")
 
@@ -131,6 +140,7 @@ defmodule Matara.Extensions.StorageTest do
           key: "key-#{number}",
           secret: false,
           ciphertext: "unread",
+          inserted_at: DateTime.utc_now(),
           updated_at: DateTime.utc_now()
         }
       end

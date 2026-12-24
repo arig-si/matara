@@ -121,7 +121,7 @@ defmodule Matara.Extensions.Storage do
     ]
 
     changeset
-    |> change(ciphertext: ciphertext, updated_at: DateTime.utc_now())
+    |> change(ciphertext: ciphertext)
     |> Repo.insert(options ++ @private_query)
   end
 

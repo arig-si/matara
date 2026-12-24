@@ -11,7 +11,8 @@ defmodule Matara.Repo.Migrations.CreateExtensionStorageEntries do
       add :key, :text, null: false, collation: "C"
       add :secret, :boolean, null: false
       add :ciphertext, :binary, null: false
-      add :updated_at, :utc_datetime_usec, null: false
+
+      timestamps(type: :utc_datetime_usec)
     end
 
     create unique_index(:extension_storage_entries, [:extension_identifier, :key])

@@ -17,8 +17,9 @@ defmodule Matara.Extensions.StorageEntry do
     field :key, :string
     field :secret, :boolean, default: false
     field :ciphertext, :binary, redact: true
-    field :updated_at, :utc_datetime_usec
     field :value, :any, virtual: true, redact: true
+
+    timestamps(type: :utc_datetime_usec)
   end
 
   open_api_property(
