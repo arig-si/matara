@@ -22,9 +22,9 @@ defmodule EventSourcing.ProjectionTest do
     )
     """)
 
-    {:ok, partition_id} = create_partition("projection-test")
-    {:ok, other_id} = create_partition("projection-test-other")
-    %{opts: [partition_id: partition_id], other_opts: [partition_id: other_id]}
+    :ok = create_partition("projection-test")
+    :ok = create_partition("projection-test-other")
+    %{opts: [partition: "projection-test"], other_opts: [partition: "projection-test-other"]}
   end
 
   defp projection_spec(projection, opts \\ []) do

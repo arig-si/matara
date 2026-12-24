@@ -179,7 +179,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   def append(id, action, texts, opts) do
     opts =
       Keyword.merge(opts,
-        partition_id: Partition.id(),
+        partition: Partition.name(),
         stream_type: "work_order",
         attempts: 3,
         projections: [&Text.insert(&1, &2, texts)]

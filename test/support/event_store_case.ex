@@ -5,7 +5,7 @@ defmodule EventStoreCase do
   using do
     quote do
       import Ecto.Query
-      import EventStoreCase
+      import Matara.DataCase, only: [create_partition: 1]
 
       alias Matara.EventStore
       alias Matara.Repo
@@ -16,11 +16,5 @@ defmodule EventStoreCase do
     Matara.DataCase.setup_sandbox(tags)
     id = System.unique_integer([:positive, :monotonic])
     %{stream: "#{inspect(tags.module)}.#{tags.test}##{id}"}
-  end
-
-  def create_partition(partition) do
-    {:ok, partition_id} = Matara.EventStore.create_partition(partition)
-    :ok = EventSourcing.Sandbox.create_partitions(Matara.Repo, [partition])
-    {:ok, partition_id}
   end
 end

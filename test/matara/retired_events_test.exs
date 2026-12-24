@@ -41,7 +41,7 @@ defmodule Matara.RetiredEventsTest do
     {:ok, events} = EventStore.read(stream)
 
     event = %EventData{event_type: type, data: %{}}
-    multi = Streams.append(stream, length(events), [event], partition_id: Partition.id())
+    multi = Streams.append(stream, length(events), [event], partition: Partition.name())
     {:ok, _} = Repo.transaction(multi)
 
     length(events) + 1

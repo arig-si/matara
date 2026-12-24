@@ -46,13 +46,14 @@ defmodule Matara.DataCase do
     pid = Sandbox.start_owner!(Matara.Repo, shared: not tags[:async])
     on_exit(fn -> Sandbox.stop_owner(pid) end)
 
-    EventSandbox.create_partitions(Matara.Repo, [
-      Matara.Work.Partition.name(),
-      Matara.Runtime.Partition.name()
-    ])
+    for partition <- [Matara.Work.Partition.name(), Matara.Runtime.Partition.name()],
+        do: create_partition(partition)
 
     :ok
   end
+
+  def create_partition(partition),
+    do: Matara.EventStore.create_partition(EventSandbox.partition(Matara.Repo, partition))
 
   @doc """
   A helper that transforms changeset errors into a map of messages.

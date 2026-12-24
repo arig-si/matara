@@ -1,17 +1,21 @@
 defmodule EventSourcing.StreamsTest do
   use EventStoreCase, async: true
 
+  import Ecto.Query
+
   alias EventSourcing.EventData
+  alias EventSourcing.Sandbox
+  alias EventSourcing.Stream, as: StoredStream
   alias EventSourcing.Streams
 
   defp billing do
-    {:ok, partition_id} = create_partition("billing")
-    [partition_id: partition_id]
+    :ok = create_partition("billing")
+    [partition: "billing"]
   end
 
   defp inventory do
-    {:ok, partition_id} = create_partition("inventory")
-    [partition_id: partition_id]
+    :ok = create_partition("inventory")
+    [partition: "inventory"]
   end
 
   defp event(n), do: %EventData{event_type: "test.happened", data: %{"n" => n}}
@@ -22,10 +26,8 @@ defmodule EventSourcing.StreamsTest do
 
   defp read(stream_name), do: Streams.read(Repo, stream_name, 0, 1000)
 
-  defp read_partition(partition) do
-    {:ok, partition_id} = Streams.partition_id(Repo, partition)
-    Streams.read_partition(Repo, partition_id, 0, 1000)
-  end
+  defp partition_stream(partition),
+    do: StoredStream.partition_name(Sandbox.partition(Repo, partition))
 
   defp numbers(stream_name) do
     {:ok, events} = read(stream_name)
@@ -53,32 +55,22 @@ defmodule EventSourcing.StreamsTest do
       {:ok, _} = append("stock-1", 0, [event(3)], inventory())
       {:ok, _} = append("order-2", 0, [event(4)])
 
-      billing = read_partition("billing")
+      {:ok, billing} = read(partition_stream("billing"))
       assert Enum.map(billing, & &1.event_number) == [1, 2, 3]
 
       assert Enum.map(billing, &{&1.stream_name, &1.stream_version}) ==
                [{"order-1", 1}, {"order-1", 2}, {"order-2", 1}]
 
-      assert [%{event_number: 1, data: %{"n" => 3}}] = read_partition("inventory")
+      assert {:ok, [%{event_number: 1, data: %{"n" => 3}}]} =
+               read(partition_stream("inventory"))
     end
 
-    test "leaves the shared partition's row alone in the SQL sandbox" do
-      opts = billing()
-      {:ok, _} = append("order-1", 0, events(1..2), opts)
+    test "leaves the shared partition alone in the SQL sandbox" do
+      :ok = Streams.create_partition(Repo, "billing")
+      {:ok, _} = append("order-1", 0, [event(1)])
 
-      assert Streams.partition_version(Repo, opts[:partition_id]) == 0
-      assert length(read_partition("billing")) == 2
-    end
-
-    test "refuses a partition the test's setup did not create" do
-      {:ok, partition_id} = Streams.create_partition(Repo, "unprepared")
-
-      for use_partition <- [
-            fn -> append("order-1", 0, [event(1)], partition_id: partition_id) end,
-            fn -> Streams.partition_id(Repo, "unprepared") end
-          ] do
-        assert_raise RuntimeError, ~r/create_partitions\/2 in its setup/, use_partition
-      end
+      assert {:ok, []} = read("$all:billing")
+      assert {:ok, [_event]} = read(partition_stream("billing"))
     end
 
     test "keeps a stream in the partition it was created in" do
@@ -120,9 +112,20 @@ defmodule EventSourcing.StreamsTest do
       assert %DateTime{} = recorded.created_at
     end
 
-    test "returns the partition's id on every create" do
-      assert billing() == billing()
-      assert billing() != inventory()
+    test "creates a partition once" do
+      billing()
+      billing()
+
+      assert Repo.aggregate(
+               where(StoredStream, stream_name: ^partition_stream("billing")),
+               :count
+             ) == 1
+    end
+
+    test "refuses to create a stream in a partition that does not exist" do
+      assert_raise Postgrex.Error, ~r/partition_rows_have_no_partition/, fn ->
+        append("order-1", 0, [event(1)], partition: "missing")
+      end
     end
 
     test "requires a partition and refuses to append to one" do
