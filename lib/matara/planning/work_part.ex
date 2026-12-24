@@ -13,7 +13,7 @@ defmodule Matara.Planning.WorkPart do
   @ended_states [:done, :cancelled]
   @states @open_states ++ @ended_states
 
-  schema "work_parts" do
+  schema "planning_work_parts" do
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
     field :key, :string
     field :title, :string
@@ -47,7 +47,7 @@ defmodule Matara.Planning.WorkPart do
     |> Text.validate(:title, 1_000, :nonempty_string)
     |> validate_change(:depends_on, &validate_keys/2)
     |> put_times(now)
-    |> unique_constraint(:key, name: :work_parts_work_item_id_key_index)
+    |> unique_constraint(:key, name: :planning_work_parts_work_item_id_key_index)
   end
 
   def check_dependencies(work_parts) do

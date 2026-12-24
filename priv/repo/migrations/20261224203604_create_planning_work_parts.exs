@@ -1,8 +1,8 @@
-defmodule Matara.Repo.Migrations.CreateWorkParts do
+defmodule Matara.Repo.Migrations.CreatePlanningWorkParts do
   use Ecto.Migration
 
   def change do
-    create table(:work_parts) do
+    create table(:planning_work_parts) do
       add :work_item_id, :uuid, null: false
       add :key, :string, null: false
       add :title, :text, null: false
@@ -14,6 +14,6 @@ defmodule Matara.Repo.Migrations.CreateWorkParts do
       timestamps(type: :utc_datetime)
     end
 
-    create unique_index(:work_parts, [:work_item_id, :key])
+    create unique_index(:planning_work_parts, [:work_item_id, :key])
   end
 end
