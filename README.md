@@ -1,6 +1,6 @@
 # Matara
 
-> Looking to install and use Matara? Start at the [quickstart](https://arig-si.github.io/getting-started/quickstart/). This repository is one of Matara's components; the `matara` command downloads and runs it for you.
+> Want to run Matara locally? Use [Matara CE](https://github.com/arig-si/matara-ce). This repository is one of Matara's components; the `matara` command is its client.
 
 > Found a bug or have an idea for this component? Open an issue in [arig-si/matara-ce](https://github.com/arig-si/matara-ce/issues). This repository does not take issues; report security problems privately through its Security tab.
 
@@ -9,39 +9,22 @@ Integrating with Matara? See [APIs](#apis). Developing Matara? [Use Docker Compo
 Matara coordinates work across agents. You submit a brief and budget, then
 follow assignments, Asks, spending, and results in the web interface.
 This repository provides Matara's coordination engine, web interface, and APIs.
-The Matara CLI can start a Docker stack with Matara and a runtime that launches
-workers.
 
 ## Setup
 
-### Start the full stack with the Matara CLI
+### Run Matara with Matara CE
 
-This is the recommended way to run Matara. Follow the [quickstart](https://arig-si.github.io/getting-started/quickstart/) to install the CLI and start the stack.
-
-With the CLI installed, you also need Docker and Docker Compose 2.24 or
-newer. Start Docker and run the following commands with your own Floor
-directory and brief. The stack uses its configured `matarunner` release image
-by default. Set `runtime.docker.image` in the Floor's `floor.yaml` to select a
-custom Station image for that Revision. Use Linux on the release image's
-architecture with Debian-stable-compatible glibc and its loader, libstdc++
-and libgcc, an executable `/bin/sh`, Git on the image's PATH, and writable
-`/tmp`. Debian stable slim with Git is a baseline. HTTPS connections that
-use the Station image's trust store also need trusted CA roots. Matara
-supplies the Runner and its harness adapters from the installed release. A
-definitive launch image rejection raises a Blocker on the Work Item with a reason
-and a Retry action.
+This is the recommended way to run Matara locally. In a checkout of
+[Matara CE](https://github.com/arig-si/matara-ce), after `mise install`:
 
 ```sh
-matara docker up
-matara floor load ./my-floor --make-default
-matara wo create ./brief.md --floor my-floor --budget 5
+task setup
+task login -- claude
+task up
 ```
 
-Use the address and password file printed by `matara docker up` to open the
-web interface. If your Station uses the stack's model proxy, sign in with
-`matara docker login claude` or `matara docker login codex` before submitting
-the brief. The stack publishes Matara on loopback and gives runners
-`http://matara:4000` on its Docker network.
+Its [development stack](https://github.com/arig-si/matara-ce#development-stack)
+section says how to load a Floor with the `matara` command.
 
 ### Declare an MCP server for a Station
 
@@ -250,7 +233,7 @@ Use `bin/first-owner EMAIL` after the database is ready.
 | `PHX_HOST` | Hostname or IP used in public links, including File URLs and Git clone URLs shown to users. Defaults to `localhost` in Compose and `example.com` in a standalone release. |
 | `PHX_PUBLIC_PORT` | Port used in public links. Defaults to `443` for HTTPS and to `PORT` for HTTP. Set it if your proxy serves a different port. |
 | `PHX_SCHEME` | Public URL scheme. Defaults to `http` in Compose and `https` in a standalone release. Use `https` with a TLS-terminating proxy that forwards `X-Forwarded-Proto`. |
-| `MATARA_RUNNER_URL` | Matara URL reachable by runners. Used for runner-facing links, including Git clone URLs. When unset or blank, it falls back to the public Matara URL. The Matara CLI Docker stack sets it to `http://matara:4000`. |
+| `MATARA_RUNNER_URL` | Matara URL reachable by runners. Used for runner-facing links, including Git clone URLs. When unset or blank, it falls back to the public Matara URL. |
 | `PORT` | Matara listen port and the published port in the standalone Compose project. Defaults to `4000`. |
 | `DATABASE_URL` | Required PostgreSQL connection URL for releases. The standalone Compose project builds it from `POSTGRES_PASSWORD`, which must be URL-safe. |
 | `SECRET_KEY_BASE` | Required Phoenix secret for releases. Generate one with `mix phx.gen.secret` or the Compose command above. |
@@ -274,8 +257,6 @@ Matara process or pass them into the Matara container.
   objects when the last File with that digest is deleted.
 - For Repositories, set `WALGIT_URL` and either `WALGIT_TOKEN` or
   `WALGIT_TOKEN_FILE`. The latter names a file containing the bearer token.
-  In the CLI Docker stack, set `WALGIT_URL` and `WALGIT_TOKEN` in
-  `~/.matara/docker/matara.env` or in `matara.env` in your custom stack directory.
 
 ### Rotating MATARA_SECRETS_KEY
 
