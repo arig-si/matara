@@ -18,13 +18,9 @@ defmodule MataraWeb.Rest.Schemas do
   alias Matara.OpenApiSchema.IssuedTokenResponse
   alias Matara.OpenApiSchema.IssuedWorkbenchProviderTokenResponse
   alias Matara.OpenApiSchema.RevisionResponse
-  alias Matara.OpenApiSchema.RunnerApprovalRequestResponse
-  alias Matara.OpenApiSchema.RunResponse
-  alias Matara.OpenApiSchema.RuntimeStationResponse
   alias Matara.OpenApiSchema.SecretReferenceStatusResponse
   alias Matara.OpenApiSchema.StationGroupResponse
   alias Matara.OpenApiSchema.StationResponse
-  alias Matara.OpenApiSchema.StationSetupResponse
   alias Matara.OpenApiSchema.TokenResponse
   alias Matara.OpenApiSchema.UserResponse
   alias Matara.OpenApiSchema.WorkbenchProviderResponse
@@ -56,13 +52,9 @@ defmodule MataraWeb.Rest.Schemas do
     IssuedTokenResponse,
     IssuedWorkbenchProviderTokenResponse,
     RevisionResponse,
-    RunResponse,
-    RunnerApprovalRequestResponse,
-    RuntimeStationResponse,
     SecretReferenceStatusResponse,
     StationGroupResponse,
     StationResponse,
-    StationSetupResponse,
     TokenResponse,
     UserResponse,
     WorkItemAttachmentResponse,

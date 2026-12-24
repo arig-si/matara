@@ -4,11 +4,10 @@ defmodule Matara.CrossContextTest do
   import Ecto.Query
   import Matara.AcceptanceFixtures, only: [user: 1]
   import Matara.ByID, only: [rename_floor: 3]
-  import Matara.CrossContext, only: [authenticate_token: 1, create_floor: 2]
+  import Matara.CrossContext, only: [create_floor: 2]
   import Matara.FloorsFixtures
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
@@ -24,7 +23,6 @@ defmodule Matara.CrossContextTest do
   alias Matara.Revisions
   alias Matara.Revisions.Revision
   alias Matara.Revisions.StationGroup
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Events.Attachment
   alias Matara.Work.Events.WorkItemReturned
@@ -34,15 +32,6 @@ defmodule Matara.CrossContextTest do
   alias Matara.Work.Views
   alias Matara.Work.Views.WorkOrderHistoryEntry
   alias Matara.WorkSubscribers
-
-  defp ended_ago(ctx, seconds) do
-    ended_at = DateTime.shift(DateTime.utc_now(), second: -seconds)
-
-    {1, _} =
-      Repo.update_all(from(item in Views.WorkItem, where: item.id == ^ctx.root),
-        set: [ended_at: ended_at]
-      )
-  end
 
   defp floor_scope(_ctx) do
     %{scope: Accounts.scope_for_user(user(:owner))}
@@ -592,26 +581,13 @@ defmodule Matara.CrossContextTest do
     end
 
     test "writes the Blockers raised and cleared on a Work Item", ctx do
-      handlers =
-        [
-          Matara.Runtime.EventHandlers.RaisedBlockers.event_handler(),
-          Matara.Runtime.EventHandlers.ClearedBlockers.event_handler()
-        ]
-
       {:ok, _, _version} =
         commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
-      {:ok, _} =
-        Runtime.report_state(Scope.system(), ctx.child, %{
-          "value" => "image_incompatible",
-          "run" => 1,
-          "reason" => "no arm64"
-        })
-
-      WorkSubscribers.run(handlers)
+      blocker_fixture(ctx.child, %{"reason" => "image_incompatible", "detail" => "no arm64"})
 
       {:ok, _, _version} =
-        Runtime.retry_runner(ctx.owner, ctx.child, %{"reason" => "Rebuilt the image"})
+        Work.retry_work_item(ctx.owner, ctx.child, %{"reason" => "Rebuilt the image"})
 
       assert [raised, cleared] =
                history(ctx.member, ctx, %{"kind" => "blocker_raised,blocker_cleared"}).data
@@ -858,23 +834,22 @@ defmodule Matara.CrossContextTest do
         submit_work_order(owner, Map.put(attrs, "floor_id", floor.id))
 
       root = to_string(root)
-      {:ok, %{token: parent_token}} = mint_worker_token(root)
-      {:ok, parent} = authenticate_token(parent_token)
 
       {:ok, child} =
-        create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))
+        create_child(worker_scope(root), root, Map.put(attrs, "supplying_station_id", build.id))
 
-      assert {:ok, %{blocker: %{"reason" => "crashes"}}} =
-               Runtime.report_state(Scope.system(), child.id, %{
-                 "value" => "crashed",
-                 "crashes" => 3
-               })
-
+      blocker_fixture(to_string(child.id))
+      blocker_fixture(to_string(child.id), %{"reason" => "needs_access"})
       WorkSubscribers.run(subscribers)
-      assert %{blockers: [%{reason: "crashes"}]} = item(owner, child.id)
+      assert %{blockers: [_, _]} = item(owner, child.id)
       assert {:ok, _} = CrossContext.act_on_item(owner, to_string(child.id), "retry", %{})
       WorkSubscribers.run(subscribers)
       assert %{blockers: []} = item(owner, child.id)
+
+      assert {:error, {:rule, message}} =
+               CrossContext.act_on_item(owner, to_string(child.id), "retry", %{})
+
+      assert message == "Work Item #{child.id} has no open Blocker to clear."
     end
   end
 
@@ -950,13 +925,10 @@ defmodule Matara.CrossContextTest do
 
       assert {:ok, _} = act(ctx.scope, cancelled.root_item_id, "cancel", %{})
 
-      assert {:ok, %{token: token}} =
-               mint_worker_token(asked.root_item_id)
-
-      assert {:ok, runner} = CrossContext.authenticate_token(token)
-
       assert {:ok, _} =
-               post_ask(runner, asked.root_item_id, %{"text" => "Which release?"})
+               post_ask(worker_scope(asked.root_item_id), asked.root_item_id, %{
+                 "text" => "Which release?"
+               })
 
       WorkSubscribers.run(ctx.subscribers)
 
@@ -1057,10 +1029,7 @@ defmodule Matara.CrossContextTest do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     own = runner_floor(owner, "Own")
     other = runner_floor(owner, "Other")
-    {:ok, %{token: token}} = mint_worker_token(own.item)
-    {:ok, runner} = authenticate_token(token)
-
-    %{runner: runner, own: own, other: other}
+    %{runner: worker_scope(own.item), own: own, other: other}
   end
 
   defp runner_floor(owner, name) do
@@ -1230,41 +1199,6 @@ defmodule Matara.CrossContextTest do
       assert overview.revision_count == 2
       assert overview.station_count == 1
       assert overview.open == 0
-    end
-  end
-
-  describe "refresh_scope/1 for a runner" do
-    setup :assigned_work_order
-
-    setup ctx do
-      {:ok, %{token: raw}} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 2})
-      {:ok, token} = Access.fetch_token_by_raw(raw)
-      {:ok, scope} = Runtime.authenticate_runner_token(token)
-      %{scope: scope, token: token}
-    end
-
-    test "gives the scope again while the Work Item has not ended", ctx do
-      assert CrossContext.refresh_scope(ctx.scope) == {:ok, ctx.scope}
-    end
-
-    test "keeps the scope valid for one hour after the Work Item ended", ctx do
-      {:ok, _, _version} = cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
-      ended_ago(ctx, 3590)
-      assert {:ok, _} = CrossContext.refresh_scope(ctx.scope)
-      ended_ago(ctx, 3600)
-      assert {:error, :work_item_ended} = CrossContext.refresh_scope(ctx.scope)
-    end
-
-    test "refuses another Work Item's scope and other scopes", ctx do
-      assert {:error, :principal_mismatch} =
-               CrossContext.refresh_scope(%{ctx.scope | subject_id: missing_work_item_id()})
-
-      assert {:error, :principal_mismatch} = Runtime.refresh_runner_scope(ctx.member, ctx.token)
-    end
-
-    test "refuses a revoked token", ctx do
-      {:ok, _} = Runtime.revoke_runner_token(ctx.owner, ctx.token)
-      assert {:error, :not_found} = CrossContext.refresh_scope(ctx.scope)
     end
   end
 end

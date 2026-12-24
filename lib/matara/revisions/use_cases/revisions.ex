@@ -70,8 +70,6 @@ defmodule Matara.Revisions.UseCases.Revisions do
     Revision |> Repo.get!(id) |> Repo.preload([:stations, :groups, :skills])
   end
 
-  def fetch_revision(%Scope{}, id), do: Repo.fetch(Revision, id)
-
   def handoff_rounds(%Scope{}, revision_id),
     do: Repo.one!(from rev in Revision, where: rev.id == ^revision_id, select: rev.handoff_rounds)
 

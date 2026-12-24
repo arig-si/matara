@@ -3,8 +3,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
   import Matara.WorkOrderPageFixtures
 
-  alias Matara.Access.Scope
-  alias Matara.Runtime
   alias MataraWeb.Work.WorkOrderLive.Data.Read
 
   setup do
@@ -210,13 +208,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       commit(child_runner, child.id)
       work(ctx, child_runner, child.id)
 
-      {:ok, _} =
-        Runtime.report_session(Scope.system(), child.id, %{
-          "status" => "gave_up",
-          "run" => 1,
-          "reason" => "Station setup failed (exit status 7)."
-        })
-
+      blocker_fixture(child.id)
       settle(ctx)
       slices = Read.read(ctx.customer, order.id, child.id)
 

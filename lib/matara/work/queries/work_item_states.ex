@@ -25,18 +25,12 @@ defmodule Matara.Work.Queries.WorkItemStates do
       select: {item.id, item.ended_at}
   end
 
-  def list_on_floor(floor_id, including) do
+  def list_on_floor(floor_id) do
     from item in WorkItem,
       join: work_order in WorkOrder,
       on: work_order.id == item.work_order_id,
       where: work_order.floor_id == ^floor_id,
-      where: item.state not in ^@ended_states or item.id in ^including,
-      select: %{
-        id: item.id,
-        work_order_id: item.work_order_id,
-        station_id: item.station_id,
-        state: item.state,
-        since: since(item)
-      }
+      where: item.state not in ^@ended_states,
+      select: %{id: item.id, state: item.state}
   end
 end

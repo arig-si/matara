@@ -8377,13 +8377,10 @@ components:
         kind:
           enum:
             - user
-            - runtime
-            - runner
             - workbench_provider
           type: string
         subject_id:
-          description: User, Work Item or Workbench Provider identifier. Null for Runtime.
-          nullable: true
+          description: User or Workbench Provider identifier.
           type: string
       readOnly: true
       required:

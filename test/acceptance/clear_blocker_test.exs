@@ -4,10 +4,8 @@ defmodule Matara.Acceptance.ClearBlockerTest do
   import Matara.AcceptanceFixtures,
     only: [owner_fixture: 0, request: 3, resource: 3, resource: 4]
 
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.CrossContext
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.WorkSubscribers
 
@@ -41,9 +39,7 @@ defmodule Matara.Acceptance.ClearBlockerTest do
   end
 
   test "clearing a Blocker returns it cleared", ctx do
-    id = to_string(Work.new_blocker_id())
-    attrs = %{"id" => id, "reason" => "needs_access"}
-    {:ok, _, _version} = Work.raise_blocker(worker_scope(ctx.root), ctx.root, attrs)
+    id = blocker_fixture(ctx.root)
 
     conn = request(ctx.owner, :post, "/items/#{ctx.root}/blockers/#{id}/clear")
     assert %{"data" => %{"id" => ^id, "cleared_at" => cleared_at}} = json_response(conn, 200)
@@ -51,8 +47,7 @@ defmodule Matara.Acceptance.ClearBlockerTest do
   end
 
   test "retrying a blocked Work Item returns it without the Blocker", ctx do
-    report = %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"}
-    {:ok, _} = Runtime.report_state(Scope.system(), ctx.root, report)
+    blocker_fixture(ctx.root)
     WorkSubscribers.run(ctx.subscribers)
 
     assert %{blockers: [_]} = Work.get_work_item!(ctx.scope, ctx.root)

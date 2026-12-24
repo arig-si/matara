@@ -3,9 +3,6 @@ defmodule MataraWeb.Rest.V1.RunControllerTest do
 
   import OpenApiSpex.TestAssertions
 
-  alias Matara.Access.Scope
-  alias Matara.Runtime
-
   setup :register_and_authorize_owner
 
   setup %{scope: scope} do
@@ -15,7 +12,7 @@ defmodule MataraWeb.Rest.V1.RunControllerTest do
 
   describe "index" do
     test "lists the current Run of each Work Item of a Work Order", ctx do
-      report_running(ctx.item)
+      current_run_fixture(ctx.item)
 
       conn = get(ctx.conn, ~p"/rest/v1/orders/#{ctx.order}/runs")
 
@@ -34,7 +31,7 @@ defmodule MataraWeb.Rest.V1.RunControllerTest do
 
   describe "show" do
     test "renders the current Run of a Work Item", ctx do
-      report_running(ctx.item)
+      current_run_fixture(ctx.item)
 
       conn = get(ctx.conn, ~p"/rest/v1/items/#{ctx.item}/run")
 
@@ -49,7 +46,4 @@ defmodule MataraWeb.Rest.V1.RunControllerTest do
       assert_error_sent 404, fn -> get(ctx.conn, ~p"/rest/v1/items/#{ctx.item}/run") end
     end
   end
-
-  defp report_running(item),
-    do: {:ok, _} = Runtime.report_state(Scope.system(), item, %{"value" => "running", "run" => 1})
 end

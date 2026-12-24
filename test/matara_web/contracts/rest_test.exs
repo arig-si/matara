@@ -8,9 +8,6 @@ defmodule MataraWeb.Contracts.RestTest do
   alias Matara.Accounts
   alias Matara.WorkbenchProviders
 
-  @refused "Only a user can call this route. A Runner calls /runtime/v1/runner and /worker/v1, " <>
-             "and the Runtime calls /runtime/v1."
-
   test "serves its OpenAPI document without a token" do
     document = build_conn() |> get("/rest/v1/openapi.json") |> json_response(200)
     assert %{"openapi" => "3.0.0"} = document
@@ -89,59 +86,6 @@ defmodule MataraWeb.Contracts.RestTest do
   end
 
   describe "tokens" do
-    setup do
-      {user, owner} = owner_fixture()
-      runtime = runtime_fixture(user)
-      %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Refusals"})
-      [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
-      [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
-
-      %{"id" => station} =
-        resource(owner, :post, "/revisions/#{revision}/stations", %{
-          "group_id" => group,
-          "name" => "lead"
-        })
-
-      resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
-
-      %{"root_work_item_id" => item} =
-        resource(owner, :post, "/orders", %{
-          "floor_id" => floor,
-          "title" => "Refusal",
-          "request" => "Build",
-          "budget_nano" => 100
-        })
-
-      %{"token" => runner} =
-        runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
-
-      %{runner: runner, runtime: runtime, floor: floor, revision: revision, item: item}
-    end
-
-    test "a runner token and a Runtime token are refused on /rest/v1", ctx do
-      for token <- [ctx.runner, ctx.runtime],
-          {method, path} <- [
-            {:get, "/floors"},
-            {:get, "/orders"},
-            {:get, "/extensions"},
-            {:get, "/items/#{ctx.item}"},
-            {:get, "/items/#{ctx.item}/transcript"},
-            {:get, "/floors/#{ctx.floor}/files/#{String.duplicate("0", 64)}"},
-            {:post, "/items/#{ctx.item}/retry"},
-            {:get, "/approval-requests"},
-            {:get, "/approval-requests/#{Ecto.UUID.generate()}"},
-            {:put, "/approval-requests/#{Ecto.UUID.generate()}/answer"},
-            {:get, "/floors/#{ctx.floor}/secrets"},
-            {:put, "/floors/#{ctx.floor}/secrets/crm-token"},
-            {:delete, "/floors/#{ctx.floor}/secrets/crm-token"},
-            {:get, "/revisions/#{ctx.revision}/secret-references"},
-            {:get, "/revisions/#{ctx.revision}/extension-references"}
-          ] do
-        assert %{"errors" => %{"detail" => @refused}} =
-                 token |> request(method, path) |> json_response(403)
-      end
-    end
-
     test "an unknown bearer token is refused on /rest/v1" do
       assert %{"errors" => %{"detail" => "Authentication required"}} =
                "invalid" |> request(:get, "/approval-requests") |> json_response(401)

@@ -8,16 +8,14 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
       user_token: 1,
       request: 3,
       resource: 3,
-      resource: 4,
-      runtime_fixture: 1,
-      runtime_resource: 4
+      resource: 4
     ]
 
   alias Matara.Accounts
   alias Matara.ByID
-  alias Matara.CrossContext
   alias Matara.Floors
   alias Matara.Revisions
+  alias Matara.Work
   alias Matara.WorkSubscribers
 
   @tag :tmp_dir
@@ -69,14 +67,9 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
         ]
       })
 
-    runtime = runtime_fixture(owner_user)
-
-    first_worker =
-      runtime_resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
-
     viewer = user_token(user(:viewer)).token
 
-    assert {:ok, first_scope} = CrossContext.authenticate_token(first_worker)
+    first_scope = worker_scope(root)
     assert {:ok, _} = act(first_scope, root, "commit", %{"understanding" => "Ready"})
 
     assert {:ok, %{id: child_id}} =
@@ -90,12 +83,11 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
 
     child_id = to_string(child_id)
 
-    worker =
-      runtime_resource(runtime, :post, "/items/#{child_id}/runner-token", %{"run" => 1})["token"]
-
-    assert worker |> attachment(visible) |> response(200) == "child attachment"
-    assert worker |> attachment(hidden) |> response(404)
-    assert worker |> attachment(archive) |> response(404)
+    worker_scope = worker_scope(child_id)
+    WorkSubscribers.run(subscribers)
+    assert {:ok, _} = Work.fetch_input_file(worker_scope, child_id, visible)
+    assert {:error, _} = Work.fetch_input_file(worker_scope, child_id, hidden)
+    assert {:error, _} = Work.fetch_input_file(worker_scope, child_id, archive)
 
     assert [%{"id" => ^first, "prompt" => "Customer prompt"}, _] =
              resource(viewer, :get, stations)
@@ -104,19 +96,12 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     assert viewer |> request(:get, files <> "/#{archive}") |> response(404)
     assert viewer |> request(:get, files <> "/#{hidden}") |> response(200) == "root attachment"
 
-    assert {:ok, worker_scope} = CrossContext.authenticate_token(worker)
     ask_attrs = %{"text" => "Child Ask", "wait" => true}
     assert {:ok, %{id: ask}} = post_ask(worker_scope, child_id, ask_attrs)
     WorkSubscribers.run(subscribers)
 
     assert {:ok, %{state: :answered}} =
              post_answer(first_scope, to_string(ask), %{"answer" => "Yes"})
-  end
-
-  defp attachment(token, sha256) do
-    build_conn()
-    |> put_req_header("authorization", "Bearer #{token}")
-    |> get("/worker/v1/attachments/#{sha256}")
   end
 
   defp upload_skill(scope, revision, tmp_dir) do

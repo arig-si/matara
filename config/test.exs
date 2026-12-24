@@ -80,7 +80,6 @@ config :matara, :email_enabled, true
 config :matara, :sql_sandbox, true
 config :matara, dev_routes: true
 config :matara, secrets_key: "test-only-matara-secrets-key-0123456789abcdef"
-config :matara, wake_scope_refresh_ms: 50
 config :matara, workbench_provider_idle_timeout_ms: 2_000
 config :matara, workbench_provider_initialize_timeout_ms: 1_000
 

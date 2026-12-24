@@ -18,14 +18,11 @@ defmodule Matara.Access.AccessToken do
   end
 
   open_api_property(key: :id, schema: uuid())
-  open_api_property(key: :kind, schema: enum(~w(user runtime runner workbench_provider)))
+  open_api_property(key: :kind, schema: enum(~w(user workbench_provider)))
 
   open_api_property(
     key: :subject_id,
-    schema: %{
-      nullable(text())
-      | description: "User, Work Item or Workbench Provider identifier. Null for Runtime."
-    }
+    schema: %{text() | description: "User or Workbench Provider identifier."}
   )
 
   open_api_property(
@@ -48,7 +45,7 @@ defmodule Matara.Access.AccessToken do
   )
 
   def derive(%__MODULE__{principal: %{kind: kind, id: id}} = token) do
-    %{token | kind: kind, subject_id: if(id == "", do: nil, else: id)}
+    %{token | kind: kind, subject_id: id}
   end
 
   def issued_at(%__MODULE__{id: id}) do

@@ -227,19 +227,30 @@ defmodule Matara.Work.UseCases.WorkItems do
          {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
          {:ok, blocker_id} <- find_blocker_id(blocker_id),
          :ok <- Bodyguard.permit(Work, :clear_blocker, scope, item) do
-      {params, texts} =
-        params
-        |> Map.merge(%{
-          blocker_id: blocker_id,
-          work_item_id: item.id,
-          cleared_by_user_id: user_id(scope),
-          cleared_by: Worker.principal(scope),
-          cleared_at: DateTime.utc_now()
-        })
-        |> Text.refer(item.work_order_id, [:reason])
+      {params, texts} = params |> Map.put(:blocker_id, blocker_id) |> clearing(scope, item)
 
       append(item.work_order_id, &WorkOrder.clear_blocker(&1, params), texts, [])
     end
+  end
+
+  def retry_work_item(scope, work_item_id, attrs) do
+    with {:ok, params} <- Params.clear_blocker(attrs),
+         {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
+         :ok <- Bodyguard.permit(Work, :clear_blocker, scope, item) do
+      {params, texts} = clearing(params, scope, item)
+      append(item.work_order_id, &WorkOrder.clear_blockers(&1, params), texts, [])
+    end
+  end
+
+  defp clearing(params, scope, item) do
+    params
+    |> Map.merge(%{
+      work_item_id: item.id,
+      cleared_by_user_id: user_id(scope),
+      cleared_by: Worker.principal(scope),
+      cleared_at: DateTime.utc_now()
+    })
+    |> Text.refer(item.work_order_id, [:reason])
   end
 
   def fetch_blocker(scope, work_item_id, blocker_id) do

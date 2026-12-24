@@ -77,9 +77,6 @@ defmodule MataraWeb.Endpoint do
   defp normalize_method(%Plug.Conn{path_info: ["work_orders", _, "git" | _]} = conn, _opts),
     do: conn
 
-  defp normalize_method(%Plug.Conn{path_info: ["work_items", _, "mcp", _]} = conn, _opts),
-    do: conn
-
   defp normalize_method(conn, _opts) do
     if custom_transport_path?(conn.path_info),
       do: conn,
@@ -87,16 +84,12 @@ defmodule MataraWeb.Endpoint do
   end
 
   # Let the REST parser handle malformed query strings for the API.
-  defp dashboard_request_logger(%Plug.Conn{path_info: [api, "v1" | _]} = conn, _opts)
-       when api in ["rest", "runtime", "worker"], do: conn
+  defp dashboard_request_logger(%Plug.Conn{path_info: ["rest", "v1" | _]} = conn, _opts), do: conn
 
   defp dashboard_request_logger(
          %Plug.Conn{path_info: ["work_orders", _, "git" | _]} = conn,
          _opts
        ), do: conn
-
-  defp dashboard_request_logger(%Plug.Conn{path_info: ["work_items", _, "mcp", _]} = conn, _opts),
-    do: conn
 
   defp dashboard_request_logger(conn, _opts) do
     if custom_transport_path?(conn.path_info),
@@ -107,8 +100,7 @@ defmodule MataraWeb.Endpoint do
   @doc false
   def read_json_body(conn, opts) do
     case Plug.Conn.read_body(conn, opts) do
-      {:ok, "", %Plug.Conn{path_info: [api, "v1" | _]} = conn}
-      when api in ["rest", "runtime", "worker"] ->
+      {:ok, "", %Plug.Conn{path_info: ["rest", "v1" | _]} = conn} ->
         {:ok, "", Plug.Conn.put_private(conn, :rest_empty_json_body, true)}
 
       result ->
@@ -129,7 +121,6 @@ defmodule MataraWeb.Endpoint do
 
   defp private_body_route?(%Plug.Conn{method: method, path_info: path_info}) do
     case {method, Enum.map(path_info, &URI.decode/1)} do
-      {"PUT", ["runtime", "v1", "runner", "session"]} -> true
       {"POST", ["rest", "v1", "revisions", _id, "stations"]} -> true
       {"PATCH", ["rest", "v1", "stations", _id]} -> true
       _ -> false
@@ -165,8 +156,7 @@ defmodule MataraWeb.Endpoint do
        when {resource, collection} in [{"floors", "files"}, {"revisions", "skills"}],
        do: fetch_rest_query(conn)
 
-  defp parse_request(%Plug.Conn{path_info: [api, "v1" | _]} = conn, _opts)
-       when api in ["rest", "runtime", "worker"] do
+  defp parse_request(%Plug.Conn{path_info: ["rest", "v1" | _]} = conn, _opts) do
     Plug.Parsers.call(conn, @request_parsers)
   rescue
     _error in [Plug.Parsers.ParseError, InvalidQueryError] ->
@@ -177,8 +167,6 @@ defmodule MataraWeb.Endpoint do
   end
 
   defp parse_request(%Plug.Conn{path_info: ["work_orders", _, "git" | _]} = conn, _opts), do: conn
-
-  defp parse_request(%Plug.Conn{path_info: ["work_items", _, "mcp", _]} = conn, _opts), do: conn
 
   defp parse_request(conn, _opts) do
     if custom_transport_path?(conn.path_info),

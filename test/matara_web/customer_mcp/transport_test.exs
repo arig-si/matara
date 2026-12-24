@@ -6,10 +6,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
       owner_fixture: 0,
       user: 1,
       user_token: 1,
-      resource: 3,
-      resource: 4,
-      runtime_fixture: 1,
-      runtime_resource: 4
+      resource: 4
     ]
 
   import MataraWeb.CustomerMcpCase, only: [assert_amount_result: 2]
@@ -30,7 +27,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     {:ok, client: Req.new(base_url: "http://127.0.0.1:#{port}", retry: false)}
   end
 
-  test "a User negotiates each runner protocol with tools as the only capability", %{
+  test "a User negotiates each protocol with tools as the only capability", %{
     client: client
   } do
     {_, token} = owner_fixture()
@@ -63,7 +60,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     assert JSON.encode!([content, result["structuredContent"]]) =~ name
   end
 
-  test "origin handling matches the runner binding", %{client: client} do
+  test "only the origin of Matara is allowed", %{client: client} do
     {_, token} = owner_fixture()
     authenticated = bearer(client, token)
     allowed = Req.merge(authenticated, headers: [{"origin", @endpoint.url()}])
@@ -87,19 +84,16 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
   test "every request requires a valid User bearer even with an existing session", %{
     client: client
   } do
-    {owner, token} = owner_fixture()
+    {_, token} = owner_fixture()
     unissued = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
     invalid = bearer(client, unissued)
-    runtime = bearer(client, runtime_fixture(owner))
-    {runner_token, _path, _order, _item} = runner_fixture(owner, token)
-    runner = bearer(client, runner_token)
     session = client |> bearer(token) |> open_session(@path)
     [session_id] = Req.Request.get_header(session, "mcp-session-id")
 
-    for {denied, status} <- [{client, 401}, {invalid, 401}, {runtime, 403}, {runner, 403}] do
-      assert %{status: ^status} = initialize(denied, @path, @protocol)
+    for denied <- [client, invalid] do
+      assert %{status: 401} = initialize(denied, @path, @protocol)
 
-      assert %{status: ^status} =
+      assert %{status: 401} =
                denied
                |> session_headers(session_id, @protocol)
                |> rpc(@path, "tools/list")
@@ -135,35 +129,6 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
              |> bearer(replacement)
              |> session_headers(session_id, @protocol)
              |> rpc_result(@path, "tools/list")
-  end
-
-  test "User and runner sessions are isolated even when the request uses the correct bearer", %{
-    client: client
-  } do
-    {owner, token} = owner_fixture()
-    {runner_token, runner_path, _order, _item} = runner_fixture(owner, token)
-    runner = bearer(client, runner_token)
-    user = bearer(client, token)
-    runner_session = open_session(runner, runner_path)
-
-    assert %{status: 403} = initialize(runner, @path, @protocol)
-    assert %{status: 403} = initialize(user, runner_path, @protocol)
-    user_session = open_session(user, @path)
-
-    for {authenticated, path, foreign_session} <- [
-          {user, @path, runner_session},
-          {runner, runner_path, user_session}
-        ] do
-      [session_id] = Req.Request.get_header(foreign_session, "mcp-session-id")
-
-      assert %{status: 404} =
-               authenticated
-               |> session_headers(session_id, @protocol)
-               |> rpc(path, "tools/list")
-    end
-
-    assert %{"tools" => [_ | _]} = rpc_result(runner_session, runner_path, "tools/list")
-    assert %{"tools" => [_ | _]} = rpc_result(user_session, @path, "tools/list")
   end
 
   test "POST negotiates JSON and SSE with complete tool results on each revision", %{
@@ -295,8 +260,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
   end
 
   test "a Member demoted on a live session loses writes and retains reads", %{client: client} do
-    {owner, token} = owner_fixture()
-    runner_fixture(owner, token)
+    floor_fixture()
     member = user(:member)
     %{token: member_token} = user_token(member)
     session = client |> bearer(member_token) |> open_session(@path)
@@ -385,36 +349,6 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
       body: body,
       headers: [{"accept", accept}, {"content-type", "application/json"}]
     )
-  end
-
-  defp runner_fixture(owner, token) do
-    %{"id" => floor} =
-      resource(token, :post, "/floors", %{"name" => "Runner MCP Transport Floor"})
-
-    [%{"id" => revision}] = resource(token, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(token, :get, "/revisions/#{revision}/station-groups")
-
-    %{"id" => station} =
-      resource(token, :post, "/revisions/#{revision}/stations", %{
-        "group_id" => group,
-        "name" => "lead",
-        "prompt" => "Do the work."
-      })
-
-    resource(token, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
-
-    %{"id" => order, "root_work_item_id" => item} =
-      resource(token, :post, "/orders", %{
-        "floor_id" => floor,
-        "title" => "Runner session fixture",
-        "request" => "Do the work.",
-        "budget_nano" => 1_000_000_000
-      })
-
-    %{"token" => runner_token} =
-      runtime_resource(runtime_fixture(owner), :post, "/items/#{item}/runner-token", %{"run" => 1})
-
-    {runner_token, "/worker/v1/mcp", order, item}
   end
 
   defp bearer(client, token),

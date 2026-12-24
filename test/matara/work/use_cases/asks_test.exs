@@ -250,12 +250,6 @@ defmodule Matara.Work.UseCases.AsksTest do
     ByID.create_station(owner, revision, %{"group_id" => group, "name" => name})
   end
 
-  defp token_runner(item) do
-    assert {:ok, %{token: token}} = mint_worker_token(item)
-    assert {:ok, scope} = CrossContext.authenticate_token(token)
-    scope
-  end
-
   describe "customer Asks" do
     test "submitter and other Owners can answer customer Asks while Stations answer their own" do
       subscribers = WorkSubscribers.all()
@@ -279,7 +273,7 @@ defmodule Matara.Work.UseCases.AsksTest do
       order = to_string(order)
       root = to_string(root)
 
-      lead_runner = token_runner(root)
+      lead_runner = worker_scope(root)
 
       assert {:ok, _} = act(lead_runner, root, "commit", %{"understanding" => "Ready"})
 
@@ -291,7 +285,7 @@ defmodule Matara.Work.UseCases.AsksTest do
                )
 
       child = to_string(child)
-      build_runner = token_runner(child)
+      build_runner = worker_scope(child)
 
       assert {:ok, %{id: customer_ask}} =
                post_ask(lead_runner, root, %{"text" => "Which release?"})
