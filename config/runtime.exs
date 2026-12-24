@@ -30,14 +30,6 @@ case "MATARA_RUNNER_URL" |> System.get_env("") |> String.trim() |> String.trim_t
   url -> config :matara, :runner_url, url
 end
 
-runner_silent_after =
-  case Integer.parse(System.get_env("MATARA_RUNNER_SILENT_AFTER", "60")) do
-    {seconds, ""} when seconds >= 1 -> seconds
-    _ -> raise "MATARA_RUNNER_SILENT_AFTER must be a whole number of seconds, at least 1"
-  end
-
-config :matara, :runner_silent_after_ms, runner_silent_after * 1_000
-
 if endpoint = System.get_env("MATARA_STORAGE_ENDPOINT") do
   config :matara,
          :file_storage,

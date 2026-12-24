@@ -9,8 +9,6 @@ A test file mirrors the path of the code it tests in:
 - `test/matara/<context>/`: the domain behavior of one context.
 - `test/matara_web/controllers/`: one file per controller, named after the controller's path with a `_test.exs` ending, as Phoenix generates them:
   - `rest/v1/`
-  - `runtime_api/v1/`
-  - `worker_api/v1/`
 - `test/matara_web/live/`: one file per LiveView page.
 
 A test file names what it tests, and does not mirror a file, in:

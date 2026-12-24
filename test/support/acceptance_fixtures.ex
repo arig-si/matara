@@ -6,13 +6,11 @@ defmodule Matara.AcceptanceFixtures do
 
   alias Matara.Access.AccessToken
   alias Matara.Access.Tokens
-  alias Matara.Accounts
   alias Matara.Accounts.UserPrincipal
   alias Matara.Repo
 
   @endpoint MataraWeb.Endpoint
   @rest "/rest/v1"
-  @runtime_api "/runtime/v1"
   @item_commands ~w(/amend /accept /reject /cancel /change-budget /retry)
 
   def user(role) do
@@ -32,27 +30,10 @@ defmodule Matara.AcceptanceFixtures do
     %{id: token.id, token: token.token}
   end
 
-  def runtime_fixture(user) do
-    assert {:ok, %{token: token}} = Accounts.issue_runtime_token(user.email)
-    token
-  end
-
-  def runner_token_fixture(runtime, work_item_id) do
-    runtime_resource(runtime, :post, "/items/#{work_item_id}/runner-token", %{"run" => 1})[
-      "token"
-    ]
-  end
-
   def request(token, method, path, body \\ %{}), do: send_json(token, method, @rest <> path, body)
-
-  def runtime_request(token, method, path, body \\ %{}),
-    do: send_json(token, method, @runtime_api <> path, body)
 
   def resource(token, method, path, body \\ %{}),
     do: data(request(token, method, path, body), method, path)
-
-  def runtime_resource(token, method, path, body \\ %{}),
-    do: data(runtime_request(token, method, path, body), method, path)
 
   defp send_json(token, method, path, body) do
     encoded_body = if method == :get, do: nil, else: JSON.encode!(body)

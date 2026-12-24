@@ -2,7 +2,6 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
   use Matara.DataCase, async: true
 
   import Matara.AttachmentsFixtures
-  import Matara.CrossContext, only: [authenticate_token: 1]
 
   alias Ecto.Query.CastError
   alias Matara.AcceptanceFixtures
@@ -17,7 +16,6 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Revisions.Revision
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Codec
   alias Matara.Work.Events.WorkItemAccepted
@@ -876,8 +874,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       root = to_string(order.root_work_item_id)
       order_id = to_string(order.id)
 
-      assert {:ok, %{token: token}} = mint_worker_token(root)
-      assert {:ok, runner} = authenticate_token(token)
+      runner = worker_scope(root)
 
       assert {:error, {:forbidden, _}} =
                act(customer, root, "commit", %{"understanding" => "Ready"})
@@ -915,13 +912,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       assert {:ok, %{state: "in_work"}} =
                act(customer, root, "change_budget", %{"delta_nano" => 1})
 
-      assert {:ok, %{session: %{"status" => "gave_up"}}} =
-               Runtime.report_session(Scope.system(), root, %{
-                 "status" => "gave_up",
-                 "reason" => "Stuck",
-                 "run" => 1
-               })
-
+      blocker_fixture(root)
       WorkSubscribers.run(subscribers)
 
       assert %{blockers: [%{reason: "gave_up"}]} = item(customer, root)

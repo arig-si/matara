@@ -3,8 +3,6 @@ defmodule MataraWeb.Rest.V1.ItemControllerTest do
 
   import OpenApiSpex.TestAssertions
 
-  alias Matara.Access.Scope
-  alias Matara.Runtime
   alias Matara.WorkSubscribers
 
   setup :register_and_authorize_owner
@@ -117,8 +115,7 @@ defmodule MataraWeb.Rest.V1.ItemControllerTest do
     test "renders the Work Item without its Blocker", %{conn: conn, item: item} do
       subscribers = WorkSubscribers.all()
 
-      report = %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"}
-      {:ok, _} = Runtime.report_state(Scope.system(), item, report)
+      blocker_fixture(item)
       WorkSubscribers.run(subscribers)
 
       conn = post(conn, ~p"/rest/v1/items/#{item}/retry", %{"reason" => "Rebuilt the image."})
@@ -126,7 +123,7 @@ defmodule MataraWeb.Rest.V1.ItemControllerTest do
       assert_operation_response(conn, "retry_item")
     end
 
-    test "renders a conflict when the Runtime raised no Blocker", %{conn: conn, item: item} do
+    test "renders a conflict when the Work Item has no open Blocker", %{conn: conn, item: item} do
       conn = post(conn, ~p"/rest/v1/items/#{item}/retry", %{})
       assert json_response(conn, 409)["errors"] != %{}
     end

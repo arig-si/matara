@@ -14,7 +14,6 @@ defmodule Matara.Application do
       MataraWeb.Telemetry,
       Matara.Repo,
       Matara.EventStore,
-      {MataraWeb.WorkItemMcp.Server, transport: {:streamable_http, start: true}},
       {MataraWeb.CustomerMcp.Server,
        transport: {:streamable_http, start: true}, session_store: false},
       {DNSCluster, query: Application.get_env(:matara, :dns_cluster_query) || :ignore},

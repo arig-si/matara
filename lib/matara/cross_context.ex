@@ -1,8 +1,6 @@
 defmodule Matara.CrossContext do
   @moduledoc false
   alias Matara.Access
-  alias Matara.Access.AccessToken
-  alias Matara.Access.Principal
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.Floors
@@ -201,7 +199,7 @@ defmodule Matara.CrossContext do
   end
 
   def act_on_item(scope, item_id, "retry", attrs) do
-    with {:ok, work_order, version} <- Runtime.retry_runner(scope, item_id, attrs),
+    with {:ok, work_order, version} <- Work.retry_work_item(scope, item_id, attrs),
          :ok <- Work.await_blockers(work_order.id, version),
          do: Work.acted_work_item(item_id)
   end
@@ -213,33 +211,13 @@ defmodule Matara.CrossContext do
   end
 
   def authenticate_token(raw) do
-    with {:ok, token} <- Access.fetch_token_by_raw(raw) do
-      case Accounts.authenticate_runtime_token(token) do
-        {:ok, _scope} -> {:error, :forbidden}
-        {:error, _} -> token_scope(token)
-      end
-    end
-  end
-
-  def authenticate_runtime_token(raw) do
-    with {:ok, token} <- Access.fetch_token_by_raw(raw) do
-      case Accounts.authenticate_runtime_token(token) do
-        {:ok, scope} -> {:ok, scope}
-        {:error, _} -> with {:ok, _scope} <- token_scope(token), do: {:error, :forbidden}
-      end
-    end
+    with {:ok, token} <- Access.fetch_token_by_raw(raw), do: Accounts.authenticate_token(token)
   end
 
   def refresh_scope(%Scope{token_id: nil} = scope), do: Accounts.refresh_scope(scope)
 
   def refresh_scope(%Scope{token_id: token_id} = scope) do
-    with {:ok, token} <- Access.fetch_token(token_id),
-         do:
-           to_owner(
-             token,
-             &Accounts.refresh_scope(scope, &1),
-             &Runtime.refresh_runner_scope(scope, &1)
-           )
+    with {:ok, token} <- Access.fetch_token(token_id), do: Accounts.refresh_scope(scope, token)
   end
 
   def revoke_token(scope, id) do
@@ -248,25 +226,11 @@ defmodule Matara.CrossContext do
         "workbench_provider" ->
           WorkbenchProviders.delete_workbench_provider_token(scope, token)
 
-        "runner" ->
-          Runtime.revoke_runner_token(scope, token)
-
-        kind when kind in ["user", "runtime"] ->
+        "user" ->
           Accounts.delete_access_token(scope, token)
       end
     end
   end
-
-  defp token_scope(token),
-    do: to_owner(token, &Accounts.authenticate_token/1, &Runtime.authenticate_runner_token/1)
-
-  defp to_owner(%AccessToken{principal: %Principal{kind: kind}} = token, accounts, _work)
-       when kind in ["user", "runtime"], do: accounts.(token)
-
-  defp to_owner(%AccessToken{principal: %Principal{kind: "runner"}} = token, _accounts, work),
-    do: work.(token)
-
-  defp to_owner(%AccessToken{}, _accounts, _work), do: {:error, :unknown_principal_kind}
 
   defp transact_change(fun) do
     result = Repo.transact(fun)

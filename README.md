@@ -73,7 +73,6 @@ keyed by the declared name. The built-in `matara` server stays allowed.
 A Codex Profile with `harness_settings.mcp_servers` fails validation, including
 when the Profile is already stored. To repair an editable Revision, update the
 Station's Profiles with settings that omit that key.
-[Runner API](docs/runner-api.md)
 
 ### Declare Extensions and setup for a Station
 
@@ -158,25 +157,7 @@ The `postgres` volume stores database records and the `matara-data` volume store
 Files and Repositories under `/data/matara`. Keep both volumes and the same
 secrets across restarts, including `MATARA_SECRETS_KEY`, without which stored Floor secrets cannot be read. Compose can read the secrets from a local `.env` file.
 
-The standalone Compose project starts the web interface and APIs. To connect
-a Docker runtime separately, issue a runtime token for the owner and save it
-to a private file on the host.
-
-```sh
-(
-  umask 077
-  set -C
-  docker compose exec -T matara sh -ec '
-    dir=$(mktemp -d)
-    trap '\''rm -rf "$dir"'\'' EXIT
-    bin/runtime-token "$1" "$dir/token" >&2
-    cat "$dir/token"
-  ' sh owner@example.com > "$HOME/.matara-runtime-token"
-)
-```
-
-Set the runtime's `MATARA_TOKEN_FILE` to that file and its `MATARA_URL` to a
-Matara URL the runtime can reach.
+The standalone Compose project starts the web interface and APIs.
 
 ### Run from source
 
@@ -259,7 +240,6 @@ Use `bin/first-owner EMAIL` after the database is ready.
 | `POOL_SIZE` | Release database connection pool size. Defaults to `10`. |
 | `ECTO_IPV6` | Set to `true` or `1` to enable IPv6 database connections in a release. |
 | `DNS_CLUSTER_QUERY` | Optional DNS query for release cluster discovery. |
-| `MATARA_RUNNER_SILENT_AFTER` | Seconds before a runner is considered silent. Defaults to `60`. |
 | `MATARA_DATA_DIR` | Writable storage directory for local Files and Repositories. When unset, it defaults to `matara-data` under the working directory. The Matara image sets it to `/data/matara`. Use a persistent filesystem that supports hard links. |
 
 ### Optional storage services
@@ -315,16 +295,9 @@ just those tests or `mise exec -- mix test --include slow` to run the full suite
 - Read the [REST OpenAPI document](docs/openapi.yaml) offline or fetch it from a running Matara at `/rest/v1/openapi.json`.
   It describes the user API under `/rest/v1`.
   Order lists and detail include `blocked`, whether the root Work Item has an open Blocker, alongside its lifecycle `state`.
-- Read the [Runtime OpenAPI document](docs/runtime-openapi.yaml) offline or fetch it from a running Matara at `/runtime/v1/openapi.json`.
-  It describes the routes under `/runtime/v1`, including the Runner's own routes under `/runtime/v1/runner`.
-- Read the [Worker OpenAPI document](docs/worker-openapi.yaml) offline or fetch it from a running Matara at `/worker/v1/openapi.json`.
-  It describes the routes under `/worker/v1`, which a Work Item's Worker calls.
-  Regenerate these files from the repository root with `mise exec -- mix matara.openapi`; CI runs it with `--check`.
-
+  Regenerate the file from the repository root with `mise exec -- mix matara.openapi`; CI runs it with `--check`.
 - Connect an MCP client to `/mcp` with a User's bearer token to submit, monitor, and review Work Orders.
-- Runner launch, REST operations, and MCP tools are described in the [Runner API](docs/runner-api.md).
 - [Writing an Extension](docs/writing-an-extension.md) and the [Extension protocol](docs/extension-protocol.md) describe the programs Matara connects to.
-- Runtime reconciliation and runner token issuance are described in the [Runtime API](docs/runtime-api.md).
 
 List Asks with `GET /rest/v1/orders/{id}/asks`. Use `state` and
 `addressed_to=me` to filter results, and `after` and `limit` to paginate.

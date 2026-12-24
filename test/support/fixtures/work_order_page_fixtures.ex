@@ -2,15 +2,14 @@ defmodule Matara.WorkOrderPageFixtures do
   @moduledoc false
 
   import Matara.FloorsFixtures, only: [unique_floor_name: 1]
-  import Matara.WorkFixtures, only: [act: 4, create_child: 3, report_spend: 3]
+  import Matara.RuntimeFixtures, only: [current_run_fixture: 2]
+  import Matara.WorkFixtures, only: [act: 4, create_child: 3, report_spend: 3, worker_scope: 1]
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.WorkSubscribers
 
   def floor_with_stations do
@@ -59,11 +58,7 @@ defmodule Matara.WorkOrderPageFixtures do
 
   def settle(%{subscribers: subscribers}), do: WorkSubscribers.run(subscribers)
 
-  def runner(_ctx, item_id) do
-    {:ok, %{token: token}} = Matara.WorkFixtures.mint_worker_token(item_id)
-    {:ok, runner} = CrossContext.authenticate_token(token)
-    runner
-  end
+  def runner(_ctx, item_id), do: worker_scope(item_id)
 
   def commit(runner, item_id) do
     {:ok, _item} = act(runner, item_id, "commit", %{"understanding" => "Ready"})
@@ -71,10 +66,9 @@ defmodule Matara.WorkOrderPageFixtures do
   end
 
   def work(_ctx, _runner, item_id) do
-    {:ok, _} = Runtime.report_state(Scope.system(), item_id, %{"value" => "running", "run" => 1})
-
-    {:ok, _} =
-      Runtime.report_session(Scope.system(), item_id, %{"status" => "working", "run" => 1})
+    current_run_fixture(item_id, %{
+      session: %{"status" => "working", "since" => DateTime.utc_now(), "run" => 1}
+    })
   end
 
   def child(runner, parent_id, attrs \\ %{}) do

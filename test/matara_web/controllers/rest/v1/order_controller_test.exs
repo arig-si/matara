@@ -3,6 +3,8 @@ defmodule MataraWeb.Rest.V1.OrderControllerTest do
 
   import OpenApiSpex.TestAssertions
 
+  alias Matara.WorkSubscribers
+
   @create_attrs %{
     "title" => "Delivery",
     "request" => "Prepare the delivery.",
@@ -42,6 +44,17 @@ defmodule MataraWeb.Rest.V1.OrderControllerTest do
   end
 
   describe "show order" do
+    test "renders the open Blockers of the root Work Item", %{conn: conn, scope: scope} do
+      subscribers = WorkSubscribers.all()
+      order = work_order_fixture(scope)
+      blocker_fixture(order.root_item_id)
+      WorkSubscribers.run(subscribers)
+
+      conn = get(conn, ~p"/rest/v1/orders/#{order.id}")
+      assert %{"root_work_item" => %{"blockers" => [_]}} = json_response(conn, 200)["data"]
+      assert_operation_response(conn, "get_order")
+    end
+
     test "renders a bad request for a malformed id", %{conn: conn} do
       assert_error_sent 400, fn -> get(conn, ~p"/rest/v1/orders/nonsense") end
     end

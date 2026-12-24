@@ -1,12 +1,11 @@
 defmodule Matara.Revisions.UseCases.Skills do
-  @moduledoc "Skill archives named by a Revision: upload, listing, download and Station setup."
+  @moduledoc "Skill archives named by a Revision: upload, listing and download."
 
   import Ecto.Changeset
   import Ecto.Query
   import Matara.Access.Scope, only: [is_admin: 1, system: 0]
   import Matara.Files, only: [get_files: 2]
 
-  alias Matara.Access.Scope
   alias Matara.Files
   alias Matara.Files.Upload
   alias Matara.Input
@@ -16,7 +15,6 @@ defmodule Matara.Revisions.UseCases.Skills do
   alias Matara.Revisions.Revision
   alias Matara.Revisions.Skill
   alias Matara.Revisions.Station
-  alias Matara.Revisions.StationSetup
   alias Matara.Revisions.UseCases
 
   @key ~r/\A[a-z][a-z0-9-]{0,63}\z/
@@ -36,18 +34,6 @@ defmodule Matara.Revisions.UseCases.Skills do
     %{file_id: file_id} = get_skill!(scope, skill.revision_id, skill.name)
     {:ok, file} = Files.fetch_file(system(), file_id)
     file
-  end
-
-  def station_skill_file(%Scope{}, station_id, name) do
-    case assigned_skill(station_id, name) do
-      %Skill{file_id: file_id} -> Files.fetch_file(system(), file_id)
-      nil -> {:error, :not_found}
-    end
-  end
-
-  defp assigned_skill(station_id, name) do
-    if is_binary(name) and Regex.match?(@key, name),
-      do: Repo.get_by(assigned_skills(station_id), name: name)
   end
 
   def create_skill(scope, attrs) do
@@ -96,31 +82,6 @@ defmodule Matara.Revisions.UseCases.Skills do
        else: :ok
   end
 
-  def station_setup(%Scope{}, station_id) do
-    with {:ok, station, revision} <- UseCases.Stations.fetch_station(station_id) do
-      skills = Repo.all(assigned_skills(station.id))
-      {:ok, files} = get_files(system(), Enum.map(skills, & &1.file_id))
-
-      archives =
-        Map.new(skills, fn skill ->
-          file = Map.fetch!(files, skill.file_id)
-          {skill.name, %{name: skill.name, sha256: file.sha256, size: file.size}}
-        end)
-
-      if Enum.all?(station.skills, &Map.has_key?(archives, &1)) do
-        {:ok,
-         %StationSetup{
-           station_id: station.id,
-           floor_revision_id: revision.id,
-           load_on_start: revision.load_on_start,
-           skills: Enum.map(station.skills, &Map.fetch!(archives, &1))
-         }}
-      else
-        {:error, :not_found}
-      end
-    end
-  end
-
   def list_skills(scope, revision_id, page) do
     with {:ok, query} <- skill_read_query(scope, revision_id),
          {:ok, page} <- Page.paginate(query, :name, page, & &1, @key),
@@ -136,13 +97,6 @@ defmodule Matara.Revisions.UseCases.Skills do
          :ok <- Bodyguard.permit(Revisions, :list_skills, scope) do
       {:ok, skills(revision.id)}
     end
-  end
-
-  defp assigned_skills(station_id) do
-    from skill in Skill,
-      join: station in Station,
-      on: station.revision_id == skill.revision_id and station.id == ^station_id,
-      where: skill.name in station.skills
   end
 
   def validate_skill_names(_revision_id, []), do: :ok

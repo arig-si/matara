@@ -7,8 +7,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
       user: 1,
       user_token: 1,
       resource: 3,
-      resource: 4,
-      runtime_fixture: 1
+      resource: 4
     ]
 
   import MataraWeb.CustomerMcpCase, only: [assert_amount_result: 2]
@@ -125,13 +124,12 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
   end
 
   test "every request requires a User bearer and an allowed origin", %{client: client} do
-    {owner, token} = owner_fixture()
+    {_, token} = owner_fixture()
     unissued = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
     for {denied, status} <- [
           {client, 401},
           {bearer(client, unissued), 401},
-          {bearer(client, runtime_fixture(owner)), 403},
           {Req.merge(bearer(client, token), headers: [{"origin", "https://other.example"}]), 403}
         ],
         method <- ["server/discover", "tools/list"] do

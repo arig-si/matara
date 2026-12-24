@@ -24,7 +24,7 @@ defmodule Matara.Execution.WorkItemResync do
   end
 
   defp running_on(floor_id, after_id, acc) do
-    with {:ok, page} <- Work.list_work_item_states_on_floor(floor_id, [], page_params(after_id)) do
+    with {:ok, page} <- Work.list_work_item_states_on_floor(floor_id, page_params(after_id)) do
       acc =
         Enum.reduce(page.data, acc, fn row, acc ->
           if Work.work_item_ended?(row), do: acc, else: [to_string(row.id) | acc]

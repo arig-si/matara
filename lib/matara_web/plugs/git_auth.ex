@@ -8,8 +8,6 @@ defmodule MataraWeb.Plugs.GitAuth do
   alias MataraWeb.Plugs.BearerToken
   alias MataraWeb.Rest.Errors
 
-  @runtime_refused "Only users and runners can call this route. The Runtime calls /runtime/v1."
-
   @impl true
   def init(opts), do: opts
 
@@ -21,7 +19,6 @@ defmodule MataraWeb.Plugs.GitAuth do
          {:ok, scope} <- CrossContext.authenticate_token(token) do
       assign(conn, :current_scope, scope)
     else
-      {:error, :forbidden} -> conn |> respond(403, @runtime_refused) |> halt()
       _ -> conn |> unauthenticated() |> halt()
     end
   end
