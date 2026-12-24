@@ -419,7 +419,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
 
     wb = to_string(wb)
     :ok = WorkerScope.assign(id)
-    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
+    WorkSubscribers.run(WorkSubscribers.all())
     {:ok, agent} = ScriptedAgent.start_link(self(), [])
 
     connect_agent(ctx, agent,

@@ -46,7 +46,7 @@ defmodule Matara.Execution.NoAnswerTest do
     {_agent, provider} = start_agent(ctx, [])
     Execution.ensure_work_item(id, ctx.options)
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}, 2_000
-    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all(ctx.options))
+    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all())
     member = Matara.Accounts.scope_for_user(Matara.AcceptanceFixtures.user(:member))
     Matara.WorkFixtures.cancel_work_item(member, id, %{})
 

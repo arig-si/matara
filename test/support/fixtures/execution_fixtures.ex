@@ -82,7 +82,7 @@ defmodule Matara.ExecutionFixtures do
   end
 
   def setup_execution(overrides \\ []) do
-    options = unique_tree_config(Keyword.merge([callers: [self()]], overrides))
+    options = unique_tree_config(Keyword.merge([callers: [self()], wakeups?: true], overrides))
 
     start_supervised!(
       {Matara.Extensions.Supervisor,
@@ -191,7 +191,7 @@ defmodule Matara.ExecutionFixtures do
   end
 
   def make_ready(ctx, provider, wb) do
-    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
+    WorkSubscribers.run(WorkSubscribers.all())
 
     ScriptedWorkbenchProvider.notify(provider, "workbench/changed", %{
       "workbench" => workbench(wb, "general", "ready", "ref")
@@ -201,7 +201,7 @@ defmodule Matara.ExecutionFixtures do
   end
 
   def blockers(ctx, id) do
-    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
+    WorkSubscribers.run(WorkSubscribers.all())
     Work.get_work_item!(WorkerScope.scope(id), id).blockers
   end
 end

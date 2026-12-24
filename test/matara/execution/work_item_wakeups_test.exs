@@ -1,4 +1,4 @@
-defmodule Matara.Execution.EventHandlers.WorkItemWakeupsTest do
+defmodule Matara.Execution.WorkItemWakeupsTest do
   use Matara.DataCase, async: true
 
   import Matara.ExecutionEvents
@@ -8,15 +8,15 @@ defmodule Matara.Execution.EventHandlers.WorkItemWakeupsTest do
   alias Matara.Accounts
   alias Matara.EventStore
   alias Matara.Execution
-  alias Matara.Execution.EventHandlers.WorkItemWakeups
   alias Matara.Execution.LlmWorker
   alias Matara.Work
+  alias Matara.Work.Projections
 
   setup do
     setup_execution()
   end
 
-  test "a cleared Blocker places the Work Item before the Blockers projection has run", ctx do
+  test "a cleared Blocker places the Work Item when the Blockers view catches up", ctx do
     id = work_item(ctx.provider)
     {_agent, provider} = start_agent(ctx, capabilities: %{})
     Execution.ensure_work_item(id, ctx.options)
@@ -29,7 +29,8 @@ defmodule Matara.Execution.EventHandlers.WorkItemWakeupsTest do
 
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, _, _} = Work.clear_blocker(member, id, to_string(blocker.id), %{})
-    :ok = EventStore.run_in_sandbox(WorkItemWakeups.event_handler(ctx.options))
+    refute_receive {:from_matara, "workbench/create", _}, 200
+    :ok = EventStore.run_in_sandbox(Projections.Blockers.projection())
 
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => second}}, 1_000
     assert second != first

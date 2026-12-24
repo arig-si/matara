@@ -49,6 +49,7 @@ defmodule Matara.Work.Projections.WorkItems do
     }
   end
 
+  def topic, do: "work_item_views"
   def topic(work_item_id), do: "work_item_view:#{work_item_id}"
 
   defp changed(multi, %type{} = event) when type in @events do
@@ -61,7 +62,9 @@ defmodule Matara.Work.Projections.WorkItems do
   defp changed(multi, _event), do: multi
 
   defp after_commit(%{work_order_id: work_order_id, work_item_id: id}) do
-    Phoenix.PubSub.broadcast(Matara.PubSub, topic(id), {:work_item_view, id})
+    for topic <- [topic(id), topic()],
+        do: Phoenix.PubSub.broadcast(Matara.PubSub, topic, {:work_item_view, id})
+
     History.notify(work_order_id)
   end
 

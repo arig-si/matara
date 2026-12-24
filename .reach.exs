@@ -279,6 +279,7 @@
       "Matara.Execution.Supervisor",
       "Matara.Execution.Dispatcher",
       "Matara.Execution.Dispatcher.State",
+      "Matara.Execution.WorkItemWakeups",
       "Matara.Execution.WorkItemNeeds",
       "Matara.Execution.WorkItemNeeds.*",
       "Matara.Execution.TreeConfig",

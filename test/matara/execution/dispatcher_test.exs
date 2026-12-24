@@ -19,8 +19,8 @@ defmodule Matara.Execution.DispatcherTest do
 
   @owner %Scope{kind: :user, role: :owner}
 
-  setup do
-    setup_execution()
+  setup ctx do
+    setup_execution(Keyword.new(Map.take(ctx, [:wakeups?])))
   end
 
   test "a Work Item that is not projected yet is placed once it is", ctx do
@@ -64,6 +64,7 @@ defmodule Matara.Execution.DispatcherTest do
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}, 1_000
   end
 
+  @tag wakeups?: false
   test "a running Work Item nobody woke the Dispatcher for is placed by its next resync", ctx do
     id = work_item(ctx.provider)
     {_agent, _provider} = start_agent(ctx, [])
@@ -78,6 +79,7 @@ defmodule Matara.Execution.DispatcherTest do
     assert to_string(placed) == id
   end
 
+  @tag wakeups?: false
   test "a Workbench recorded for a Work Item that ended while Matara was down is destroyed",
        ctx do
     id = work_item(ctx.provider)
@@ -140,6 +142,7 @@ defmodule Matara.Execution.DispatcherTest do
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 
+  @tag wakeups?: false
   test "a hold of a cleanup task that is killed is dropped", ctx do
     id = work_item(ctx.provider)
     wb = Ids.new_workbench_id()

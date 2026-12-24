@@ -57,7 +57,7 @@ defmodule Matara.Execution.EventsTest do
 
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     WorkFixtures.cancel_work_item(member, id, %{})
-    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all(ctx.options))
+    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all())
 
     assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 3_000
 

@@ -337,6 +337,17 @@ defmodule Matara.CrossContextTest do
                )
     end
 
+    test "answers with the bundle it attaches", ctx do
+      {:ok, app} = create(ctx, %{"name" => "app", "deliverable" => true})
+      commit(ctx, app.id, "app")
+
+      {:ok, _, _version} =
+        commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+
+      assert {:ok, %{returned_attachments: [%{label: "app.bundle"}]}} =
+               CrossContext.act_on_item(ctx.supplier, ctx.root, "return", %{"result" => "Done"})
+    end
+
     test "a child Work Item returns no bundles", ctx do
       {:ok, app} = create(ctx, %{"name" => "app", "deliverable" => true})
       commit(ctx, app.id, "app")

@@ -198,7 +198,7 @@ defmodule Matara.Execution.RecoveryTest do
     id = work_item(ctx.provider)
     wb = record(ctx.provider, id)
     :ok = WorkerScope.assign(id)
-    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all(ctx.options))
+    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all())
 
     flaky =
       failing(2, self(), :list_tried, %{"workbenches" => [workbench(wb, "general", "ready", "r")]})

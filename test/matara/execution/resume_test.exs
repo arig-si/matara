@@ -71,7 +71,7 @@ defmodule Matara.Execution.ResumeTest do
       )
 
     :ok = WorkerScope.assign(id)
-    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
+    WorkSubscribers.run(WorkSubscribers.all())
 
     {:ok, agent} = ScriptedAgent.start_link(self(), [])
 

@@ -19,7 +19,8 @@ defmodule Matara.Execution.WorkbenchesTest do
   @owner %Scope{kind: :user, role: :owner}
 
   setup tags do
-    setup_execution(timings: Map.get(tags, :timings, []))
+    overrides = Keyword.new(Map.take(tags, [:wakeups?]))
+    setup_execution([timings: Map.get(tags, :timings, [])] ++ overrides)
   end
 
   defp connect(ctx, offers) do
@@ -33,7 +34,7 @@ defmodule Matara.Execution.WorkbenchesTest do
   end
 
   defp open_blockers(ctx, id) do
-    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
+    WorkSubscribers.run(WorkSubscribers.all())
     Work.get_work_item!(WorkerScope.scope(id), id).blockers
   end
 
@@ -68,7 +69,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     assert {:error, :not_found} = Execution.explain_wait(@owner, id, ctx.options)
     assert {:ok, [%{state: :creating, offer: "gpu"}]} = Execution.list_workbenches(@owner)
 
-    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
+    WorkSubscribers.run(WorkSubscribers.all())
 
     ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
       "workbench" => workbench(wb, "gpu", "ready", "docker:1")
@@ -81,6 +82,7 @@ defmodule Matara.Execution.WorkbenchesTest do
              Execution.fetch_workbench_for_work_item(@owner, id)
   end
 
+  @tag wakeups?: false
   test "a Workbench that fails is destroyed and raises a Blocker", ctx do
     id = work_item(ctx.provider)
     pid = connect(ctx, [offer("a", %{}, 1)])
@@ -115,7 +117,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     Execution.ensure_work_item(id, ctx.options)
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
 
-    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
+    WorkSubscribers.run(WorkSubscribers.all())
 
     ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
       "workbench" => workbench(wb, "a", "ready", "r")
@@ -126,6 +128,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     assert [%{reason: "agent_start_failed"}] = open_blockers(ctx, id)
   end
 
+  @tag wakeups?: false
   test "an offer's capacity counts the Workbenches Execution holds", ctx do
     first = work_item(ctx.provider)
     second = work_item(ctx.provider)

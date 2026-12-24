@@ -209,8 +209,14 @@ defmodule Matara.CrossContext do
   def act_on_item(scope, item_id, action, attrs) do
     with {:ok, work_order, version} <- Work.act(scope, item_id, action, attrs),
          :ok <- Work.await_work_items(work_order.id, version),
+         :ok <- await_returned_attachments(action, work_order.id, version),
          do: Work.acted_work_item(item_id)
   end
+
+  defp await_returned_attachments("return", work_order_id, version),
+    do: Work.await_attachments(work_order_id, version)
+
+  defp await_returned_attachments(_action, _work_order_id, _version), do: :ok
 
   def authenticate_token(raw) do
     with {:ok, token} <- Access.fetch_token_by_raw(raw) do
