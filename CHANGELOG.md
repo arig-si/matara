@@ -10,7 +10,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
-- Start Setup over when a provider connection is replaced (#PRNUM)
+- Start Setup over when a provider connection is replaced (#454)
 
 ### Changed
 
