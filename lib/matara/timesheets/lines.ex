@@ -18,9 +18,9 @@ defmodule Matara.Timesheets.Lines do
   end
 
   def start(work_order_id, work_item_id, %{kind: kind, started_at: at} = attrs) do
-    open_line = open_line(work_item_id, kind)
+    open_line_query = open_line_query(work_item_id, kind)
 
-    if goes_on?(open_line, attrs) do
+    if goes_on?(open_line_query, attrs) do
       :ok
     else
       timesheet =
@@ -30,7 +30,7 @@ defmodule Matara.Timesheets.Lines do
         })
 
       Multi.new()
-      |> Multi.update_all(:ended, open_line, set: [ended_at: at])
+      |> Multi.update_all(:ended, open_line_query, set: [ended_at: at])
       |> Multi.insert(:timesheet, timesheet,
         conflict_target: :work_item_id,
         on_conflict: [inc: [version: 1]],
@@ -42,13 +42,13 @@ defmodule Matara.Timesheets.Lines do
   end
 
   def finish(work_item_id, kind, at) do
-    open_line = open_line(work_item_id, kind)
+    open_line_query = open_line_query(work_item_id, kind)
 
-    if Repo.exists?(open_line) do
+    if Repo.exists?(open_line_query) do
       timesheet = from t in Timesheet, where: t.work_item_id == ^work_item_id, select: t
 
       Multi.new()
-      |> Multi.update_all(:ended, open_line, set: [ended_at: at])
+      |> Multi.update_all(:ended, open_line_query, set: [ended_at: at])
       |> Multi.update_all(:timesheet, timesheet, inc: [version: 1])
       |> save()
     else
@@ -64,12 +64,12 @@ defmodule Matara.Timesheets.Lines do
     end
   end
 
-  defp goes_on?(open_line, %{kind: :workbench_wait, reason: reason}),
-    do: open_line |> where(reason: ^reason) |> Repo.exists?()
+  defp goes_on?(open_line_query, %{kind: :workbench_wait, reason: reason}),
+    do: open_line_query |> where(reason: ^reason) |> Repo.exists?()
 
-  defp goes_on?(_open_line, _attrs), do: false
+  defp goes_on?(_open_line_query, _attrs), do: false
 
-  defp open_line(work_item_id, kind) do
+  defp open_line_query(work_item_id, kind) do
     from line in Line,
       join: timesheet in assoc(line, :timesheet),
       where: timesheet.work_item_id == ^work_item_id,
