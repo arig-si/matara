@@ -54,7 +54,7 @@ defmodule Matara.Extensions.Connection do
       identifier: options[:identifier],
       url: options[:websocket_url],
       key: options[:key],
-      hub: options[:hub],
+      connection_manager: options[:connection_manager],
       registry: options[:registry],
       registry_key: options[:registry_key],
       tasks: options[:tasks],
@@ -128,7 +128,7 @@ defmodule Matara.Extensions.Connection do
   end
 
   def handle_info({:stable, ref}, %{ref: ref, stage: :up} = state) do
-    tell_hub(state, {:extension_stable, state.identifier})
+    tell_connection_manager(state, {:extension_stable, state.identifier})
     {:noreply, %{state | retries: 0}}
   end
 
@@ -463,11 +463,12 @@ defmodule Matara.Extensions.Connection do
 
   defp report(state, status) do
     Registry.update_value(state.registry, state.registry_key, fn _ -> status end)
-    tell_hub(state, {:extension_status, state.identifier})
+    tell_connection_manager(state, {:extension_status, state.identifier})
   end
 
-  defp tell_hub(state, message) do
-    if hub = Process.whereis(state.hub), do: send(hub, message)
+  defp tell_connection_manager(state, message) do
+    if connection_manager = Process.whereis(state.connection_manager),
+      do: send(connection_manager, message)
   end
 
   defp retry_delay(%{retries: 0}), do: 0
