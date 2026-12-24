@@ -1,5 +1,5 @@
 defmodule Matara.Execution.WorkItemWakeupsTest do
-  use Matara.DataCase, async: true
+  use Matara.DataCase, async: false
 
   import Matara.ExecutionEvents
   import Matara.ExecutionFixtures

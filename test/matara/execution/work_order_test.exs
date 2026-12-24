@@ -1,5 +1,5 @@
 defmodule Matara.Execution.WorkOrderTest do
-  use Matara.DataCase, async: true
+  use Matara.DataCase, async: false
 
   import Matara.ExecutionFixtures
 
