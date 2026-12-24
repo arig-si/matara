@@ -16,7 +16,7 @@ defmodule Matara.Execution.EventHandlers.WorkItemWakeups do
     %EventHandler{
       name: "execution_work_item_wakeups",
       partition: Work.partition_name(),
-      decode: &Work.decode_event/1,
+      decode: &{&1.stream_version, Work.decode_event(&1)},
       handle: &handle(&1, options)
     }
   end
@@ -30,9 +30,11 @@ defmodule Matara.Execution.EventHandlers.WorkItemWakeups do
     WorkItemResumed
   ]
 
-  defp handle(%type{work_item_id: work_item_id}, options) when type in @wakeups do
-    Dispatcher.ensure(options, work_item_id)
-    :ok
+  defp handle({version, %type{} = event}, options) when type in @wakeups do
+    with :ok <- Work.await_work_items(event.work_order_id, version),
+         :ok <- Work.await_blockers(event.work_order_id, version) do
+      Dispatcher.ensure(options, event.work_item_id)
+    end
   end
 
   defp handle(_event, _options), do: :ok

@@ -19,7 +19,8 @@ defmodule MataraWeb.Rest.V1.OrderController do
   def create(conn, scope, _params) do
     with {:ok, submitted, version} <- Work.submit_work_order(scope, conn.body_params),
          :ok <- Work.await_work_orders(submitted.id, version),
-         :ok <- Work.await_work_items(submitted.id, version) do
+         :ok <- Work.await_work_items(submitted.id, version),
+         :ok <- Work.await_attachments(submitted.id, version) do
       work_order = Work.get_work_order!(scope, submitted.id)
       conn |> put_status(:created) |> render(:show, work_order: work_order)
     end

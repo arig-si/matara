@@ -299,7 +299,8 @@ defmodule Matara.Execution.LlmWorker do
   def handle_event(:info, :ack_due, :attached, data), do: {:keep_state, acknowledge(data)}
   def handle_event(:info, :ack_due, _state, _data), do: :keep_state_and_data
 
-  def handle_event(:info, {:work_item_inbox, _id}, :attached, data), do: decide(data)
+  def handle_event(:info, {view, _id}, :attached, data)
+      when view in [:work_item_inbox, :work_item_view], do: decide(data)
 
   def handle_event(:info, {:work_item_ended, _id}, state, data) do
     case WorkerEvents.work_item_ended(state) do
@@ -308,8 +309,9 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
-  def handle_event(:info, {:work_item_inbox, _id}, state, _data) when state != :attached,
-    do: :keep_state_and_data
+  def handle_event(:info, {view, _id}, state, _data)
+      when view in [:work_item_inbox, :work_item_view] and state != :attached,
+      do: :keep_state_and_data
 
   def handle_event({:timeout, :poll}, :poll, :attached, data), do: decide(data)
   def handle_event({:timeout, :poll}, :poll, _state, _data), do: :keep_state_and_data
@@ -746,7 +748,8 @@ defmodule Matara.Execution.LlmWorker do
 
   defp ensure_subscribed(data) do
     with :ok <- Work.subscribe_inbox(WorkerScope.scope(data.work_item_id), data.work_item_id),
-         :ok <- Work.subscribe_work_item_ended(data.work_item_id) do
+         :ok <- Work.subscribe_work_item_ended(data.work_item_id),
+         :ok <- Work.subscribe_work_item_view(data.work_item_id) do
       {:ok, %{data | subscribed?: true}}
     end
   end

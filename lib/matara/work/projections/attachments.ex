@@ -6,6 +6,7 @@ defmodule Matara.Work.Projections.Attachments do
   alias Matara.Work.Codec
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.History
   alias Matara.Work.Partition
   alias Matara.Work.Views.WorkItemAttachment
 
@@ -14,17 +15,24 @@ defmodule Matara.Work.Projections.Attachments do
       name: "work_item_attachments",
       partition: Partition.name(),
       decode: &Codec.decode/1,
-      project: &project/2
+      project: &changed/2,
+      after_commit: &after_commit/1
     }
   end
+
+  defp changed(multi, %type{} = event) when type in [WorkItemCreated, WorkItemReturned],
+    do: multi |> project(event) |> Multi.put(:work_order_id, event.work_order_id)
+
+  defp changed(multi, _event), do: multi
+
+  defp after_commit(%{work_order_id: id}), do: History.notify(id)
+  defp after_commit(_changes), do: :ok
 
   defp project(multi, %WorkItemCreated{} = event),
     do: insert(multi, event, event.attachments, "input", 1)
 
   defp project(multi, %WorkItemReturned{} = event),
     do: insert(multi, event, event.attachments ++ event.bundles, "returned", event.attempt)
-
-  defp project(multi, _event), do: multi
 
   defp insert(multi, _event, [], _kind, _attempt), do: multi
 

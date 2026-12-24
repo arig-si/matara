@@ -76,16 +76,19 @@ defmodule Matara.Work.Projections.WorkItemsTest do
     Phoenix.PubSub.subscribe(Matara.PubSub, History.topic(to_string(ctx.work_order_id)))
 
     event = %WorkItemCommitted{work_item_id: ctx.id, work_order_id: ctx.work_order_id}
-    assert {:put, id} = Multi.to_list(changed(event))[:work_order_id]
 
-    Projections.WorkItems.projection().after_commit.(%{work_order_id: id})
+    handled =
+      for {key, {:put, value}} <- Multi.to_list(changed(event)), into: %{}, do: {key, value}
+
+    Projections.WorkItems.projection().after_commit.(handled)
 
     assert_received {:work_order_history, _id}
   end
 
   defp changed(event), do: Projections.WorkItems.projection().project.(Multi.new(), event)
 
-  defp project(event), do: event |> changed() |> Multi.to_list() |> Keyword.delete(:work_order_id)
+  defp project(event),
+    do: event |> changed() |> Multi.to_list() |> Keyword.drop([:work_order_id, :work_item_id])
 
   defp update(event) do
     assert [{{WorkItem, id, step}, {:update_all, query, [set: changes], []}}] =

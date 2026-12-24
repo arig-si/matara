@@ -35,6 +35,21 @@ defmodule MataraWeb.Rest.V1.OrderControllerTest do
       assert_operation_response(conn, "get_order")
     end
 
+    test "answers with the attachments the order was submitted with", %{conn: conn} do
+      attachment = %{"label" => "Scope", "url" => "https://example.com/scope"}
+
+      attrs =
+        Map.merge(@create_attrs, %{
+          "floor_id" => floor_fixture().id,
+          "attachments" => [attachment]
+        })
+
+      conn = post(conn, ~p"/rest/v1/orders", JSON.encode!(attrs))
+
+      assert %{"root_work_item" => %{"attachments" => [%{"label" => "Scope"}]}} =
+               json_response(conn, 201)["data"]
+    end
+
     test "renders errors when data is invalid", %{conn: conn} do
       conn = post(conn, ~p"/rest/v1/orders", JSON.encode!(@invalid_attrs))
       assert json_response(conn, 422)["errors"] != %{}

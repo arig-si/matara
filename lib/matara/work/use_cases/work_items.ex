@@ -14,6 +14,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   alias Matara.Work.Events.Attachment
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Projections
   alias Matara.Work.Queries
   alias Matara.Work.Text
   alias Matara.Work.UseCases
@@ -33,6 +34,9 @@ defmodule Matara.Work.UseCases.WorkItems do
     "cancel" => {__MODULE__, :cancel_work_item},
     "change_budget" => {__MODULE__, :change_budget}
   }
+
+  def subscribe_work_item_view(work_item_id),
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.WorkItems.topic(work_item_id))
 
   def get_work_item!(%Scope{} = scope, id) do
     item = Views.WorkItem |> Queries.WorkItems.readable_by(scope) |> Repo.get!(id)

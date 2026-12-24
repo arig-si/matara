@@ -8,6 +8,7 @@ defmodule Matara.Work.Projections.Blockers do
   alias Matara.Work.Codec
   alias Matara.Work.Events.BlockerCleared
   alias Matara.Work.Events.BlockerRaised
+  alias Matara.Work.History
   alias Matara.Work.Partition
   alias Matara.Work.Views.Blocker
 
@@ -16,9 +17,18 @@ defmodule Matara.Work.Projections.Blockers do
       name: "blockers",
       partition: Partition.name(),
       decode: &Codec.decode/1,
-      project: &project/2
+      project: &changed/2,
+      after_commit: &after_commit/1
     }
   end
+
+  defp changed(multi, %type{} = event) when type in [BlockerRaised, BlockerCleared],
+    do: multi |> project(event) |> Multi.put(:work_order_id, event.work_order_id)
+
+  defp changed(multi, _event), do: multi
+
+  defp after_commit(%{work_order_id: id}), do: History.notify(id)
+  defp after_commit(_changes), do: :ok
 
   defp project(multi, %BlockerRaised{} = event) do
     Multi.insert(
@@ -51,6 +61,4 @@ defmodule Matara.Work.Projections.Blockers do
       ]
     )
   end
-
-  defp project(multi, _event), do: multi
 end

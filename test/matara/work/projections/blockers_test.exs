@@ -13,6 +13,18 @@ defmodule Matara.Work.Projections.BlockersTest do
   defp open_blockers(ctx), do: Repo.all(Blocker.open(where(Blocker, work_item_id: ^ctx.root)))
 
   describe "projection/0" do
+    test "tells the Work Order's followers once the Blockers view holds the change", ctx do
+      order_id = to_string(ctx.work_order.id)
+      :ok = Work.subscribe_history(ctx.supplier, order_id)
+
+      {:ok, _, _version} =
+        Work.raise_blocker(ctx.supplier, ctx.root, %{"reason" => "needs_access"})
+
+      WorkSubscribers.run([Projections.Blockers.projection()])
+
+      assert_receive {:work_order_history, ^order_id}
+    end
+
     test "replaying the Blockers projection keeps when each was raised and cleared", ctx do
       {:ok, _, _version} =
         Work.raise_blocker(ctx.supplier, ctx.root, %{"reason" => "needs_access"})

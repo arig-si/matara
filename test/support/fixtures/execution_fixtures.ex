@@ -187,6 +187,10 @@ defmodule Matara.ExecutionFixtures do
 
   def make_ready(ctx, provider) do
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
+    make_ready(ctx, provider, wb)
+  end
+
+  def make_ready(ctx, provider, wb) do
     WorkSubscribers.run(WorkSubscribers.all(ctx.options))
 
     ScriptedWorkbenchProvider.notify(provider, "workbench/changed", %{

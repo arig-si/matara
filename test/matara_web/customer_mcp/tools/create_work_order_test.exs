@@ -42,7 +42,8 @@ defmodule MataraWeb.CustomerMcp.Tools.CreateWorkOrderTest do
                "id" => root_work_item_id,
                "title" => "Delivery",
                "state" => "in_handoff",
-               "budget_nano" => 100
+               "budget_nano" => 100,
+               "attachments" => [%{"label" => "Scope", "url" => "https://example.com/scope"}]
              }
            } = work_order
 

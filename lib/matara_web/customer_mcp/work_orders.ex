@@ -16,6 +16,7 @@ defmodule MataraWeb.CustomerMcp.WorkOrders do
     with {:ok, submitted, version} <- Work.submit_work_order(scope, attrs(params)),
          :ok <- Work.await_work_orders(submitted.id, version),
          :ok <- Work.await_work_items(submitted.id, version),
+         :ok <- Work.await_attachments(submitted.id, version),
          do: get(scope, submitted.id)
   end
 
