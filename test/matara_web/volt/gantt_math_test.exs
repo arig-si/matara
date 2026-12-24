@@ -153,6 +153,21 @@ defmodule MataraWeb.Volt.GanttMathTest do
       assert ["Wed, Dec 2", "Thu, Dec 3"] = Enum.map(days, & &1["label"])
     end
 
+    test "joins working segments less than a pixel apart", ctx do
+      segments = [
+        segment("working", 0, 5),
+        segment("working", 5 + 1 / 30, 10),
+        segment("on-hold", 10, 11),
+        segment("working", 11, 15)
+      ]
+
+      assert %{"tasks" => [%{"segments" => placed}]} =
+               layout(ctx, [Map.put(task("a", 0, 15), :segments, segments)])
+
+      joined = call(ctx, "joinWorking", [placed])
+      assert [{0, 197}, {217, 77}] = Enum.map(joined, &{round(&1["x"]), round(&1["width"])})
+    end
+
     test "draws the rows of a lane under it, one level deeper", ctx do
       lanes = [
         %{id: "a", name: "A", rows: [%{id: "b", name: "B", rows: [%{id: "c", name: "C"}]}]},
