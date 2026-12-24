@@ -96,6 +96,7 @@ defmodule MataraWeb.Router do
 
         get "/extensions", ExtensionController, :index
         put "/extensions/:identifier", ExtensionController, :update
+        patch "/extensions/:identifier", ExtensionController, :set_enabled
         delete "/extensions/:identifier", ExtensionController, :delete
         get "/revisions/:id/extension-references", RevisionController, :extension_references
 

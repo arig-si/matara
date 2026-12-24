@@ -374,6 +374,33 @@ defmodule Matara.Execution.ExtensionHooksTest do
     refute_received {:from_matara, ^alpha, %{"method" => "workbench/prepare"}}
   end
 
+  test "a Station that declares a disabled Extension is blocked", ctx do
+    alpha = extension(@alpha)
+    extension(@beta, %{"hooks" => []})
+    ctx = healthy(ctx, 2)
+
+    id =
+      work_item(ctx.provider, %{}, %{"model" => "m"},
+        setup: "true\n",
+        extensions: %{@beta => %{}}
+      )
+
+    beta = Extensions.get_extension!(owner(), @beta)
+    {:ok, _} = Extensions.set_enabled(owner(), beta, %{"enabled" => false})
+    healthy(ctx, 1)
+
+    {_agent, provider} = start_agent(ctx, [])
+    Execution.ensure_work_item(id, ctx.options)
+    make_ready(ctx, provider)
+
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
+
+    detail = "Setup failed at Extension #{@beta}: the Station declares it, and it is disabled"
+
+    assert [%{detail: ^detail}] = blockers(ctx, id)
+    refute_received {:from_matara, ^alpha, %{"method" => "workbench/prepare"}}
+  end
+
   test "a resumed Workbench waits for healthy Extensions before its Setup", ctx do
     register(@alpha)
     {socket, request} = await_initialize(@alpha)

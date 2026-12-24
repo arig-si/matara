@@ -25,6 +25,17 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
         ExtensionRegistrationResponse
       )
 
+  def set_enabled(conn, scope, _params) do
+    extension = Extensions.get_extension!(scope, conn.path_params["identifier"])
+
+    respond(
+      conn,
+      Extensions.set_enabled(scope, extension, conn.body_params),
+      :ok,
+      ExtensionResponse
+    )
+  end
+
   def delete(conn, scope, _params) do
     extension = Extensions.get_extension!(scope, conn.path_params["identifier"])
 
@@ -67,7 +78,7 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
         200,
         response,
         Operations.request_body(
-          Schemas.object(Map.take(ExtensionResponse.schema().properties, [:websocket_url]))
+          Schemas.object(request_fields([:websocket_url, :enabled]), [:websocket_url])
         )
       )
 
@@ -75,6 +86,23 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
       operation
       | description:
           "Owner only. Every successful write replaces the prior key. Save the new key from this response."
+    }
+  end
+
+  def open_api_operation(:set_enabled) do
+    operation =
+      Operations.build(
+        :set_extension_enabled,
+        [identifier_parameter()],
+        Schemas.data_schema(ref("Extension")),
+        200,
+        Operations.request_body(Schemas.object(request_fields([:enabled])))
+      )
+
+    %{
+      operation
+      | description:
+          "Owner only. Turns the Extension on or off. Its key and websocket_url stay as they are."
     }
   end
 
@@ -90,6 +118,8 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
 
     %{operation | description: "Owner only. Returns metadata for the registration removed."}
   end
+
+  defp request_fields(fields), do: Map.take(ExtensionResponse.schema().properties, fields)
 
   defp identifier_parameter,
     do: Operations.path_parameter(:identifier, ref("ExtensionIdentifier"), "Extension identifier")

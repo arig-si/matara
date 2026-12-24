@@ -26,6 +26,7 @@ defmodule Matara.Extensions.ConnectionManager do
       handlers: Keyword.get(options, :handlers, %{}),
       read: Keyword.get(options, :read, &Extensions.connection_targets/0),
       targets: nil,
+      disabled: [],
       monitors: %{},
       crashes: %{},
       retry: nil,
@@ -52,14 +53,20 @@ defmodule Matara.Extensions.ConnectionManager do
     state = %{state | monitors: monitors}
 
     case state.targets do
-      %{^key => target} when reason != :normal ->
-        Logger.error("The connection with Extension #{identifier} crashed: #{describe(reason)}")
-        state = Map.update!(state, :crashes, &Map.update(&1, identifier, 1, fn n -> n + 1 end))
+      %{^key => target} ->
+        state = count_crash(state, identifier, reason)
         {:noreply, state |> start_connection(key, target) |> assess()}
 
       _not_wanted ->
         {:noreply, assess(state)}
     end
+  end
+
+  defp count_crash(state, _identifier, :normal), do: state
+
+  defp count_crash(state, identifier, reason) do
+    Logger.error("The connection with Extension #{identifier} crashed: #{describe(reason)}")
+    Map.update!(state, :crashes, &Map.update(&1, identifier, 1, fn n -> n + 1 end))
   end
 
   defp describe({%exception{}, _stacktrace}), do: inspect(exception)
@@ -71,9 +78,11 @@ defmodule Matara.Extensions.ConnectionManager do
     if state.retry, do: Process.cancel_timer(state.retry)
 
     case read(state) do
-      {:ok, targets} ->
-        targets = Map.new(targets, &{{&1.identifier, &1.registered_at}, &1})
-        reconcile(%{state | targets: targets, retry: nil})
+      {:ok, registrations} ->
+        {enabled, disabled} = Enum.split_with(registrations, & &1.enabled)
+        targets = Map.new(enabled, &{{&1.identifier, &1.registered_at}, &1})
+        disabled = Enum.map(disabled, & &1.identifier)
+        reconcile(%{state | targets: targets, disabled: disabled, retry: nil})
 
       :error ->
         retry = Process.send_after(self(), :read_again, @read_retry)
@@ -164,7 +173,9 @@ defmodule Matara.Extensions.ConnectionManager do
     statuses = Map.new(current, fn {identifier, {_pid, status}} -> {identifier, status} end)
 
     faults =
-      if state.targets, do: Health.faults(statuses), else: [{nil, Health.unread()}]
+      if state.targets,
+        do: Health.faults(statuses, state.disabled),
+        else: [{nil, Health.unread()}]
 
     settled =
       for {identifier, text} <- faults, statuses[identifier] != :connecting, do: text

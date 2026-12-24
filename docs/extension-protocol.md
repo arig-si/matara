@@ -11,19 +11,38 @@ The words MUST, SHOULD and MAY say what a conforming implementation does.
 An Owner registers an Extension with `PUT /rest/v1/extensions/:identifier`:
 
 ```json
-{"websocket_url":"wss://github-extension.internal:4000/matara"}
+{"websocket_url":"wss://github-extension.internal:4000/matara","enabled":true}
 ```
 
 `websocket_url` is the address Matara connects to, `ws://` or `wss://` with a host.
+`enabled` is a boolean and `true` when left out.
 The response carries a key, returned only this once.
 The key is a secret.
 
-Registering the same identifier again replaces the key and the `websocket_url`.
+Registering the same identifier again replaces the key, the `websocket_url` and `enabled`.
 Matara then closes the open connection and connects anew.
 Deleting an Extension closes its connection.
 
-An Extension registered before Matara connected to Extensions has an empty `websocket_url`.
-Matara does not connect to it, and it is unavailable until it is registered again.
+### Disabling an Extension
+
+An Owner turns an Extension off and on with `PATCH /rest/v1/extensions/:identifier`:
+
+```json
+{"enabled":false}
+```
+
+It changes nothing else: the key and the `websocket_url` stay.
+
+While an Extension is disabled:
+
+- Matara does not connect to it, and closes an open connection.
+- It does not count for [health](#health).
+- Its Extension Hooks are not called and it gets no Extension Events.
+- A Station that declares it fails Setup.
+- Its [timers](#timers) are kept and not sent. They are sent once it is enabled again, and the hour of resends does not run meanwhile.
+
+An Extension registered before Matara connected to Extensions is disabled and has an empty `websocket_url`.
+It cannot be enabled with `PATCH`. Registering it again with its `websocket_url` enables it.
 
 ## Opening the connection
 
@@ -45,7 +64,7 @@ Authorization: Bearer <key>
 The Extension MUST refuse a wrong key with `401 Unauthorized`.
 Use `wss` unless the connection never leaves a trusted network.
 
-Matara connects to every registered Extension when it starts and when one is registered.
+Matara connects to every enabled Extension when it starts and when one is registered or enabled.
 When a connection is lost or cannot be made, Matara tries again for as long as the Extension is registered: at once, then after 0.5 seconds, doubling each time up to 30 seconds, then every 30 seconds.
 The waits start over once a connection has stayed up for 30 seconds after `initialize` was answered.
 
@@ -119,7 +138,7 @@ Rules for `dependsOn`:
 
 - It covers every Extension Hook of the Extension.
 - Extensions with no dependency between them are ordered by their identifiers.
-- A dependency that is not registered on the instance, or one that closes a cycle, is a fault. Matara keeps the connection.
+- A dependency that is not registered on the instance, one that is disabled, or one that closes a cycle, is a fault. Matara keeps the connection.
 
 ### `workbench/prepare`
 
@@ -164,7 +183,7 @@ Rules:
 - It is called once for a Workbench. After a failed Setup the next call names a new Workbench.
 - If Extensions stop being [healthy](#health) during Setup, also because of another Extension or one that already answered, Setup has not failed: Matara destroys the Workbench and starts over on a new one, once Extensions are healthy.
 - An Extension whose connection drops while it prepares does not get endless tries. The third time in a row for one Work Item, the Work Item gets a `setup_failed` Blocker instead. Other reasons to start over are not counted, and the count ends when Setup finishes.
-- A Station may declare only registered Extensions. When one it declares is not registered as Setup would start, the Work Item gets a `setup_failed` Blocker, and no Extension is called and no command runs. A declared Extension that did not ask for `workbench/prepare` is skipped.
+- A Station may declare only registered, enabled Extensions. When one it declares is not registered or is disabled as Setup would start, the Work Item gets a `setup_failed` Blocker, and no Extension is called and no command runs. A declared Extension that did not ask for `workbench/prepare` is skipped.
 
 ### `workbench/exec`
 
@@ -278,7 +297,7 @@ A timer that the Extension has not answered yet can be cancelled, also while Mat
 
 ## Health
 
-Extensions are healthy when every registered Extension is connected, has answered `initialize`, and has no fault.
+Extensions are healthy when every enabled Extension is connected, has answered `initialize`, and has no fault.
 It does not matter which Extension Hooks an Extension asked for.
 
 | Fault | Text |
@@ -287,6 +306,7 @@ It does not matter which Extension Hooks an Extension asked for.
 | Matara could not read the registrations | `The registered Extensions could not be read` |
 | Unknown name | `Extension com.example.clone asks for an unknown Extension Hook: workbench/polish` (or `Extension Event`) |
 | Unknown dependency | `Extension com.example.clone depends on si.arig.matara.gitlab, which is not registered` |
+| Disabled dependency | `Extension com.example.clone depends on si.arig.matara.gitlab, which is disabled` |
 | Dependency cycle | `Dependency cycle: com.example.clone -> si.arig.matara.github -> com.example.clone` |
 
 While Extensions are not healthy:

@@ -29,6 +29,11 @@ defmodule Matara.Extensions.Workers.FireTimerTest do
     %{socket: sockets[@first], other: sockets[@second]}
   end
 
+  defp set_enabled(owner, enabled) do
+    extension = Extensions.get_extension!(owner, @first)
+    {:ok, _} = Extensions.set_enabled(owner, extension, %{"enabled" => enabled})
+  end
+
   defp initialized do
     assert_receive {:from_matara, socket, %{"method" => "initialize"} = request}, 2_000
     ScriptedExtension.answer_initialize(socket, request)
@@ -148,6 +153,27 @@ defmodule Matara.Extensions.Workers.FireTimerTest do
       at: "2000-01-01T12:00:00Z",
       payload: ~s({"secret":"not in the log"})
     }
+
+  test "keeps a timer of a disabled Extension without counting its hour", %{socket: socket} do
+    create!(socket)
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    Matara.Repo.update_all(Oban.Job, set: [meta: %{"snoozed" => 60}])
+    set_enabled(owner, false)
+
+    for _minute <- 1..3, do: run_due_timers()
+
+    assert state() == "scheduled"
+    refute_receive {:from_matara, _socket, %{"method" => "timer/fired"}}, 100
+
+    set_enabled(owner, true)
+    {@first, socket} = initialized()
+    assert_healthy()
+    run_due_timers()
+
+    request = fired(socket)
+    answer(socket, request, %{"result" => %{}})
+    assert_state("cancelled")
+  end
 
   test "keeps a timer whose Extension is not connected for the next minute" do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))

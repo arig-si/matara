@@ -786,6 +786,9 @@ defmodule Matara.Execution.LlmWorker do
 
       {:error, {:unregistered, identifier}} ->
         close(data, Blockers.extension_unregistered(identifier))
+
+      {:error, {:disabled, identifier}} ->
+        close(data, Blockers.extension_disabled(identifier))
     end
   end
 

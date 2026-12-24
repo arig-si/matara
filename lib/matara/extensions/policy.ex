@@ -4,7 +4,7 @@ defmodule Matara.Extensions.Policy do
 
   import Matara.Access.Scope, only: [is_owner: 1]
 
-  @actions [:list, :register, :delete_extension]
+  @actions [:list, :register, :set_enabled, :delete_extension]
 
   @impl true
   def authorize(action, scope, _params) when action in @actions and is_owner(scope), do: true

@@ -328,24 +328,81 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     refute Extensions.healthy?(ctx.connection_manager)
   end
 
-  test "an Extension registered before it had a websocket_url is unavailable" do
+  test "an Extension registered before the upgrade does not count for health" do
     Repo.insert!(%Extension{
       identifier: @identifier,
       websocket_url: "",
+      enabled: false,
       ciphertext: Matara.Encryption.encrypt(String.duplicate("A", 43), "extension-key:v1"),
       registered_at: DateTime.utc_now(:microsecond)
     })
 
-    log =
-      capture_log(fn ->
-        connection_manager = start_connection_manager()
-        assert_faults([@unavailable])
-        Process.sleep(100)
-        refute Extensions.healthy?(connection_manager)
-        assert Registry.count(Module.concat(connection_manager, Registry)) == 0
-      end)
+    connection_manager = start_connection_manager()
 
-    assert log =~ @unavailable
+    assert_faults([])
+    assert Extensions.healthy?(connection_manager)
+    assert Extensions.connected(connection_manager) == []
+    assert Registry.count(Module.concat(connection_manager, Registry)) == 0
+  end
+
+  defp set_enabled(ctx, enabled, identifier \\ @identifier) do
+    extension = Extensions.get_extension!(ctx.owner, identifier)
+    {:ok, _} = Extensions.set_enabled(ctx.owner, extension, %{"enabled" => enabled})
+  end
+
+  test "disabling closes the connection and enabling opens one again", ctx do
+    ctx = with_connection_manager(ctx)
+    key = register(ctx)
+    ctx = healthy(ctx)
+    socket = ctx.socket
+
+    set_enabled(ctx, false)
+
+    assert_receive {:extension_closed, ^socket}, 2_000
+    assert Extensions.healthy?(ctx.connection_manager)
+    assert Extensions.connected(ctx.connection_manager) == []
+
+    assert Extensions.request(@identifier, "x/y", %{}, 20, ctx.connection_manager) ==
+             {:error, :not_connected}
+
+    assert Extensions.notify(@identifier, "x/y", %{}, ctx.connection_manager) ==
+             {:error, :not_connected}
+
+    set_enabled(ctx, true)
+
+    assert_faults([@unavailable])
+    {socket, request} = connect()
+    ScriptedExtension.answer_initialize(socket, request)
+    assert_faults([])
+    assert_received {:extension_upgrade, _path, ["Bearer " <> ^key]}
+  end
+
+  test "enabling right after disabling keeps a connection", ctx do
+    ctx = with_connection_manager(ctx)
+    register(ctx)
+    ctx = healthy(ctx)
+    socket = ctx.socket
+
+    set_enabled(ctx, false)
+    set_enabled(ctx, true)
+
+    assert_receive {:extension_closed, ^socket}, 2_000
+    {socket, request} = connect()
+    ScriptedExtension.answer_initialize(socket, request)
+    wait_until(fn -> Extensions.healthy?(ctx.connection_manager) end)
+  end
+
+  test "a dependency on a disabled Extension is a fault", ctx do
+    ctx = with_connection_manager(ctx)
+    register(ctx, "com.example.other")
+    set_enabled(ctx, false, "com.example.other")
+    register(ctx)
+    {socket, request} = connect()
+    ScriptedExtension.answer_initialize(socket, request, %{"dependsOn" => ["com.example.other"]})
+
+    assert_faults([
+      "Extension #{@identifier} depends on com.example.other, which is disabled"
+    ])
   end
 
   test "a crashed connection comes back without touching the others", ctx do

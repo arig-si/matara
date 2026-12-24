@@ -22,6 +22,9 @@ defmodule Matara.Execution.Blockers do
     do:
       setup_failed("Extension #{identifier}", "the Station declares it, and it is not registered")
 
+  def extension_disabled(identifier),
+    do: setup_failed("Extension #{identifier}", "the Station declares it, and it is disabled")
+
   def setup_unreadable,
     do:
       blocker(

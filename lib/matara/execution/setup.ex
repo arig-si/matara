@@ -39,12 +39,14 @@ defmodule Matara.Execution.Setup do
         :ok
 
       missing ->
-        case Enum.sort(missing -- Extensions.registered(missing)) do
-          [] -> :unhealthy
-          [identifier | _rest] -> {:error, {:unregistered, identifier}}
-        end
+        enabled = Extensions.enabled_by_identifier(missing)
+        Enum.find_value(missing, :unhealthy, &not_callable(&1, Map.fetch(enabled, &1)))
     end
   end
+
+  defp not_callable(identifier, :error), do: {:error, {:unregistered, identifier}}
+  defp not_callable(identifier, {:ok, false}), do: {:error, {:disabled, identifier}}
+  defp not_callable(_identifier, {:ok, true}), do: nil
 
   def prepare(identifier, params, connection_manager) do
     case Extensions.request(identifier, @hook, params, @hook_timeout_ms, connection_manager) do
