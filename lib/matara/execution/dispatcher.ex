@@ -5,6 +5,7 @@ defmodule Matara.Execution.Dispatcher do
   alias Matara.Access.Scope
   alias Matara.Execution.DispatcherDecisions
   alias Matara.Execution.LlmWorker
+  alias Matara.Execution.Timekeeping
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.WorkbenchCleanup
   alias Matara.Execution.Workbenches
@@ -281,13 +282,18 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   defp prepared(state, work_item_id, {:ok, need}),
-    do: state |> forget(work_item_id) |> place(need)
+    do: state |> drop_need(work_item_id) |> place(need)
 
   defp prepared(state, work_item_id, :unwanted), do: forget(state, work_item_id)
 
   defp forget(state, work_item_id) do
-    :ets.delete(state.options.waiting, work_item_id)
+    if :ets.take(state.options.waiting, work_item_id) != [],
+      do: Timekeeping.workbench_wait_ended(work_item_id)
 
+    drop_need(state, work_item_id)
+  end
+
+  defp drop_need(state, work_item_id) do
     %{
       state
       | needs_offer: Map.delete(state.needs_offer, work_item_id),
@@ -301,11 +307,18 @@ defmodule Matara.Execution.Dispatcher do
     if attempts > @max_attempts do
       forget(state, work_item_id)
     else
-      :ets.insert(state.options.waiting, {work_item_id, reason})
+      explain(state, work_item_id, reason)
 
       state
       |> schedule(work_item_id, state.options.timings.wake_retry)
       |> Map.update!(:attempts, &Map.put(&1, work_item_id, attempts))
+    end
+  end
+
+  defp explain(state, work_item_id, reason) do
+    if :ets.lookup(state.options.waiting, work_item_id) != [{work_item_id, reason}] do
+      :ets.insert(state.options.waiting, {work_item_id, reason})
+      Timekeeping.workbench_wait_started(work_item_id, reason)
     end
   end
 
@@ -338,7 +351,7 @@ defmodule Matara.Execution.Dispatcher do
 
     cond do
       Registry.lookup(state.options.registry, work_item_id) != [] ->
-        state
+        forget(state, work_item_id)
 
       is_map_key(state.releasing, work_item_id) ->
         later(state, work_item_id, "its Workbench is being released")
@@ -350,7 +363,7 @@ defmodule Matara.Execution.Dispatcher do
 
   defp place_free(state, need) do
     case recorded_workbench(state.options, need.item.id) do
-      {:ok, workbench} -> launch(state, need, workbench, true)
+      {:ok, workbench} -> state |> forget(need.work_item_id) |> launch(need, workbench, true)
       :none -> select_offer(state, need)
     end
   end
@@ -392,7 +405,7 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   defp wait(state, need, reason) do
-    :ets.insert(state.options.waiting, {need.work_item_id, reason})
+    explain(state, need.work_item_id, reason)
     %{state | needs_offer: Map.put(state.needs_offer, need.work_item_id, need)}
   end
 
@@ -407,11 +420,13 @@ defmodule Matara.Execution.Dispatcher do
 
     case Workbenches.insert(attrs) do
       {:ok, workbench} ->
+        :ets.delete(state.options.waiting, need.work_item_id)
+        Timekeeping.workbench_wait_ended(need.work_item_id)
         WorkItemEvents.publish(need.work_item_id, {:workbench_changed, workbench})
         launch(state, need, workbench, false)
 
       {:error, %Ecto.Changeset{}} ->
-        state
+        forget(state, need.work_item_id)
     end
   end
 
@@ -455,7 +470,7 @@ defmodule Matara.Execution.Dispatcher do
             {state, [work_item_id | ready]}
 
           {:error, reason} ->
-            :ets.insert(state.options.waiting, {work_item_id, reason})
+            explain(state, work_item_id, reason)
             {state, ready}
         end
       end)

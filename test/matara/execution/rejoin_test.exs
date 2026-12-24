@@ -103,7 +103,7 @@ defmodule Matara.Execution.RejoinTest do
     run = running_agent(ctx, hold: true)
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
 
-    Supervisor.terminate_child(ctx.options.supervisor, Dispatcher)
+    shutdown_dispatcher(ctx.options)
 
     shutdown_workers(ctx.options)
     drain(run.id)

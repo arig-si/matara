@@ -3,6 +3,7 @@ defmodule Matara.Execution.Workbenches do
 
   import Ecto.Query
 
+  alias Matara.Execution.Timekeeping
   alias Matara.Execution.Workbench
   alias Matara.Extensions
   alias Matara.Repo
@@ -39,6 +40,7 @@ defmodule Matara.Execution.Workbenches do
 
     case Repo.delete_all(query) do
       {1, [workbench]} ->
+        Timekeeping.turn_ended(workbench.work_item_id)
         tell_destroyed(workbench, connection_manager)
         {:ok, workbench}
 

@@ -128,7 +128,7 @@ defmodule Matara.Execution.DispatcherTest do
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     WorkFixtures.cancel_work_item(member, id, %{})
 
-    Supervisor.terminate_child(ctx.options.supervisor, Dispatcher)
+    shutdown_dispatcher(ctx.options)
 
     {_agent, _provider} = start_agent(ctx, [])
     Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
@@ -153,7 +153,7 @@ defmodule Matara.Execution.DispatcherTest do
     assert_receive {:prompt, _}
     assert {:ok, %{state: :attached}} = LlmWorker.status(ctx.options, id)
 
-    Supervisor.terminate_child(ctx.options.supervisor, Dispatcher)
+    shutdown_dispatcher(ctx.options)
 
     shutdown_workers(ctx.options)
 

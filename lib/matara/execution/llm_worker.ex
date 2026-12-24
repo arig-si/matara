@@ -15,6 +15,7 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.SetupDrops
   alias Matara.Execution.Spend
   alias Matara.Execution.Telemetry
+  alias Matara.Execution.Timekeeping
   alias Matara.Execution.ToolHandler
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.Turns
@@ -140,8 +141,10 @@ defmodule Matara.Execution.LlmWorker do
   def handle_event(:enter, :closing, :closing, _data),
     do: {:keep_state_and_data, [{:state_timeout, 0, :go}]}
 
-  def handle_event(:enter, _old, :closing, data),
-    do: {:keep_state, close_cleared(data), [{:state_timeout, 0, :go}]}
+  def handle_event(:enter, _old, :closing, data) do
+    Timekeeping.turn_ended(data.work_item_id)
+    {:keep_state, close_cleared(data), [{:state_timeout, 0, :go}]}
+  end
 
   def handle_event(:enter, _old, _state, _data),
     do: {:keep_state_and_data, [{:state_timeout, 0, :go}]}
@@ -658,6 +661,8 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp restart(data, kind) do
+    Timekeeping.turn_ended(data.work_item_id)
+
     case Acp.restart_allowed(data.link, System.system_time(:millisecond)) do
       {:error, :too_many_stops} ->
         close(data, Blockers.from_failure(:too_many_stops))
@@ -919,6 +924,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp perform({:end_turn, outcome}, data, actions) do
+    Timekeeping.turn_ended(data.work_item_id)
     WorkItemEvents.publish(data.work_item_id, {:turn_ended, outcome})
     continue(turn_ended(stop_turn_span(data, outcome), outcome), actions)
   end
@@ -986,6 +992,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp start_turn(data, turn) do
+    Timekeeping.turn_started(data.work_item_id)
     WorkItemEvents.publish(data.work_item_id, {:turn_started, %{turn: turn}})
     start_turn_span(data, turn)
   end
