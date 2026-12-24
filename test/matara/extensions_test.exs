@@ -78,6 +78,64 @@ defmodule Matara.ExtensionsTest do
     end
   end
 
+  describe "set_enabled/3" do
+    setup %{owner: owner} do
+      {:ok, response} = Extensions.register(owner, @identifier, %{"websocket_url" => @url})
+      %{extension: Extensions.get_extension!(owner, @identifier), response: response}
+    end
+
+    test "turns the Extension off and on and keeps the rest", ctx do
+      assert ctx.response.enabled
+
+      assert {:ok, %{enabled: false}} =
+               Extensions.set_enabled(ctx.owner, ctx.extension, %{"enabled" => false})
+
+      disabled = Extensions.get_extension!(ctx.owner, @identifier)
+      refute disabled.enabled
+
+      assert {:ok, _enabled} =
+               Extensions.set_enabled(ctx.owner, disabled, %{
+                 "enabled" => true,
+                 "websocket_url" => "ws://elsewhere.example"
+               })
+
+      enabled = Extensions.get_extension!(ctx.owner, @identifier)
+
+      assert Map.take(enabled, [:enabled, :websocket_url, :ciphertext, :registered_at]) ==
+               Map.take(ctx.extension, [:enabled, :websocket_url, :ciphertext, :registered_at])
+    end
+
+    test "without a boolean returns an error", ctx do
+      for attrs <- [%{}, %{"enabled" => nil}, %{"enabled" => "off"}] do
+        assert {:error, changeset} = Extensions.set_enabled(ctx.owner, ctx.extension, attrs)
+        assert %{enabled: ["must be true or false"]} = errors_on(changeset)
+      end
+    end
+
+    test "refuses to enable an Extension without a websocket_url", ctx do
+      extension =
+        ctx.extension
+        |> Ecto.Changeset.change(enabled: false, websocket_url: "")
+        |> Repo.update!()
+
+      assert {:error, changeset} =
+               Extensions.set_enabled(ctx.owner, extension, %{"enabled" => true})
+
+      assert %{enabled: [_]} = errors_on(changeset)
+
+      assert {:ok, %{enabled: true}} =
+               Extensions.register(ctx.owner, @identifier, %{"websocket_url" => @url})
+    end
+
+    test "registers a disabled Extension when asked to", %{owner: owner} do
+      assert {:ok, %{enabled: false}} =
+               Extensions.register(owner, @identifier, %{
+                 "websocket_url" => @url,
+                 "enabled" => false
+               })
+    end
+  end
+
   describe "list/2" do
     test "with an invalid cursor and limit returns an error", %{owner: owner} do
       assert {:error, changeset} =

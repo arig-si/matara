@@ -18,7 +18,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Upgrading: register each Extension again with its `websocket_url`, or delete it, before work starts (#449)
+- Upgrading: existing Extensions are disabled; register one again with its `websocket_url` to use it (#449)
 - Leave websocket_url empty for Extensions registered before the upgrade (#456)
 - Let Extensions prepare a Workbench during Setup and run commands in it (#451)
 - Connect to registered Extensions over WebSocket (#449)
@@ -28,6 +28,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Turn an Extension off without deleting it (#457)
 - Offer timers to Extensions (#450)
 - Describe workbench/exec in the Workbench Provider protocol (#447)
 - Run Work Items on Workbenches that providers offer (#440)

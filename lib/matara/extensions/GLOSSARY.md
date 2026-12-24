@@ -4,6 +4,9 @@ The separate programs an Owner registers on a Matara instance, and what Matara c
 
 ## Language
 
+**Disabled Extension**:
+An *Extension* an Owner has turned off. It stays registered, and Matara does not connect to it or call it.
+
 **Extension**:
 A separate program, registered on a Matara instance under an identifier, that Matara connects to and keeps one connection with.
 

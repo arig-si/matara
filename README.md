@@ -113,7 +113,8 @@ An Owner registers an Extension installation-wide with
 `PUT /rest/v1/extensions/com.example.tickets` and the `websocket_url` Matara
 connects to. Save the returned key for the Extension. Each registration replaces
 the prior key and is the only time Matara returns the new key. No Work Item
-starts while a registered Extension is not healthy.
+starts while an enabled Extension is not healthy. `PATCH` on the same path with
+`{"enabled": false}` turns an Extension off without removing it.
 Use `matara extension list` to see registration metadata and
 `matara extension remove com.example.tickets` to remove a registration.
 

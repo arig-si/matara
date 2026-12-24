@@ -18,7 +18,7 @@ defmodule Matara.Extensions do
   defdelegate authorize(action, scope, params), to: Matara.Extensions.Policy
 
   @salt "extension-key:v1"
-  @metadata [:identifier, :websocket_url, :registered_at]
+  @metadata [:identifier, :websocket_url, :enabled, :registered_at]
   @private_query [log: false, telemetry_event: nil]
   @registrations_topic "extensions:registrations"
 
@@ -56,7 +56,7 @@ defmodule Matara.Extensions do
 
       options = [
         conflict_target: :identifier,
-        on_conflict: {:replace, [:websocket_url, :ciphertext, :registered_at]}
+        on_conflict: {:replace, [:websocket_url, :enabled, :ciphertext, :registered_at]}
       ]
 
       with {:ok, saved} <- Repo.insert(changeset, options ++ @private_query) do
@@ -68,6 +68,15 @@ defmodule Matara.Extensions do
 
   def get_extension!(scope, identifier),
     do: Extension |> Extension.readable_by(scope) |> Repo.get!(identifier)
+
+  def set_enabled(scope, %Extension{} = extension, attrs) do
+    with :ok <- Bodyguard.permit(__MODULE__, :set_enabled, scope, extension),
+         {:ok, updated} <-
+           extension |> Extension.enabled_changeset(attrs) |> Repo.update(@private_query) do
+      registrations_changed()
+      {:ok, updated}
+    end
+  end
 
   def delete_extension(scope, %Extension{} = extension) do
     with :ok <- Bodyguard.permit(__MODULE__, :delete_extension, scope, extension),
@@ -90,13 +99,14 @@ defmodule Matara.Extensions do
     query =
       from extension in Extension,
         select:
-          {extension.identifier, extension.websocket_url, extension.ciphertext,
+          {extension.identifier, extension.websocket_url, extension.enabled, extension.ciphertext,
            extension.registered_at}
 
-    for {identifier, url, ciphertext, registered_at} <- Repo.all(query, @private_query) do
+    for {identifier, url, enabled, ciphertext, registered_at} <- Repo.all(query, @private_query) do
       %{
         identifier: identifier,
         websocket_url: url,
+        enabled: enabled,
         key: decrypt_key(ciphertext),
         registered_at: registered_at
       }
@@ -140,12 +150,14 @@ defmodule Matara.Extensions do
     end
   end
 
-  @doc "Those of the identifiers that an Extension is registered under."
-  def registered(identifiers) do
-    Repo.all(
-      from extension in Extension,
-        where: extension.identifier in ^identifiers,
-        select: extension.identifier
+  @doc "Whether each registered Extension among the identifiers is enabled."
+  def enabled_by_identifier(identifiers) do
+    Map.new(
+      Repo.all(
+        from extension in Extension,
+          where: extension.identifier in ^identifiers,
+          select: {extension.identifier, extension.enabled}
+      )
     )
   end
 

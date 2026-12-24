@@ -43,6 +43,25 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
     end
   end
 
+  describe "set extension enabled" do
+    setup [:create_extension]
+
+    test "renders the extension turned off, without a key", %{conn: conn} do
+      conn = patch(conn, ~p"/rest/v1/extensions/#{@identifier}", JSON.encode!(%{enabled: false}))
+
+      assert %{"enabled" => false, "websocket_url" => "wss://" <> _} =
+               extension = json_response(conn, 200)["data"]
+
+      refute Map.has_key?(extension, "key")
+      assert_operation_response(conn, "set_extension_enabled")
+    end
+
+    test "renders errors when enabled is missing", %{conn: conn} do
+      conn = patch(conn, ~p"/rest/v1/extensions/#{@identifier}", JSON.encode!(%{}))
+      assert json_response(conn, 422)["errors"]["enabled"]
+    end
+  end
+
   describe "delete extension" do
     setup [:create_extension]
 

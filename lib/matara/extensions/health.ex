@@ -9,10 +9,10 @@ defmodule Matara.Extensions.Health do
 
   def unavailable?(faults, identifier), do: unavailable(identifier) in faults
 
-  def faults(statuses) do
+  def faults(statuses, disabled \\ []) do
     identifiers = statuses |> Map.keys() |> Enum.sort()
 
-    Enum.flat_map(identifiers, &own_faults(&1, statuses[&1], statuses)) ++
+    Enum.flat_map(identifiers, &own_faults(&1, statuses[&1], statuses, disabled)) ++
       cycles(identifiers, statuses)
   end
 
@@ -25,16 +25,18 @@ defmodule Matara.Extensions.Health do
     order(up, up |> Map.keys() |> Enum.sort(), [])
   end
 
-  defp own_faults(identifier, {:up, announced}, statuses) do
+  defp own_faults(identifier, {:up, announced}, statuses, disabled) do
     unknown(identifier, "Extension Hook", Enum.reject(announced.hooks, &(&1 in @hooks))) ++
       unknown(identifier, "Extension Event", Enum.reject(announced.events, &(&1 in @events))) ++
       for dependency <- Enum.uniq(announced.depends_on),
           not is_map_key(statuses, dependency) do
-        {identifier, "Extension #{identifier} depends on #{dependency}, which is not registered"}
+        why = if dependency in disabled, do: "disabled", else: "not registered"
+        {identifier, "Extension #{identifier} depends on #{dependency}, which is #{why}"}
       end
   end
 
-  defp own_faults(identifier, _not_up, _statuses), do: [{identifier, unavailable(identifier)}]
+  defp own_faults(identifier, _not_up, _statuses, _disabled),
+    do: [{identifier, unavailable(identifier)}]
 
   defp unavailable(identifier), do: "Extension #{identifier} is unavailable"
 
