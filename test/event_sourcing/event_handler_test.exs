@@ -11,7 +11,7 @@ defmodule EventSourcing.EventHandlerTest do
   @name "count"
 
   setup %{stream: stream} do
-    {:ok, id} = EventStore.create_partition(@partition)
+    {:ok, id} = create_partition(@partition)
     {:ok, _, _} = Counter.add(stream, [1, 2, 3], partition_id: id)
     :ok
   end

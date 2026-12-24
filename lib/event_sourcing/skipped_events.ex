@@ -71,7 +71,7 @@ defmodule EventSourcing.SkippedEvents do
 
   defp of(repo, subscriber) do
     partition =
-      repo |> Sandbox.partition(subscriber.partition) |> StoredStream.partition_name()
+      Sandbox.stream_name(repo, StoredStream.partition_name(subscriber.partition))
 
     from(skipped in SkippedEvent,
       join: subscription in Subscription,

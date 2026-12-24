@@ -17,6 +17,7 @@ defmodule Matara.DataCase do
   use ExUnit.CaseTemplate
 
   alias Ecto.Adapters.SQL.Sandbox
+  alias EventSourcing.Sandbox, as: EventSandbox
   alias Matara.Ids
 
   using do
@@ -39,11 +40,16 @@ defmodule Matara.DataCase do
   end
 
   @doc """
-  Sets up the sandbox based on the test tags.
+  Sets up the sandbox based on the test tags, and the test's own partitions.
   """
   def setup_sandbox(tags) do
     pid = Sandbox.start_owner!(Matara.Repo, shared: not tags[:async])
     on_exit(fn -> Sandbox.stop_owner(pid) end)
+
+    EventSandbox.create_partitions(Matara.Repo, [
+      Matara.Work.Partition.name(),
+      Matara.Runtime.Partition.name()
+    ])
 
     :ok
   end

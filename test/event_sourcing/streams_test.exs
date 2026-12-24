@@ -5,12 +5,12 @@ defmodule EventSourcing.StreamsTest do
   alias EventSourcing.Streams
 
   defp billing do
-    {:ok, partition_id} = Streams.create_partition(Repo, "billing")
+    {:ok, partition_id} = create_partition("billing")
     [partition_id: partition_id]
   end
 
   defp inventory do
-    {:ok, partition_id} = Streams.create_partition(Repo, "inventory")
+    {:ok, partition_id} = create_partition("inventory")
     [partition_id: partition_id]
   end
 
@@ -68,6 +68,17 @@ defmodule EventSourcing.StreamsTest do
 
       assert Streams.partition_version(Repo, opts[:partition_id]) == 0
       assert length(read_partition("billing")) == 2
+    end
+
+    test "refuses a partition the test's setup did not create" do
+      {:ok, partition_id} = Streams.create_partition(Repo, "unprepared")
+
+      for use_partition <- [
+            fn -> append("order-1", 0, [event(1)], partition_id: partition_id) end,
+            fn -> Streams.partition_id(Repo, "unprepared") end
+          ] do
+        assert_raise RuntimeError, ~r/create_partitions\/2 in its setup/, use_partition
+      end
     end
 
     test "keeps a stream in the partition it was created in" do

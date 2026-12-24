@@ -8,7 +8,7 @@ defmodule EventSourcing.AggregateServerTest do
   @counter Counter.aggregate()
 
   setup do
-    {:ok, partition_id} = EventStore.create_partition("aggregate-test")
+    {:ok, partition_id} = create_partition("aggregate-test")
     %{opts: [partition_id: partition_id, stream_type: "counter"]}
   end
 
