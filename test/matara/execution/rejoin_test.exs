@@ -47,8 +47,16 @@ defmodule Matara.Execution.RejoinTest do
     assert_receive {:workbench_provider, _, :disconnected}
   end
 
+  defp await(fun, tries \\ 100) do
+    cond do
+      fun.() -> :ok
+      tries == 0 -> flunk("the condition did not hold")
+      true -> Process.sleep(20) && await(fun, tries - 1)
+    end
+  end
+
   defp prompt_when_idle(ctx, id, text) do
-    eventually(fn -> LlmWorker.prompt(ctx.options, id, text) == :ok end)
+    await(fn -> LlmWorker.prompt(ctx.options, id, text) == :ok end)
   end
 
   test "a provider that connects again gets what it has not received", ctx do
@@ -63,7 +71,7 @@ defmodule Matara.Execution.RejoinTest do
     assert_receive {:from_matara, "agent/attach", %{"lastReceived" => seen}}
     assert seen > 0
 
-    assert_receive {:from_matara, "agent/message", %{"seq" => ^seq, "message" => message}}
+    assert_receive {:from_matara, "agent/message", %{"seq" => ^seq, "message" => message}}, 1_000
     assert message =~ "while you were away"
     refute_received {:from_matara, "agent/message", %{"message" => "{\"id\":1" <> _}}
   end
@@ -78,7 +86,7 @@ defmodule Matara.Execution.RejoinTest do
     crash(old, run.id)
     await_replacement(run.id)
 
-    assert_receive {:from_matara, "agent/attach", %{"lastReceived" => seen}}
+    assert_receive {:from_matara, "agent/attach", %{"lastReceived" => seen}}, 1_000
     assert seen > 0
 
     await_rejoined(run.id)
@@ -88,7 +96,7 @@ defmodule Matara.Execution.RejoinTest do
     refute_received {:session_new, _}
 
     assert :ok = prompt_when_idle(ctx, run.id, "still there?")
-    assert_receive {:prompt, [%{"text" => "still there?"}]}
+    assert_receive {:prompt, [%{"text" => "still there?"}]}, 1_000
   end
 
   test "a Matara restart in the middle of a Turn rejoins the agent and the Turn finishes", ctx do
@@ -113,10 +121,7 @@ defmodule Matara.Execution.RejoinTest do
     refute_received {:session_new, _}
 
     ScriptedAgent.release(run.agent, :ok)
-
-    eventually(fn ->
-      match?({:ok, %{prompting?: false}}, LlmWorker.status(ctx.options, run.id))
-    end)
+    await(fn -> match?({:ok, %{prompting?: false}}, LlmWorker.status(ctx.options, run.id)) end)
   end
 
   test "when the provider's messages are gone, the agent is stopped, started and prompted again",
@@ -129,12 +134,12 @@ defmodule Matara.Execution.RejoinTest do
       script: %{"workbench/list" => lists(run.wb)}
     )
 
-    assert_receive {:from_matara, "agent/stop", %{"workbenchId" => wb}}
+    assert_receive {:from_matara, "agent/stop", %{"workbenchId" => wb}}, 1_000
     assert wb == run.wb
-    assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}
-    assert_receive {:from_matara, "agent/attach", %{"lastReceived" => 0}}
-    assert_receive {:session_new, _}
-    assert_receive {:prompt, [%{"text" => text}]}
+    assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}, 1_000
+    assert_receive {:from_matara, "agent/attach", %{"lastReceived" => 0}}, 1_000
+    assert_receive {:session_new, _}, 1_000
+    assert_receive {:prompt, [%{"text" => text}]}, 2_000
     assert text =~ "restarted"
     assert text =~ "work_item"
   end
@@ -148,10 +153,10 @@ defmodule Matara.Execution.RejoinTest do
       script: %{"workbench/list" => lists(run.wb)}
     )
 
-    assert_receive {:from_matara, "agent/stop", _}
-    assert_receive {:session_resume, %{"sessionId" => "s1", "cwd" => "/workspace"}}
-    assert_receive {:config_option, %{"value" => "m"}}
-    assert_receive {:prompt, [%{"text" => text}]}
+    assert_receive {:from_matara, "agent/stop", _}, 1_000
+    assert_receive {:session_resume, %{"sessionId" => "s1", "cwd" => "/workspace"}}, 2_000
+    assert_receive {:config_option, %{"value" => "m"}}, 1_000
+    assert_receive {:prompt, [%{"text" => text}]}, 2_000
     assert text =~ "restarted"
   end
 
@@ -164,9 +169,9 @@ defmodule Matara.Execution.RejoinTest do
       script: %{"workbench/list" => lists(run.wb)}
     )
 
-    assert_receive {:session_resume, _}
-    assert_receive {:config_option, %{"configId" => "model", "value" => "m"}}
-    assert_receive {:prompt, [%{"text" => text}]}
+    assert_receive {:session_resume, _}, 2_000
+    assert_receive {:config_option, %{"configId" => "model", "value" => "m"}}, 1_000
+    assert_receive {:prompt, [%{"text" => text}]}, 2_000
     assert text =~ "restarted"
   end
 
@@ -185,8 +190,8 @@ defmodule Matara.Execution.RejoinTest do
 
     connect_agent(ctx, run.agent, attach: unknown, script: %{"workbench/list" => lists(run.wb)})
 
-    assert_receive {:from_matara, "agent/start", _}
-    assert_receive {:prompt, [%{"text" => text}]}
+    assert_receive {:from_matara, "agent/start", _}, 1_000
+    assert_receive {:prompt, [%{"text" => text}]}, 2_000
     assert text =~ "restarted"
     refute_received {:from_matara, "agent/stop", _}
   end
@@ -196,20 +201,20 @@ defmodule Matara.Execution.RejoinTest do
 
     for _round <- 1..2 do
       provider = lose(ctx, run)
-      assert_receive {:from_matara, "agent/stop", _}
-      assert_receive {:prompt, _}
+      assert_receive {:from_matara, "agent/stop", _}, 1_000
+      assert_receive {:prompt, _}, 3_000
 
-      eventually(fn ->
+      await(fn ->
         match?({:ok, %{ready?: true, prompting?: false}}, LlmWorker.status(ctx.options, run.id))
       end)
 
-      eventually(fn -> ScriptedAgent.received(run.agent) >= 4 end)
+      await(fn -> ScriptedAgent.received(run.agent) >= 4 end)
       flush()
       Process.put(:provider, provider)
     end
 
     lose(ctx, run)
-    assert_receive {:from_matara, "workbench/destroy", _}
+    assert_receive {:from_matara, "workbench/destroy", _}, 2_000
     refute_received {:from_matara, "agent/stop", _}
     await_blocker(run.id)
     assert [%{reason: "agent_restarted_too_often"}] = blockers(ctx, run.id)

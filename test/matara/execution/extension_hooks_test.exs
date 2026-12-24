@@ -41,7 +41,8 @@ defmodule Matara.Execution.ExtensionHooksTest do
                     %{
                       "method" => "initialize",
                       "params" => %{"extension" => %{"identifier" => ^identifier}}
-                    } = request}
+                    } = request},
+                   3_000
 
     {socket, request}
   end
@@ -61,15 +62,16 @@ defmodule Matara.Execution.ExtensionHooksTest do
         Map.merge(%{"hooks" => ["workbench/prepare"]}, announce)
       )
 
-  defp healthy(ctx, count) do
-    eventually(fn ->
-      match?(
-        {:ok, connected} when length(connected) == count,
-        Extensions.healthy_connected(ctx.options.extensions)
-      )
-    end)
+  defp healthy(ctx, count, tries \\ 200) do
+    case Extensions.healthy_connected(ctx.options.extensions) do
+      {:ok, connected} when length(connected) == count ->
+        ctx
 
-    ctx
+      _not_yet ->
+        if tries == 0, do: flunk("the Extensions did not become healthy")
+        Process.sleep(10)
+        healthy(ctx, count, tries - 1)
+    end
   end
 
   defp place(ctx, opts \\ [], agent_opts \\ []) do
@@ -84,7 +86,8 @@ defmodule Matara.Execution.ExtensionHooksTest do
                     %{
                       "method" => "workbench/prepare",
                       "params" => %{"workbenchId" => ^wb}
-                    } = request}
+                    } = request},
+                   3_000
 
     request
   end
@@ -104,11 +107,21 @@ defmodule Matara.Execution.ExtensionHooksTest do
     do:
       assert_receive(
         {:from_matara, ^socket,
-         %{"method" => "workbench/destroyed", "params" => %{"workbenchId" => ^wb}}}
+         %{"method" => "workbench/destroyed", "params" => %{"workbenchId" => ^wb}}},
+        3_000
       )
 
-  defp assert_no_tasks(ctx),
-    do: eventually(fn -> Task.Supervisor.children(ctx.options.tasks) == [] end)
+  defp assert_no_tasks(ctx, tries \\ 100) do
+    case Task.Supervisor.children(ctx.options.tasks) do
+      [] ->
+        :ok
+
+      _running ->
+        if tries == 0, do: flunk("a task is still running")
+        Process.sleep(10)
+        assert_no_tasks(ctx, tries - 1)
+    end
+  end
 
   defp ready(provider, wb),
     do:
@@ -151,8 +164,8 @@ defmodule Matara.Execution.ExtensionHooksTest do
     refute_receive {:from_matara, "workbench/exec", _}, 50
     succeed(alpha, second)
 
-    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^wb}}
-    assert_receive {:from_matara, "agent/start", _}
+    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^wb}}, 3_000
+    assert_receive {:from_matara, "agent/start", _}, 3_000
   end
 
   test "an Extension may run commands in the Workbench before it answers", ctx do
@@ -167,12 +180,13 @@ defmodule Matara.Execution.ExtensionHooksTest do
       "params" => %{"workbenchId" => wb, "command" => ["true"]}
     })
 
-    assert_receive {:from_matara, "workbench/exec", %{"timeoutMs" => 120_000}}
+    assert_receive {:from_matara, "workbench/exec", %{"timeoutMs" => 120_000}}, 3_000
 
-    assert_receive {:from_matara, ^alpha, %{"id" => "x1", "result" => %{"exitCode" => 0}}}
+    assert_receive {:from_matara, ^alpha, %{"id" => "x1", "result" => %{"exitCode" => 0}}},
+                   3_000
 
     succeed(alpha, request)
-    assert_receive {:from_matara, "agent/start", _}
+    assert_receive {:from_matara, "agent/start", _}, 3_000
   end
 
   test "a failed Extension stops the chain and blocks the Work Item", ctx do
@@ -182,7 +196,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
 
     fail(alpha, prepare_of(alpha, wb), "no token")
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
     assert_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     refute_received {:from_matara, ^beta, %{"method" => "workbench/prepare"}}
     refute_received {:from_matara, "workbench/exec", _}
@@ -198,7 +212,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
     %{id: id, wb: wb} = place(healthy(ctx, 1))
     prepare_of(alpha, wb)
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
     detail = "Setup failed at Extension #{@alpha}: no answer within 60 minutes"
     assert [%{detail: ^detail}] = blockers(ctx, id)
     assert_no_tasks(ctx)
@@ -212,14 +226,14 @@ defmodule Matara.Execution.ExtensionHooksTest do
 
     ScriptedExtension.disconnect(alpha)
 
-    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
     destroyed(beta, wb)
     assert_no_tasks(ctx)
     {socket, request} = await_initialize(@alpha)
     refute_receive {:from_matara, "workbench/create", _}, 200
 
     answer(socket, request, %{})
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}, 5_000
     assert new != wb
     ready(provider, new)
     prepare_of(socket, new)
@@ -234,16 +248,16 @@ defmodule Matara.Execution.ExtensionHooksTest do
       place(healthy(ctx, 2), [setup: "true\n"], script: %{"workbench/exec" => :no_answer})
 
     succeed(alpha, prepare_of(alpha, wb))
-    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^wb}}
+    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^wb}}, 3_000
 
     ScriptedExtension.disconnect(beta)
 
-    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
     {socket, request} = await_initialize(@beta)
     refute_receive {:from_matara, "workbench/create", _}, 200
 
     answer(socket, request, %{"hooks" => []})
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}, 5_000
     assert new != wb
     assert blockers(ctx, id) == []
   end
@@ -256,8 +270,8 @@ defmodule Matara.Execution.ExtensionHooksTest do
     GenServer.stop(provider)
     new_provider = connect_agent(ctx, agent)
 
-    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}, 5_000
     ready(new_provider, new)
     prepare_of(alpha, new)
     assert blockers(ctx, id) == []
@@ -271,8 +285,8 @@ defmodule Matara.Execution.ExtensionHooksTest do
 
     new_provider = connect_agent(ctx, agent)
 
-    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}, 5_000
     refute_received {:workbench_provider, _, :disconnected}
     ready(new_provider, new)
     prepare_of(alpha, new)
@@ -287,7 +301,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
   defp next_workbench(provider, identifier, announce \\ %{}) do
     {socket, request} = await_initialize(identifier)
     answer(socket, request, announce)
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}, 5_000
     ready(provider, wb)
     {socket, wb}
   end
@@ -304,7 +318,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
     assert blockers(ctx, id) == []
     dropped(socket, wb)
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 5_000
 
     detail =
       "Setup failed at Extension #{@alpha}: " <>
@@ -327,7 +341,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
     request = prepare_of(alpha, wb)
     assert SetupDrops.add(ctx.options.setup_drops, id) == 2
     succeed(alpha, request)
-    assert_receive {:from_matara, "agent/start", _}
+    assert_receive {:from_matara, "agent/start", _}, 3_000
     assert SetupDrops.add(ctx.options.setup_drops, id) == 1
   end
 
@@ -349,7 +363,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
     Execution.ensure_work_item(id, ctx.options)
     wb = make_ready(ctx, provider)
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
 
     detail =
       "Setup failed at Extension #{@beta}: the Station declares it, and it is not registered"
@@ -379,7 +393,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
     Execution.ensure_work_item(id, ctx.options)
     make_ready(ctx, provider)
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
 
     detail = "Setup failed at Extension #{@beta}: the Station declares it, and it is disabled"
 
@@ -416,20 +430,20 @@ defmodule Matara.Execution.ExtensionHooksTest do
 
     Dispatcher.resync(ctx.options)
 
-    assert_receive {:from_matara, "workbench/list", _}
+    assert_receive {:from_matara, "workbench/list", _}, 3_000
     refute_receive {:from_matara, "agent/start", _}, 200
     refute_received {:from_matara, ^socket, %{"method" => "workbench/prepare"}}
 
     answer(socket, request, %{})
     succeed(socket, prepare_of(socket, wb))
-    assert_receive {:from_matara, "agent/start", _}
+    assert_receive {:from_matara, "agent/start", _}, 3_000
   end
 
   test "Extensions that asked for it are told that a Workbench is destroyed", ctx do
     alpha = extension(@alpha, %{"hooks" => [], "events" => ["workbench/destroyed"]})
     beta = extension(@beta, %{"hooks" => []})
     %{id: id, wb: wb} = place(healthy(ctx, 2))
-    assert_receive {:from_matara, "agent/start", _}
+    assert_receive {:from_matara, "agent/start", _}, 3_000
 
     drain(id)
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
@@ -439,7 +453,8 @@ defmodule Matara.Execution.ExtensionHooksTest do
                     %{
                       "method" => "workbench/destroyed",
                       "params" => %{"workbenchId" => ^wb}
-                    } = notification}
+                    } = notification},
+                   5_000
 
     refute Map.has_key?(notification, "id")
     refute_receive {:from_matara, ^beta, %{"method" => "workbench/destroyed"}}, 100

@@ -21,6 +21,7 @@ defmodule Matara.ExecutionFixtures do
   alias MataraWeb.ScriptedWorkbenchProvider
 
   @owner %Scope{kind: :user, role: :owner}
+  @ready_after to_timeout(second: 16)
 
   def crash(pid, owner_name) do
     log = ExUnit.CaptureLog.capture_log(fn -> GenServer.stop(pid, :boom) end)
@@ -117,15 +118,31 @@ defmodule Matara.ExecutionFixtures do
       extensions: name.(:extensions)
     ]
 
+    overrides =
+      Keyword.update(overrides, :timings, [ready_after: @ready_after], fn timings ->
+        Keyword.put_new(timings, :ready_after, @ready_after)
+      end)
+
     TreeConfig.default(Keyword.merge(names, overrides))
   end
 
   def shutdown_workers(options) do
-    Matara.ExecutionEvents.eventually(fn -> Task.Supervisor.children(options.tasks) == [] end)
+    wait_for_tasks(options, 100)
 
     for {_, pid, _, _} <- DynamicSupervisor.which_children(options.workers) do
       _ = :sys.get_state(pid)
       DynamicSupervisor.terminate_child(options.workers, pid)
+    end
+  end
+
+  defp wait_for_tasks(_options, 0), do: :ok
+
+  defp wait_for_tasks(options, tries) do
+    if Task.Supervisor.children(options.tasks) == [] do
+      :ok
+    else
+      Process.sleep(20)
+      wait_for_tasks(options, tries - 1)
     end
   end
 

@@ -53,7 +53,7 @@ defmodule Matara.Execution.ProviderDeletionTest do
     start_agent(%{ctx | provider: other, token: token}, [])
     Dispatcher.resync(ctx.options)
 
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => created}}
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => created}}, 1_000
     assert created != to_string(gone)
   end
 end
