@@ -7,12 +7,9 @@ defmodule Matara.Extensions.Storage do
   import Ecto.Query
 
   alias Matara.Encryption
-  alias Matara.Extensions.Redacted
   alias Matara.Extensions.StorageEntry
   alias Matara.Input
   alias Matara.Repo
-
-  require Logger
 
   @salt "extension-storage:v1"
   @private_query [log: false, telemetry_event: nil]
@@ -24,15 +21,11 @@ defmodule Matara.Extensions.Storage do
 
   @impl true
   def handle_request(identifier, method, params) do
-    case handle(identifier, method, Redacted.reveal(params)) do
-      {:ok, result} -> {:ok, Redacted.wrap(result)}
+    case handle(identifier, method, params) do
       {:error, %Ecto.Changeset{} = changeset} -> invalid_params(changeset)
       :error -> invalid_params()
+      answer -> answer
     end
-  rescue
-    error -> failed(identifier, method, inspect(error.__struct__))
-  catch
-    kind, _reason -> failed(identifier, method, inspect(kind))
   end
 
   def entries(identifier) do
@@ -147,11 +140,6 @@ defmodule Matara.Extensions.Storage do
   defp decrypt(entry) do
     with {:ok, encoded} <- Encryption.decrypt(entry.ciphertext, @salt),
          do: {:ok, JSON.decode!(encoded)}
-  end
-
-  defp failed(identifier, method, what) do
-    Logger.error("#{method} of Extension #{identifier} failed: #{what}")
-    {:error, -32_603, "Internal error"}
   end
 
   defp invalid_params, do: {:error, -32_602, "Invalid params"}

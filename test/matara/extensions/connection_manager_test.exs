@@ -8,7 +8,6 @@ defmodule Matara.Extensions.ConnectionManagerTest do
   alias Matara.Accounts
   alias Matara.Extensions
   alias Matara.Extensions.Extension
-  alias Matara.Extensions.Redacted
   alias Matara.Extensions.Supervisor, as: ExtensionsSupervisor
   alias MataraWeb.ScriptedExtension
 
@@ -28,9 +27,6 @@ defmodule Matara.Extensions.ConnectionManagerTest do
 
     def handle_request(_identifier, "echo/refuse", _params), do: {:error, -32_012, "Not now"}
     def handle_request(_identifier, "echo/crash", _params), do: raise("boom")
-
-    def handle_request(_identifier, "echo/leak", _params),
-      do: {:leak, Redacted.wrap("do-not-log")}
   end
 
   setup do
@@ -567,81 +563,6 @@ defmodule Matara.Extensions.ConnectionManagerTest do
 
     assert %{"result" => %{}} = ask.(7, "storage/delete", %{"key" => "app"})
     assert %{"result" => nil} = ask.(8, "storage/get", %{"key" => "app"})
-  end
-
-  test "a crash over an answer keeps its error and prints the answer as redacted", ctx do
-    ctx = with_connection_manager(ctx, handlers: %{"echo/leak" => Echo})
-    register(ctx)
-    %{socket: socket} = healthy(ctx)
-
-    log =
-      capture_log(fn ->
-        ScriptedExtension.push(socket, %{"jsonrpc" => "2.0", "id" => 1, "method" => "echo/leak"})
-        assert_faults([@unavailable])
-        healthy(ctx)
-      end)
-
-    assert log =~ "** (CaseClauseError) no case clause matching"
-    assert log =~ "{:leak, #Redacted<10 bytes>}"
-    refute log =~ "do-not-log"
-  end
-
-  test "a connection that crashes over a frame logs neither the frame nor its buffers", ctx do
-    ctx = with_connection_manager(ctx)
-    register(ctx)
-    %{socket: socket} = healthy(ctx)
-
-    connection = connection(ctx.connection_manager, @identifier)
-
-    :sys.replace_state(connection, fn state ->
-      websocket = Redacted.reveal(state.websocket)
-      extensions = [%{module: NoSuchExtension, state: nil}]
-      broken = %{websocket | extensions: extensions, private: "buffered-do-not-log"}
-      %{state | websocket: Redacted.wrap(broken)}
-    end)
-
-    status = inspect(:sys.get_status(connection), limit: :infinity)
-    assert status =~ "partial_bytes"
-    refute status =~ "do-not-log"
-
-    log =
-      capture_log(fn ->
-        ScriptedExtension.push(socket, %{
-          "jsonrpc" => "2.0",
-          "id" => 1,
-          "method" => "storage/set",
-          "params" => %{"key" => "app", "value" => "do-not-log"}
-        })
-
-        assert_faults([@unavailable])
-        healthy(ctx)
-      end)
-
-    refute log =~ "do-not-log"
-    refute log =~ Enum.join(~c"do-not-log", ", ")
-    assert log =~ "The connection with Extension #{@identifier} crashed: UndefinedFunctionError"
-  end
-
-  test "a crash over a stored value keeps its error and prints the value as redacted", ctx do
-    ctx = with_connection_manager(ctx, handlers: %{"storage/set" => NoSuchHandler})
-    register(ctx)
-    %{socket: socket} = healthy(ctx)
-
-    log =
-      capture_log(fn ->
-        ScriptedExtension.push(socket, %{
-          "jsonrpc" => "2.0",
-          "id" => 1,
-          "method" => "storage/set",
-          "params" => %{"key" => "app", "value" => "do-not-log"}
-        })
-
-        assert_receive {:from_matara, ^socket, %{"id" => 1, "error" => _}}, 2_000
-      end)
-
-    refute log =~ "do-not-log"
-    assert log =~ "NoSuchHandler.handle_request"
-    assert log =~ "#Redacted<>"
   end
 
   test "sends a notification to a connected Extension", ctx do

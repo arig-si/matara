@@ -1,12 +1,9 @@
 defmodule Matara.Extensions.StorageTest do
   use Matara.DataCase, async: true
 
-  import ExUnit.CaptureLog
-
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.Extensions
-  alias Matara.Extensions.Redacted
   alias Matara.Extensions.Storage
   alias Matara.Extensions.StorageEntry
 
@@ -21,10 +18,8 @@ defmodule Matara.Extensions.StorageTest do
     %{owner: owner}
   end
 
-  defp call(method, params, identifier \\ @identifier) do
-    with {:ok, result} <- Storage.handle_request(identifier, method, params),
-         do: {:ok, Redacted.reveal(result)}
-  end
+  defp call(method, params, identifier \\ @identifier),
+    do: Storage.handle_request(identifier, method, params)
 
   defp set(key, value, extra \\ %{}, identifier \\ @identifier),
     do: call("storage/set", Map.merge(%{"key" => key, "value" => value}, extra), identifier)
@@ -155,8 +150,8 @@ defmodule Matara.Extensions.StorageTest do
     assert set("one-more", 1, %{}, @other) == {:ok, %{}}
   end
 
-  test "a set for an Extension that is no longer registered fails as a timer's does" do
-    assert set("app", 1, %{}, "com.example.gone") == {:error, -32_603, "Internal error"}
+  test "a set for an Extension that is no longer registered fails" do
+    assert_raise Ecto.ConstraintError, fn -> set("app", 1, %{}, "com.example.gone") end
   end
 
   test "re-encryption leaves a row that changed or is gone since it was read" do
@@ -185,16 +180,6 @@ defmodule Matara.Extensions.StorageTest do
         ] do
       assert call(method, params) == {:error, -32_602, "Invalid params"}
     end
-  end
-
-  test "a failure is answered and logged without the value" do
-    log =
-      capture_log(fn ->
-        assert set("app", {:not_json, "do-not-log"}) == {:error, -32_603, "Internal error"}
-      end)
-
-    assert log =~ "storage/set of Extension #{@identifier} failed"
-    refute log =~ "do-not-log"
   end
 
   test "disabling and registering again keep the storage, deleting drops it", %{owner: owner} do

@@ -310,6 +310,7 @@ Every value is encrypted at rest.
 An Owner reads the storage with `GET /rest/v1/extensions/:identifier/storage`.
 It lists every key with its `secret` flag and `updated_at`, and the `value` of each one that is not a secret.
 A secret's value is never given to a user, and no user can write or delete a key.
+Matara does not log values, but the report of a crash inside Matara may include one, a secret's too.
 
 | Limit | |
 | --- | --- |

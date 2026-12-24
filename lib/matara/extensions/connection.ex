@@ -7,7 +7,6 @@ defmodule Matara.Extensions.Connection do
   alias JSONRPC.Request
   alias JSONRPC.Result
   alias Matara.Extensions.Protocol
-  alias Matara.Extensions.Redacted
   alias Mint.WebSocket
 
   require Logger
@@ -69,22 +68,6 @@ defmodule Matara.Extensions.Connection do
     if options[:crashes] > 0,
       do: {:ok, state |> disconnected() |> retry_later()},
       else: {:ok, disconnected(state), {:continue, :connect}}
-  end
-
-  # A socket message holds frames as they arrived. Everything else that may hold
-  # stored contents is Redacted, or is guarded where it cannot be.
-  @impl true
-  def format_status(status) do
-    Map.new(status, fn
-      {:message, {transport, _socket, _data}} when transport in [:tcp, :ssl] ->
-        {:message, :redacted}
-
-      {:log, _log} ->
-        {:log, []}
-
-      other ->
-        other
-    end)
   end
 
   @impl true
@@ -170,7 +153,7 @@ defmodule Matara.Extensions.Connection do
   def handle_info(_message, %{conn: nil} = state), do: {:noreply, state}
 
   def handle_info(message, state) do
-    case read_socket(state.conn, message) do
+    case WebSocket.stream(state.conn, message) do
       {:ok, conn, responses} ->
         {:noreply, received(%{state | conn: conn}, responses)}
 
@@ -182,75 +165,6 @@ defmodule Matara.Extensions.Connection do
         {:noreply, state}
     end
   end
-
-  # For the steps that hold bytes bare: an error or a stacktrace from one of them
-  # may quote them, so only the exception's name and the calls are kept.
-  defp guarded(step) do
-    step.()
-  catch
-    kind, reason ->
-      exception = Exception.normalize(kind, reason, __STACKTRACE__)
-      exit({tag(exception), Enum.map(__STACKTRACE__, &without_arguments/1)})
-  end
-
-  defp without_arguments({module, function, arguments, location}) when is_list(arguments),
-    do: {module, function, length(arguments), location}
-
-  defp without_arguments(entry), do: entry
-
-  defp tag(%type{}), do: type
-  defp tag(reason) when is_atom(reason) or is_integer(reason), do: reason
-  defp tag(reason) when is_tuple(reason) and tuple_size(reason) > 0, do: tag(elem(reason, 0))
-  defp tag(_reason), do: :unknown
-
-  defp read_socket(conn, message) do
-    guarded(fn ->
-      case WebSocket.stream(Redacted.reveal(conn), message) do
-        {:ok, conn, responses} ->
-          {:ok, Redacted.wrap(conn), Enum.map(responses, &redact_response/1)}
-
-        {:error, conn, reason, responses} ->
-          {:error, Redacted.wrap(conn), reason, Enum.map(responses, &redact_response/1)}
-
-        :unknown ->
-          :unknown
-      end
-    end)
-  end
-
-  defp redact_response({:data, ref, data}), do: {:data, ref, Redacted.wrap(data)}
-  defp redact_response(response), do: response
-
-  defp decode_frames(websocket, data) do
-    guarded(fn ->
-      case WebSocket.decode(Redacted.reveal(websocket), Redacted.reveal(data)) do
-        {:ok, websocket, frames} ->
-          {:ok, Redacted.wrap(websocket), Enum.map(frames, &redact_frame/1)}
-
-        {:error, websocket, reason} ->
-          {:error, Redacted.wrap(websocket), tag(reason)}
-      end
-    end)
-  end
-
-  defp redact_frame({kind, data}) when kind in [:text, :binary], do: {kind, Redacted.wrap(data)}
-  defp redact_frame({:error, reason}), do: {:error, tag(reason)}
-  defp redact_frame(frame), do: frame
-
-  defp parse(text) do
-    guarded(fn ->
-      with {:ok, decoded} <- JSONRPC.decode(Redacted.reveal(text)),
-           {:ok, message} <- JSONRPC.parse(decoded) do
-        {:ok, redact_message(message)}
-      end
-    end)
-  end
-
-  defp redact_message(%type{method: "storage/" <> _} = message)
-       when type in [Request, Notification],
-       do: %{message | params: Redacted.wrap(message.params)}
-
-  defp redact_message(message), do: message
 
   defp disconnected(state) do
     Map.merge(state, %{
@@ -276,7 +190,7 @@ defmodule Matara.Extensions.Connection do
            ),
          {:ok, conn, ref} <- upgrade(ws, conn, path(uri), state.key) do
       Process.send_after(self(), {:connect_timeout, ref}, state.timings.connect)
-      %{state | conn: Redacted.wrap(conn), ref: ref, stage: :upgrading}
+      %{state | conn: conn, ref: ref, stage: :upgrading}
     else
       {:error, reason} -> lost(state, reason)
     end
@@ -327,13 +241,12 @@ defmodule Matara.Extensions.Connection do
     do: received(%{state | headers: state.headers ++ headers}, responses)
 
   defp received(%{ref: ref, stage: :upgrading} = state, [{:done, ref} | responses]) do
-    case WebSocket.new(Redacted.reveal(state.conn), ref, state.status, state.headers) do
+    case WebSocket.new(state.conn, ref, state.status, state.headers) do
       {:ok, conn, websocket} ->
-        state = %{state | conn: Redacted.wrap(conn), websocket: Redacted.wrap(websocket)}
-        received(initialize(state), responses)
+        received(initialize(%{state | conn: conn, websocket: websocket}), responses)
 
       {:error, conn, reason} ->
-        lost(%{state | conn: Redacted.wrap(conn)}, reason)
+        lost(%{state | conn: conn}, reason)
     end
   end
 
@@ -341,7 +254,7 @@ defmodule Matara.Extensions.Connection do
        when not is_nil(websocket) do
     state = %{state | received_at: now()}
 
-    case decode_frames(websocket, data) do
+    case WebSocket.decode(websocket, data) do
       {:ok, websocket, frames} ->
         state = %{state | websocket: websocket}
         state = state |> count_partial(data, frames) |> frames(ref, frames)
@@ -358,7 +271,7 @@ defmodule Matara.Extensions.Connection do
   defp received(state, [_response | responses]), do: received(state, responses)
 
   defp count_partial(state, data, []),
-    do: %{state | partial_bytes: state.partial_bytes + data.size}
+    do: %{state | partial_bytes: state.partial_bytes + byte_size(data)}
 
   defp count_partial(state, _data, _frames), do: %{state | partial_bytes: 0}
 
@@ -373,19 +286,16 @@ defmodule Matara.Extensions.Connection do
 
   defp frames(state, _lost_ref, _frames), do: state
 
-  defp frame(state, {:text, %{size: size}}) when size > @max_message_bytes,
+  defp frame(state, {:text, text}) when byte_size(text) > @max_message_bytes,
     do: lost(state, :too_large, @too_large)
 
   defp frame(state, {:text, text}) do
-    case parse(text) do
-      {:ok, message} ->
-        message(state, message)
-
-      {:error, %Error{} = error} ->
-        reply(state, error)
-
-      {:error, :invalid_response} ->
-        lost(state, :broken_reply, @protocol_error)
+    with {:ok, decoded} <- JSONRPC.decode(text),
+         {:ok, message} <- JSONRPC.parse(decoded) do
+      message(state, message)
+    else
+      {:error, %Error{} = error} -> reply(state, error)
+      {:error, :invalid_response} -> lost(state, :broken_reply, @protocol_error)
     end
   end
 
@@ -394,7 +304,8 @@ defmodule Matara.Extensions.Connection do
   defp frame(state, {:pong, _data}), do: state
   defp frame(state, {:close, code, _reason}), do: lost(state, {:closed, code}, @normal)
 
-  defp frame(state, {:error, :invalid_utf8}), do: lost(state, :invalid_utf8, @invalid_payload)
+  defp frame(state, {:error, {:invalid_utf8, _data}}),
+    do: lost(state, :invalid_utf8, @invalid_payload)
 
   defp frame(state, {:error, reason}), do: lost(state, reason, @protocol_error)
 
@@ -463,20 +374,12 @@ defmodule Matara.Extensions.Connection do
         {:error, code, text, data} -> %Error{id: id, code: code, message: text, data: data}
       end
 
-    text = encode_answer(message)
+    text = JSONRPC.encode(message)
 
-    if text.size > @max_message_bytes,
+    if too_large?(text),
       do: reply(state, Error.new(id, :internal_error)),
       else: push(state, {:text, text})
   end
-
-  defp encode_answer(%Result{} = message) do
-    guarded(fn ->
-      %{message | result: Redacted.reveal(message.result)} |> JSONRPC.encode() |> Redacted.wrap()
-    end)
-  end
-
-  defp encode_answer(message), do: message |> JSONRPC.encode() |> Redacted.wrap()
 
   defp too_large?(text), do: byte_size(text) > @max_message_bytes
 
@@ -523,24 +426,19 @@ defmodule Matara.Extensions.Connection do
   end
 
   defp send_frame(state, frame) do
-    guarded(fn ->
-      case WebSocket.encode(Redacted.reveal(state.websocket), reveal_frame(frame)) do
-        {:ok, websocket, data} ->
-          state = %{state | websocket: Redacted.wrap(websocket)}
+    case WebSocket.encode(state.websocket, frame) do
+      {:ok, websocket, data} ->
+        state = %{state | websocket: websocket}
 
-          case WebSocket.stream_request_body(Redacted.reveal(state.conn), state.ref, data) do
-            {:ok, conn} -> {:ok, %{state | conn: Redacted.wrap(conn)}}
-            {:error, conn, reason} -> {:error, %{state | conn: Redacted.wrap(conn)}, reason}
-          end
+        case WebSocket.stream_request_body(state.conn, state.ref, data) do
+          {:ok, conn} -> {:ok, %{state | conn: conn}}
+          {:error, conn, reason} -> {:error, %{state | conn: conn}, reason}
+        end
 
-        {:error, websocket, reason} ->
-          {:error, %{state | websocket: Redacted.wrap(websocket)}, tag(reason)}
-      end
-    end)
+      {:error, websocket, reason} ->
+        {:error, %{state | websocket: websocket}, reason}
+    end
   end
-
-  defp reveal_frame({:text, text}), do: {:text, Redacted.reveal(text)}
-  defp reveal_frame(frame), do: frame
 
   defp lost(state, reason, close_code \\ nil) do
     Logger.debug("No connection with Extension #{state.identifier}: #{inspect(reason)}")
@@ -561,7 +459,7 @@ defmodule Matara.Extensions.Connection do
     end
 
     if state.websocket && close_code, do: send_frame(state, {:close, close_code, ""})
-    if state.conn, do: guarded(fn -> Mint.HTTP.close(Redacted.reveal(state.conn)) end)
+    if state.conn, do: Mint.HTTP.close(state.conn)
   end
 
   defp report(state, status) do

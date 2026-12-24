@@ -4,7 +4,6 @@ defmodule MataraOps.SecretsTest do
   import Matara.AcceptanceFixtures
 
   alias Matara.Extensions
-  alias Matara.Extensions.Redacted
   alias Matara.Extensions.Storage
   alias Matara.Floors
   alias Matara.Floors.Secret
@@ -65,10 +64,8 @@ defmodule MataraOps.SecretsTest do
     Application.delete_env(:matara, :secrets_key_previous)
     assert stored_key() == key
 
-    assert {:ok, result} =
+    assert {:ok, %{value: 1}} =
              Storage.handle_request("com.example.keyed", "storage/get", %{"key" => "app"})
-
-    assert Redacted.reveal(result).value == 1
   end
 
   test "the previous key is read, the current key writes, re-encryption drops the previous",

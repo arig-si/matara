@@ -77,7 +77,6 @@
       "Matara.Extensions.Policy",
       "Matara.Extensions.Health",
       "Matara.Extensions.Protocol",
-      "Matara.Extensions.Redacted",
       "Matara.Extensions.RequestHandler",
       "Matara.Extensions.Timer",
       "Matara.Extensions.StorageEntry",
