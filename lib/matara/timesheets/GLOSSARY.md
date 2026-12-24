@@ -4,11 +4,14 @@ Keeps when the agent of each *Work Item* worked and when it waited for a *Workbe
 
 ## Language
 
+**Line**:
+A stretch of time in a *Timesheet*, open until it ends. It is a *Turn* or a *Workbench Wait*.
+
 **Timesheet**:
-The record of one *Work Item*: its *Turns* and its *Workbench Waits*.
+The record of one *Work Item*: its *Lines*, in the order they started.
 
 **Turn**:
-The time from a prompt to the agent until the agent stopped or was cut off.
+A *Line* from a prompt to the agent until the agent stopped or was cut off.
 
 **Workbench Wait**:
-The time a *Work Item* waited for a *Workbench* for one reason.
+A *Line* for the time a *Work Item* waited for a *Workbench* for one reason.

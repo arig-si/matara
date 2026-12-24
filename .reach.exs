@@ -241,8 +241,7 @@
     ],
     timesheets_domain: [
       "Matara.Timesheets.Timesheet",
-      "Matara.Timesheets.Turn",
-      "Matara.Timesheets.WorkbenchWait",
+      "Matara.Timesheets.Line",
       "Matara.Timesheets.Policy"
     ],
     timesheets_app: ["Matara.Timesheets"],
@@ -555,8 +554,7 @@
          "Matara.Runtime.RunnerPrincipal",
          "Matara.Runtime.Policy",
          "Matara.Timesheets.Timesheet",
-         "Matara.Timesheets.Turn",
-         "Matara.Timesheets.WorkbenchWait",
+         "Matara.Timesheets.Line",
          "Matara.Timesheets.Policy"
        ],
        [

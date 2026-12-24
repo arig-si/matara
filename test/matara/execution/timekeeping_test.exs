@@ -25,9 +25,9 @@ defmodule Matara.Execution.TimekeepingTest do
     setup_execution()
   end
 
-  defp timesheet(id) do
+  defp lines(id, kind) do
     {:ok, [timesheet]} = Timesheets.list_timesheets(@owner, [id])
-    timesheet
+    Enum.filter(timesheet.lines, &(&1.kind == kind))
   end
 
   defp in_turn(ctx, opts \\ []) do
@@ -36,7 +36,7 @@ defmodule Matara.Execution.TimekeepingTest do
     Execution.ensure_work_item(id, ctx.options)
     wb = make_ready(provider)
     await_turn_start(id)
-    assert [%{ended_at: nil}] = timesheet(id).turns
+    assert [%{ended_at: nil}] = lines(id, :turn)
     script_list(provider, wb)
     %{id: id, agent: agent, provider: provider, wb: wb}
   end
@@ -63,18 +63,18 @@ defmodule Matara.Execution.TimekeepingTest do
     id = work_item(ctx.provider)
     Execution.ensure_work_item(id, ctx.options)
     Dispatcher.settle(ctx.options)
-    assert [%{ended_at: nil} = wait] = timesheet(id).workbench_waits
+    assert [%{ended_at: nil} = wait] = lines(id, :workbench_wait)
     assert {:ok, wait.reason} == Execution.explain_wait(@owner, id, ctx.options)
 
     Timesheets.subscribe(@owner, [id])
     Execution.ensure_work_item(id, ctx.options)
     Dispatcher.resync(ctx.options)
     refute_received {:timesheet_changed, _}
-    assert timesheet(id).workbench_waits == [wait]
+    assert lines(id, :workbench_wait) == [wait]
 
     start_agent(ctx, [])
     assert_receive {:from_matara, "workbench/create", _}, 1_000
-    waits = timesheet(id).workbench_waits
+    waits = lines(id, :workbench_wait)
     assert hd(waits).started_at == wait.started_at
     assert Enum.all?(waits, & &1.ended_at)
   end
@@ -87,7 +87,7 @@ defmodule Matara.Execution.TimekeepingTest do
     Execution.ensure_work_item(id, ctx.options)
     Dispatcher.settle(ctx.options)
 
-    assert [%{ended_at: %DateTime{}}] = timesheet(id).workbench_waits
+    assert [%{ended_at: %DateTime{}}] = lines(id, :workbench_wait)
   end
 
   test "a wait left open by a Dispatcher that stopped ends once the Work Item is placed", ctx do
@@ -97,26 +97,26 @@ defmodule Matara.Execution.TimekeepingTest do
     Execution.ensure_work_item(id, ctx.options)
     assert_receive {:from_matara, "workbench/create", _}, 1_000
 
-    assert [%{reason: "from before", ended_at: %DateTime{}}] = timesheet(id).workbench_waits
+    assert [%{reason: "from before", ended_at: %DateTime{}}] = lines(id, :workbench_wait)
   end
 
   test "a Turn ends when the agent stops", ctx do
     run = in_turn(ctx)
     ScriptedAgent.release(run.agent, :ok)
     await_turn_end(run.id)
-    assert [%{ended_at: %DateTime{}} | _] = timesheet(run.id).turns
+    assert [%{ended_at: %DateTime{}} | _] = lines(run.id, :turn)
   end
 
   test "a Turn ends when its Work Item does", ctx do
     run = in_turn(ctx)
     cancel(run.id)
     assert_receive {:execution_work_item, _, {:workbench_destroyed, _}}, 3_000
-    assert [%{ended_at: %DateTime{}}] = timesheet(run.id).turns
+    assert [%{ended_at: %DateTime{}}] = lines(run.id, :turn)
   end
 
   test "a Turn stays open while Matara restarts", ctx do
     run = in_turn(ctx)
-    [turn] = timesheet(run.id).turns
+    [turn] = lines(run.id, :turn)
 
     shutdown_dispatcher(ctx.options)
     shutdown_workers(ctx.options)
@@ -124,7 +124,7 @@ defmodule Matara.Execution.TimekeepingTest do
     Dispatcher.resync(ctx.options)
     await_rejoined(run.id)
 
-    assert timesheet(run.id).turns == [turn]
+    assert lines(run.id, :turn) == [turn]
   end
 
   test "a Turn ends when its agent is started again, and the next prompt is a new one", ctx do
@@ -141,7 +141,7 @@ defmodule Matara.Execution.TimekeepingTest do
     script_list(provider, run.wb)
     await_turn_start(run.id)
 
-    assert [%{ended_at: %DateTime{}}, %{ended_at: nil}] = timesheet(run.id).turns
+    assert [%{ended_at: %DateTime{}}, %{ended_at: nil}] = lines(run.id, :turn)
   end
 
   test "a Turn without an LLM Worker ends when the record of its Workbench is deleted", ctx do
@@ -151,7 +151,7 @@ defmodule Matara.Execution.TimekeepingTest do
 
     Workbenches.delete(run.wb, ctx.options.extensions)
 
-    assert [%{ended_at: %DateTime{}}] = timesheet(run.id).turns
+    assert [%{ended_at: %DateTime{}}] = lines(run.id, :turn)
   end
 
   test "a line that cannot be written is logged" do
