@@ -12,6 +12,10 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
   @identifier "com.example.clone"
   @root "/ext/#{@identifier}"
   @policy "sandbox allow-forms allow-top-navigation"
+  @origin_wide ~w(accept-ch alt-svc clear-site-data critical-ch expect-ct nel
+                  origin-agent-cluster public-key-pins public-key-pins-report-only
+                  report-to reporting-endpoints service-worker-allowed set-cookie2
+                  strict-transport-security)
 
   setup %{conn: conn} do
     start_supervised!({Matara.Extensions.Supervisor, callers: [self()]})
@@ -60,6 +64,17 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     |> Plug.Conn.send_resp(418, "teapot")
   end
 
+  defp answer(%{request_path: "/origin-wide"} = conn) do
+    @origin_wide
+    |> Enum.reduce(conn, &Plug.Conn.put_resp_header(&2, &1, "theirs"))
+    |> Plug.Conn.put_resp_header("x-request-id", "theirs")
+    |> Plug.Conn.put_resp_header("cache-control", "public")
+    |> Plug.Conn.send_resp(200, "ok")
+  end
+
+  defp answer(%{request_path: "/large/" <> size} = conn),
+    do: Plug.Conn.send_resp(conn, 200, String.duplicate("a", String.to_integer(size)))
+
   defp answer(conn), do: Plug.Conn.send_resp(conn, 200, "ok")
 
   defp received do
@@ -83,6 +98,8 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
       |> put_req_header("authorization", "Bearer browser")
       |> put_req_header("matara-user-role", "owner")
       |> put_req_header("matara-other", "x")
+      |> put_req_header("matara_user_id", "x")
+      |> put_req_header("x-csrf-token", "x")
       |> put_req_header("connection", "x-hop")
       |> put_req_header("x-hop", "dropped")
       |> put_req_header("te", "trailers")
@@ -104,7 +121,7 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
 
     assert values(headers, "x-kept") == ["kept"]
 
-    for name <- ~w(cookie matara-other x-hop te) do
+    for name <- ~w(cookie matara-other matara_user_id x-csrf-token x-hop te) do
       assert values(headers, name) == [], name
     end
   end
@@ -123,6 +140,55 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
              "default-src 'self'",
              @policy
            ]
+  end
+
+  test "drops headers for the whole origin and keeps Matara's own", ctx do
+    conn = get(ctx.conn, "#{@root}/origin-wide")
+
+    assert response(conn, 200)
+
+    for name <- @origin_wide do
+      assert get_resp_header(conn, name) == [], name
+    end
+
+    assert [id] = get_resp_header(conn, "x-request-id")
+    assert id != "theirs"
+    assert get_resp_header(conn, "cache-control") == ["max-age=0, private, must-revalidate"]
+  end
+
+  test "answers 502 for an answer over 10 MiB", ctx do
+    assert ctx.conn |> get("#{@root}/large/10485761") |> response(502)
+
+    conn = get(ctx.conn, "#{@root}/large/10485760")
+    assert byte_size(response(conn, 200)) == 10_485_760
+  end
+
+  test "answers 405 for a method that echoes, without calling the Extension", ctx do
+    for method <- ["TRACE", "trace", "TRACK", "CONNECT"] do
+      conn = dispatch(ctx.conn, @endpoint, method, "#{@root}/a")
+
+      assert response(conn, 405)
+      assert get_resp_header(conn, "content-security-policy") == [@policy]
+    end
+
+    refute_received {:extension_request, _request}
+  end
+
+  test "answers 404 for an empty segment before the rest", ctx do
+    for path <- ["/ext//#{@identifier}/a", "//ext/#{@identifier}/a"] do
+      assert ctx.conn
+             |> dispatch(@endpoint, :get, "http://www.example.com" <> path)
+             |> response(404)
+    end
+
+    refute_received {:extension_request, _request}
+  end
+
+  test "keeps a path that names another host at the Extension", ctx do
+    for rest <- ["/example.com/a", "http://example.com/a"] do
+      assert ctx.conn |> get("#{@root}/#{rest}") |> response(200)
+      assert received().path =~ "example.com/a"
+    end
   end
 
   test "passes a redirect to the browser", ctx do
@@ -179,23 +245,25 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     refute_received {:extension_request, _request}
   end
 
-  test "answers 502 for an Extension that is not connected", ctx do
+  test "answers 502 for an Extension that is not connected, without dialing it", ctx do
+    url = ScriptedExtension.start!(status: 401)
+
     capture_log(fn ->
       {:ok, %{key: key}} =
-        Extensions.register(ctx.owner, "com.example.gone", %{
-          "websocket_url" => "ws://127.0.0.1:1/matara"
-        })
+        Extensions.register(ctx.owner, "com.example.gone", %{"websocket_url" => url})
 
       conn = get(ctx.conn, "/ext/com.example.gone/a")
       refute response(conn, 502) =~ key
     end)
+
+    refute_received {:extension_request, _request}
   end
 
   test "answers 504 for an Extension that does not answer in time", ctx do
-    {conn, log} =
-      with_log(fn ->
-        ctx.conn |> put_private(:extension_request_timeout, 50) |> get("#{@root}/slow")
-      end)
+    Application.put_env(:matara, :extension_request_timeout, 50)
+    on_exit(fn -> Application.delete_env(:matara, :extension_request_timeout) end)
+
+    {conn, log} = with_log(fn -> get(ctx.conn, "#{@root}/slow") end)
 
     refute response(conn, 504) =~ ctx.key
     refute log =~ ctx.key
@@ -218,6 +286,20 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
       assert response(conn, 403)
       assert get_resp_header(conn, "content-security-policy") == [@policy]
     end
+
+    refute_received {:extension_request, _request}
+  end
+
+  test "refuses a change with a wrong CSRF token", ctx do
+    {conn, _token} = ctx.conn |> protected() |> with_csrf_token()
+    wrong = String.duplicate("A", 56)
+
+    assert conn |> put_req_header("x-csrf-token", wrong) |> delete("#{@root}/a") |> response(403)
+
+    assert conn
+           |> put_req_header("content-type", "application/x-www-form-urlencoded")
+           |> post("#{@root}/a", "_csrf_token=#{wrong}")
+           |> response(403)
 
     refute_received {:extension_request, _request}
   end
@@ -248,7 +330,7 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     assert received().body == body
   end
 
-  describe "ExtensionRequest.send_for_user/7" do
+  describe "ExtensionRequest.send_for_user/6" do
     test "resolves a path that starts with / at the root of the address", ctx do
       assert String.ends_with?(ctx.url, "/matara")
 

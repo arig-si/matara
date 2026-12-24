@@ -6,8 +6,23 @@ defmodule MataraWeb.ExtensionProxyController do
 
   @body_limit 1_048_576
   @safe_methods ~w(GET HEAD OPTIONS)
+  @echoing_methods ~w(TRACE TRACK CONNECT)
+  @origin_wide_headers ~w(accept-ch alt-svc clear-site-data critical-ch expect-ct nel
+                          origin-agent-cluster public-key-pins public-key-pins-report-only
+                          report-to reporting-endpoints service-worker-allowed set-cookie
+                          set-cookie2 strict-transport-security)
 
   def forward(conn, %{"identifier" => identifier}) do
+    if String.upcase(conn.method, :ascii) in @echoing_methods do
+      conn
+      |> put_resp_header("allow", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS")
+      |> answer(405, "The method is not allowed.")
+    else
+      forward_body(conn, identifier)
+    end
+  end
+
+  defp forward_body(conn, identifier) do
     case read_limited_body(conn) do
       {:ok, body, conn} -> verify_and_forward(conn, identifier, body)
       {:too_large, conn} -> answer(conn, 413, "The request body is over 1 MiB.")
@@ -57,54 +72,51 @@ defmodule MataraWeb.ExtensionProxyController do
   end
 
   defp send_to_extension(conn, identifier, body) do
-    rest = rest(conn)
+    case rest(conn, identifier) do
+      {:ok, rest} ->
+        path =
+          if conn.query_string == "", do: "./" <> rest, else: "./#{rest}?#{conn.query_string}"
 
-    if HttpRelay.dot_segment?(rest) do
-      answer(conn, 404, "Not found.")
-    else
-      path = if conn.query_string == "", do: "./" <> rest, else: "./#{rest}?#{conn.query_string}"
-      scope = conn.assigns.current_scope
+        result =
+          ExtensionRequest.send_for_user(
+            conn.assigns.current_scope,
+            identifier,
+            conn.method,
+            path,
+            conn.req_headers,
+            body
+          )
 
-      opts =
-        case conn.private do
-          %{extension_request_timeout: timeout} -> [timeout: timeout]
-          _default -> []
-        end
+        pass_back(conn, result)
 
-      result =
-        ExtensionRequest.send_for_user(
-          scope,
-          identifier,
-          conn.method,
-          path,
-          conn.req_headers,
-          body,
-          opts
-        )
-
-      pass_back(conn, result)
+      :error ->
+        answer(conn, 404, "Not found.")
     end
   end
 
-  defp rest(conn) do
-    case String.split(conn.request_path, "/", parts: 4) do
-      [_, _, _, rest] -> rest
-      _no_rest -> ""
+  defp rest(conn, identifier) do
+    with ["", _ext, segment | rest] <- String.split(conn.request_path, "/", parts: 4),
+         ^identifier <- URI.decode(segment),
+         rest = Enum.join(rest),
+         false <- HttpRelay.dot_segment?(rest) do
+      {:ok, rest}
+    else
+      _other -> :error
     end
   end
 
   defp pass_back(conn, {:ok, %{status: status, headers: headers, body: body}}) do
-    dropped = if conn.method == "HEAD", do: ["set-cookie"], else: ["set-cookie", "content-length"]
+    set = MapSet.new(conn.resp_headers, &elem(&1, 0))
 
     headers =
       headers
       |> HttpRelay.end_to_end_headers()
-      |> Enum.reject(fn {name, _value} -> name in dropped end)
+      |> Enum.reject(fn {name, _value} ->
+        name in @origin_wide_headers or name in set or
+          (name == "content-length" and conn.method != "HEAD")
+      end)
 
-    names = MapSet.new(headers, &elem(&1, 0))
-    kept = Enum.reject(conn.resp_headers, fn {name, _value} -> name in names end)
-
-    send_resp(%{conn | resp_headers: kept ++ headers}, status, body)
+    send_resp(%{conn | resp_headers: conn.resp_headers ++ headers}, status, body)
   end
 
   defp pass_back(conn, {:error, :not_found}), do: answer(conn, 404, "No such Extension.")

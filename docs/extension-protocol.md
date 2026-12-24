@@ -451,7 +451,7 @@ Matara adds these headers:
 | `Matara-User-Role` | `owner`, `admin`, `member` or `viewer` |
 | `Matara-Base-Url` | The public address of the Extension Routes, such as `https://matara.example.com/ext/com.example.clone/` |
 
-Matara removes the browser's `Cookie`, `Authorization` and `Matara-*` headers, and hop-by-hop headers.
+Matara removes the browser's `Cookie`, `Authorization`, `X-CSRF-Token` and `Matara-*` headers, also those written with `_` for `-`, and hop-by-hop headers.
 
 Rules:
 
@@ -463,7 +463,10 @@ Rules:
 
 ### Answers
 
-Matara removes `Set-Cookie` and hop-by-hop headers, and adds this to every answer:
+Matara removes hop-by-hop headers and the headers that would act on all of Matara's address:
+`Accept-CH`, `Alt-Svc`, `Clear-Site-Data`, `Critical-CH`, `Expect-CT`, `NEL`, `Origin-Agent-Cluster`, `Public-Key-Pins`, `Public-Key-Pins-Report-Only`, `Report-To`, `Reporting-Endpoints`, `Service-Worker-Allowed`, `Set-Cookie`, `Set-Cookie2` and `Strict-Transport-Security`.
+A header Matara already set on the answer stays Matara's, `Cache-Control` among them: every answer is `max-age=0, private, must-revalidate`.
+Matara adds this to every answer:
 
 ```http
 Content-Security-Policy: sandbox allow-forms allow-top-navigation
@@ -478,10 +481,12 @@ Matara answers itself, without calling the Extension:
 | --- | --- |
 | The user is not signed in | Redirect to log-in |
 | A change without the CSRF token | `403` |
+| The method is `TRACE`, `TRACK` or `CONNECT` | `405` |
 | No such Extension, or it is disabled | `404` |
-| The path has a `.` or `..` segment | `404` |
+| The path has a `.` or `..` segment, or an empty segment before or in `<identifier>` | `404` |
 | The request body is over 1 MiB | `413` |
 | The Extension is not connected, or the request to it fails | `502` |
+| The body of the answer is over 10 MiB | `502` |
 | The Extension has not answered in full after 30 seconds | `504` |
 
 ## Keeping the connection open

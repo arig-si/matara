@@ -7,12 +7,13 @@ defmodule MataraWeb.ExtensionRequest do
   alias Mint.HTTP
 
   @timeout 30_000
+  @answer_limit 10_485_760
   @bodiless_methods ~w(GET HEAD OPTIONS DELETE)
 
-  def send_for_user(%Scope{} = scope, identifier, method, path, headers, body, opts \\ []) do
+  def send_for_user(%Scope{} = scope, identifier, method, path, headers, body) do
     with {:ok, target} <- Extensions.route_target(scope, identifier),
          {:ok, uri} <- resolve(target.websocket_url, path) do
-      deadline = now() + Keyword.get(opts, :timeout, @timeout)
+      deadline = now() + Application.get_env(:matara, :extension_request_timeout, @timeout)
       headers = request_headers(headers, scope, identifier, target.key)
       body = if body == "" and method in @bodiless_methods, do: nil, else: body
 
@@ -41,8 +42,8 @@ defmodule MataraWeb.ExtensionRequest do
       headers
       |> HttpRelay.end_to_end_headers()
       |> Enum.reject(fn {name, _value} ->
-        name in ~w(authorization cookie host content-length expect) or
-          String.starts_with?(name, "matara-")
+        name in ~w(authorization cookie x-csrf-token host content-length expect) or
+          matara_header?(name)
       end)
 
     kept ++
@@ -53,6 +54,9 @@ defmodule MataraWeb.ExtensionRequest do
         {"matara-base-url", base_url(identifier)}
       ]
   end
+
+  defp matara_header?(name),
+    do: name |> String.replace("_", "-") |> String.starts_with?("matara-")
 
   defp base_url(identifier), do: "#{MataraWeb.Endpoint.url()}/ext/#{identifier}/"
 
@@ -75,7 +79,7 @@ defmodule MataraWeb.ExtensionRequest do
       try do
         case HTTP.request(conn, method, target, headers, body) do
           {:ok, conn, _ref} ->
-            receive_answer(conn, deadline, %{status: nil, headers: [], body: []})
+            receive_answer(conn, deadline, %{status: nil, headers: [], body: [], size: 0})
 
           {:error, _conn, reason} ->
             failure(reason)
@@ -97,8 +101,14 @@ defmodule MataraWeb.ExtensionRequest do
     case HTTP.recv(conn, 0, remaining(deadline)) do
       {:ok, conn, events} ->
         case Enum.reduce(events, answer, &add_event/2) do
-          {:done, answer} -> {:ok, %{answer | body: IO.iodata_to_binary(answer.body)}}
-          answer -> receive_answer(conn, deadline, answer)
+          {:done, %{size: size} = answer} when size <= @answer_limit ->
+            {:ok, %{status: answer.status, headers: answer.headers, body: body(answer)}}
+
+          %{size: size} = answer when size <= @answer_limit ->
+            receive_answer(conn, deadline, answer)
+
+          _over_the_limit ->
+            {:error, :bad_gateway}
         end
 
       {:error, _conn, reason, _events} ->
@@ -111,8 +121,12 @@ defmodule MataraWeb.ExtensionRequest do
   defp add_event({:headers, _ref, headers}, answer),
     do: %{answer | headers: answer.headers ++ headers}
 
-  defp add_event({:data, _ref, data}, answer), do: %{answer | body: [answer.body, data]}
+  defp add_event({:data, _ref, data}, answer),
+    do: %{answer | body: [answer.body, data], size: answer.size + byte_size(data)}
+
   defp add_event({:done, _ref}, answer), do: {:done, answer}
+
+  defp body(answer), do: IO.iodata_to_binary(answer.body)
 
   defp failure(%Mint.TransportError{reason: :timeout}), do: {:error, :timeout}
   defp failure(_reason), do: {:error, :bad_gateway}
