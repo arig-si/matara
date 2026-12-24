@@ -166,6 +166,7 @@ defmodule Matara.Execution.RecoveryTest do
 
     {:ok, pid} =
       LlmWorker.start(ctx.options, %{
+        timesheet: timesheet(id),
         work_item_id: id,
         workbench_id: wb,
         provider_id: idle.id,

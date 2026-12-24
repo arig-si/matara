@@ -2,6 +2,7 @@ defmodule Matara.Execution.WorkItemNeeds do
   @moduledoc "What Execution reads about a Work Item before it places it."
 
   alias Matara.Access.Scope
+  alias Matara.Execution.Timekeeping
   alias Matara.Revisions
   alias Matara.Revisions.Station
   alias Matara.Work
@@ -9,7 +10,16 @@ defmodule Matara.Execution.WorkItemNeeds do
 
   defmodule Need do
     @moduledoc false
-    @enforce_keys [:work_item_id, :item, :requires, :floor_id, :granted, :harness, :settings]
+    @enforce_keys [
+      :work_item_id,
+      :item,
+      :timesheet,
+      :requires,
+      :floor_id,
+      :granted,
+      :harness,
+      :settings
+    ]
     defstruct @enforce_keys
   end
 
@@ -17,13 +27,15 @@ defmodule Matara.Execution.WorkItemNeeds do
     with {:ok, item} <- Work.fetch_work_item(work_item_id),
          :ok <- running(item),
          :ok <- unblocked(item),
-         {:ok, station} <- Revisions.fetch_station(Scope.system(), item.station_id) do
+         {:ok, station} <- Revisions.fetch_station(Scope.system(), item.station_id),
+         {:ok, timesheet} <- Timekeeping.fetch_or_create_timesheet(item) do
       floor_id = Revisions.station_launch_details([item.station_id])[item.station_id].floor_id
 
       {:ok,
        %Need{
          work_item_id: work_item_id,
          item: item,
+         timesheet: timesheet,
          requires: Station.required_labels(station),
          floor_id: floor_id,
          granted:

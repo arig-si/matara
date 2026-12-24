@@ -239,6 +239,15 @@
       "Matara.Runtime.EventHandlers.*",
       "Matara.Runtime.ApprovalHistory"
     ],
+    timesheets_domain: [
+      "Matara.Timesheets.Timesheet",
+      "Matara.Timesheets.Line"
+    ],
+    timesheets_app: [
+      "Matara.Timesheets",
+      "Matara.Timesheets.Lines",
+      "Matara.Timesheets.Events"
+    ],
     execution_domain: [
       "Matara.Execution.Workbench",
       "Matara.Execution.AcpLink",
@@ -280,6 +289,7 @@
       "Matara.Execution.ToolHandler",
       "Matara.Execution.Spend",
       "Matara.Execution.Telemetry",
+      "Matara.Execution.Timekeeping",
       "Matara.Execution.WorkItemEvents",
       "Matara.Execution.McpServer",
       "Matara.Execution.Workbenches",
@@ -387,6 +397,14 @@
         :work_app,
         :runtime_domain
       ],
+      timesheets_domain: [:shared_domain, :access_domain],
+      timesheets_app: [
+        :shared_domain,
+        :infrastructure,
+        :access_domain,
+        :work_domain,
+        :timesheets_domain
+      ],
       execution_domain: [:shared_domain, :workbench_providers_domain],
       execution_core: [
         :shared_domain,
@@ -414,7 +432,8 @@
         :execution_domain,
         :execution_core,
         :extensions_app,
-        :extensions_domain
+        :extensions_domain,
+        :timesheets_app
       ],
       cross_context: [
         :shared_domain,
@@ -542,7 +561,9 @@
          "Matara.OpenApiSchema.ApprovalRequestResponse",
          "Matara.Runtime.TranscriptPart",
          "Matara.Runtime.RunnerPrincipal",
-         "Matara.Runtime.Policy"
+         "Matara.Runtime.Policy",
+         "Matara.Timesheets.Timesheet",
+         "Matara.Timesheets.Line"
        ],
        [
          "Phoenix.PubSub.*",
@@ -565,14 +586,16 @@
          "Matara.Repositories.*.*",
          "Matara.Work.*.*",
          "Matara.Runtime.*.*",
-         "Matara.Execution.*.*"
+         "Matara.Execution.*.*",
+         "Matara.Timesheets.*.*"
        ]},
       {["Matara.Execution", "Matara.Execution.*"],
        [
          "Matara.Extensions.*.*",
          "Matara.Work.*.*",
          "Matara.Floors.*.*",
-         "Matara.WorkbenchProviders.*.*"
+         "Matara.WorkbenchProviders.*.*",
+         "Matara.Timesheets.*.*"
        ]},
       {["Matara.Runtime", "Matara.Runtime.*"],
        [
