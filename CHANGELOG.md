@@ -6,8 +6,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Removed
 
-- Remove the Runtime and Worker APIs and their tokens (#PRNUM)
-- `MATARA_RUNNER_SILENT_AFTER` (#PRNUM)
+- Remove the Runtime and Worker APIs and their tokens (#474)
+- `MATARA_RUNNER_SILENT_AFTER` (#474)
 - Remove Profiles from Stations and Work Items (#473)
 - An Extension's `address` and the route that forwarded a Station's calls to Extensions (#449)
 - Variables exported to the agent from a Station's `setup` script (#448)
@@ -15,7 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
-- Clear every open Blocker of a Work Item on Retry (#PRNUM)
+- Clear every open Blocker of a Work Item on Retry (#474)
 - Wake Execution when its read models are updated (#468)
 - Start Setup over when a provider connection is replaced (#454)
 - Block a Work Item when an Extension drops three times in a row while preparing its Workbench (#454)
