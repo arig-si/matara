@@ -325,24 +325,24 @@ defmodule Matara.Execution.ExtensionHooksTest do
         "its connection dropped 3 times while preparing the Workbench"
 
     assert [%{detail: ^detail}] = blockers(ctx, id)
-    assert SetupDrops.add(id) == 1
+    assert SetupDrops.add(ctx.options.setup_drops, id) == 1
   end
 
   test "other reasons to start over are not counted, and finishing Setup ends the count", ctx do
     alpha = extension(@alpha)
     beta = extension(@beta, %{"hooks" => []})
     %{id: id, wb: wb, provider: provider} = place(healthy(ctx, 2))
-    assert SetupDrops.add(id) == 1
+    assert SetupDrops.add(ctx.options.setup_drops, id) == 1
     prepare_of(alpha, wb)
 
     ScriptedExtension.disconnect(beta)
 
     {_beta, wb} = next_workbench(provider, @beta, %{"hooks" => []})
     request = prepare_of(alpha, wb)
-    assert SetupDrops.add(id) == 2
+    assert SetupDrops.add(ctx.options.setup_drops, id) == 2
     succeed(alpha, request)
     assert_receive {:from_matara, "agent/start", _}, 3_000
-    assert SetupDrops.add(id) == 1
+    assert SetupDrops.add(ctx.options.setup_drops, id) == 1
   end
 
   test "a Station that declares an Extension that is not registered is blocked", ctx do

@@ -257,7 +257,6 @@
     execution_domain: [
       "Matara.Execution.Workbench",
       "Matara.Execution.AcpLink",
-      "Matara.Execution.SetupDrop",
       "Matara.Execution.RetransmissionBuffer.Message",
       "Matara.Execution.WorkbenchPlacement"
     ],
@@ -540,7 +539,6 @@
          "Matara.WorkbenchProviders.CommandResult",
          "Matara.Execution.Workbench",
          "Matara.Execution.AcpLink",
-         "Matara.Execution.SetupDrop",
          "Matara.Execution.RetransmissionBuffer.Message",
          "Matara.Execution.Acp",
          "Matara.Execution.Acp.*",

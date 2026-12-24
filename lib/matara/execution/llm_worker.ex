@@ -790,14 +790,14 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp extension_dropped(%Data{steps: [%{name: name} | _rest]} = data) do
-    case SetupDrops.add(data.work_item_id) do
+    case SetupDrops.add(data.options.setup_drops, data.work_item_id) do
       drops when drops < @max_setup_drops -> close(data, :start_over)
       drops -> close(data, Blockers.setup_dropped(name, drops))
     end
   end
 
   defp set_up(data) do
-    SetupDrops.clear(data.work_item_id)
+    SetupDrops.clear(data.options.setup_drops, data.work_item_id)
     link = AcpLinks.insert(data.workbench_id, data.work_item_id)
     {:next_state, :starting_agent, %{data | link: link, mode: :fresh}}
   end
@@ -1069,7 +1069,7 @@ defmodule Matara.Execution.LlmWorker do
   defp closing_step(%Data{action: {:blocker, reason, detail}, blocker_raised?: false} = data) do
     case WorkerScope.raise_blocker(data.work_item_id, reason, detail) do
       :ok ->
-        SetupDrops.clear(data.work_item_id)
+        SetupDrops.clear(data.options.setup_drops, data.work_item_id)
         Telemetry.emit(data, [:blocker_raised], %{}, %{reason: reason})
         WorkItemEvents.publish(data.work_item_id, {:blocker_raised, reason})
         {:stop, :normal}

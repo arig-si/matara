@@ -113,6 +113,7 @@ defmodule Matara.ExecutionFixtures do
       workers: name.(:workers),
       dispatcher: name.(:dispatcher),
       waiting: name.(:waiting),
+      setup_drops: name.(:setup_drops),
       extensions: name.(:extensions)
     ]
 
