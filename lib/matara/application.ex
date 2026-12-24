@@ -51,7 +51,7 @@ defmodule Matara.Application do
 
     Matara.Execution.TreeConfig.default(
       dispatcher?: not Environment.sandbox?(),
-      handler?: not quiet?
+      wakeups?: not quiet?
     )
   end
 

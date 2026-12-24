@@ -29,7 +29,7 @@ defmodule Matara.Execution.RecoveryTest do
     id = work_item(ctx.provider)
     {agent, provider} = start_agent(ctx, opts)
     Execution.ensure_work_item(id, ctx.options)
-    wb = make_ready(ctx, provider)
+    wb = make_ready(provider)
     assert_receive {:from_matara, "agent/start", _}
     assert_receive {:from_matara, "agent/attach", _}
     assert_receive {:prompt, _}
@@ -139,7 +139,7 @@ defmodule Matara.Execution.RecoveryTest do
       start_agent(ctx, script: %{"workbench/destroy" => failing(2, self(), :destroy_tried)})
 
     Execution.ensure_work_item(id, ctx.options)
-    wb = make_ready(ctx, provider)
+    wb = make_ready(provider)
     assert_receive {:from_matara, "agent/attach", _}
     assert_receive {:prompt, _}
 
@@ -153,7 +153,7 @@ defmodule Matara.Execution.RecoveryTest do
 
     assert log =~ "Could not destroy Workbench #{wb}"
     assert {:ok, []} = Execution.list_workbenches(@owner)
-    assert [%{reason: "agent_exited"}] = blockers(ctx, id)
+    assert [%{reason: "agent_exited"}] = blockers(id)
   end
 
   test "a connection that is not there is waited out, not blocked on", ctx do
@@ -183,7 +183,7 @@ defmodule Matara.Execution.RecoveryTest do
           )
 
     assert Process.alive?(pid)
-    assert [] = blockers(ctx, id)
+    assert [] = blockers(id)
 
     {:ok, token} =
       WorkbenchProviders.create_workbench_provider_token(@owner, idle, %{"name" => "t"})
@@ -198,7 +198,7 @@ defmodule Matara.Execution.RecoveryTest do
     id = work_item(ctx.provider)
     wb = record(ctx.provider, id)
     :ok = WorkerScope.assign(id)
-    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all(ctx.options))
+    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all())
 
     flaky =
       failing(2, self(), :list_tried, %{"workbenches" => [workbench(wb, "general", "ready", "r")]})

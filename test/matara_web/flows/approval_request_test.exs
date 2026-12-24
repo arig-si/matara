@@ -5,6 +5,7 @@ defmodule MataraWeb.Flows.ApprovalRequestTest do
   import MataraWeb.RuntimeApi.WakeStream
 
   alias Matara.CrossContext
+  alias Matara.WorkSubscribers
 
   setup [:register_and_authorize_runtime, :authorize_runner]
 
@@ -16,6 +17,7 @@ defmodule MataraWeb.Flows.ApprovalRequestTest do
     requests_path = "/runner/approval-requests"
     human_path = "/approval-requests"
 
+    WorkSubscribers.run(WorkSubscribers.all())
     {url, headers} = wake_url(runner)
     stream = Req.get!(url, headers: headers, into: :self)
     initial_state = frame("state", %{state: "in_handoff"})

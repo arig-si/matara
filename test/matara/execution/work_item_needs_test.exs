@@ -46,8 +46,8 @@ defmodule Matara.Execution.WorkItemNeedsTest do
     assert :unwanted = WorkItemNeeds.fetch(id)
   end
 
-  test "a Work Item that does not exist yet is asked about later" do
-    assert {:later, "the Work Item is not readable yet"} =
+  test "a Work Item that does not exist yet is not wanted" do
+    assert :unwanted =
              WorkItemNeeds.fetch(to_string(Matara.Ids.new_work_item_id()))
   end
 end

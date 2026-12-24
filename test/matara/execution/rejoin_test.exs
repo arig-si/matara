@@ -28,7 +28,7 @@ defmodule Matara.Execution.RejoinTest do
     id = work_item(ctx.provider)
     {agent, provider} = start_agent(ctx, opts)
     Execution.ensure_work_item(id, ctx.options)
-    wb = make_ready(ctx, provider)
+    wb = make_ready(provider)
     assert_receive {:from_matara, "agent/start", _}
     assert_receive {:from_matara, "agent/attach", _}
     assert_receive {:prompt, _}
@@ -217,7 +217,7 @@ defmodule Matara.Execution.RejoinTest do
     assert_receive {:from_matara, "workbench/destroy", _}, 2_000
     refute_received {:from_matara, "agent/stop", _}
     await_blocker(run.id)
-    assert [%{reason: "agent_restarted_too_often"}] = blockers(ctx, run.id)
+    assert [%{reason: "agent_restarted_too_often"}] = blockers(run.id)
     assert {:ok, %{state: _}} = Work.fetch_work_item(run.id)
   end
 

@@ -185,9 +185,9 @@ defmodule Matara.ExecutionFixtures do
     }
   end
 
-  def make_ready(ctx, provider) do
+  def make_ready(provider) do
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
-    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
+    WorkSubscribers.run(WorkSubscribers.all())
 
     ScriptedWorkbenchProvider.notify(provider, "workbench/changed", %{
       "workbench" => workbench(wb, "general", "ready", "ref")
@@ -196,8 +196,8 @@ defmodule Matara.ExecutionFixtures do
     wb
   end
 
-  def blockers(ctx, id) do
-    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
+  def blockers(id) do
+    WorkSubscribers.run(WorkSubscribers.all())
     Work.get_work_item!(WorkerScope.scope(id), id).blockers
   end
 end

@@ -30,7 +30,7 @@ defmodule Matara.Execution.ResumeTest do
     id = work_item(ctx.provider)
     {old_agent, provider} = start_agent(ctx, [])
     Execution.ensure_work_item(id, ctx.options)
-    wb = make_ready(ctx, provider)
+    wb = make_ready(provider)
     assert_receive {:prompt, _}
     drop(provider)
     GenServer.stop(old_agent)
@@ -71,7 +71,7 @@ defmodule Matara.Execution.ResumeTest do
       )
 
     :ok = WorkerScope.assign(id)
-    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
+    WorkSubscribers.run(WorkSubscribers.all())
 
     {:ok, agent} = ScriptedAgent.start_link(self(), [])
 
