@@ -36,6 +36,12 @@ WebSocket libraries do.
 While a registered Extension is not connected, no Work Item of the instance
 starts, so keep it running or delete its registration.
 
+## Keeping state
+
+An Extension need not keep anything of its own across restarts: Matara holds a
+small [storage](extension-protocol.md#storage) for it. Store a value with
+`"secret": true` when no user may read it.
+
 ## What a Station declares
 
 A Station's `extensions.<identifier>` value is configuration for that Extension:

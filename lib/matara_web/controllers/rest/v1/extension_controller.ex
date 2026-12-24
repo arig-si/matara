@@ -6,6 +6,8 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
   alias Matara.Extensions
   alias Matara.OpenApiSchema.ExtensionRegistrationResponse
   alias Matara.OpenApiSchema.ExtensionResponse
+  alias Matara.OpenApiSchema.ExtensionStorageEntryResponse
+  alias MataraWeb.OpenApiRender
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Header
@@ -40,6 +42,33 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
     extension = Extensions.get_extension!(scope, conn.path_params["identifier"])
 
     respond(conn, Extensions.delete_extension(scope, extension), :ok, ExtensionResponse)
+  end
+
+  def storage(conn, scope, _params) do
+    with {:ok, entries} <- Extensions.list_storage(scope, conn.path_params["identifier"]) do
+      data = Enum.map(entries, &OpenApiRender.render(&1, ExtensionStorageEntryResponse))
+      json(conn, %{data: data})
+    end
+  end
+
+  def open_api_operation(:storage) do
+    response =
+      Schemas.object(%{data: Schemas.array(ref("ExtensionStorageEntry"))})
+
+    operation =
+      Operations.build(
+        :list_extension_storage,
+        [identifier_parameter()],
+        response,
+        200,
+        nil
+      )
+
+    %{
+      operation
+      | description:
+          "Owner only. Every key the Extension stored, ordered by key. A secret's value is never shown."
+    }
   end
 
   def open_api_operation(:index) do

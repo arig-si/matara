@@ -89,7 +89,14 @@ defmodule Matara.Floors.UseCases.Secrets do
   end
 
   def replace_secret_ciphertext(%Secret{} = secret, ciphertext) do
-    secret |> Ecto.Changeset.change(ciphertext: ciphertext) |> Repo.update!()
+    query =
+      from s in Secret,
+        where:
+          s.floor_id == ^secret.floor_id and s.name == ^secret.name and
+            s.ciphertext == ^secret.ciphertext
+
+    {replaced, _} = Repo.update_all(query, set: [ciphertext: ciphertext])
+    replaced
   end
 
   defp decrypt_values(ciphertexts, names) do

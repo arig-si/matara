@@ -25,6 +25,15 @@ defmodule Matara.Input do
 
   def max_bigint, do: @max_bigint
 
+  def traverse_errors(changeset),
+    do: Ecto.Changeset.traverse_errors(changeset, &interpolate_error/1)
+
+  def interpolate_error({message, opts}) do
+    Regex.replace(~r/%{(\w+)}/, message, fn _, key ->
+      opts |> Keyword.get(String.to_existing_atom(key), key) |> to_string()
+    end)
+  end
+
   def invalid_input(field, message), do: refuse({%{}, %{}}, field, message)
 
   def refuse(data, field, message, opts \\ []),

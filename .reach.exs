@@ -79,10 +79,13 @@
       "Matara.Extensions.Protocol",
       "Matara.Extensions.RequestHandler",
       "Matara.Extensions.Timer",
+      "Matara.Extensions.StorageEntry",
       "Matara.OpenApiSchema.ExtensionRequest",
       "Matara.OpenApiSchema.ExtensionResponse",
       "Matara.OpenApiSchema.ExtensionRegistrationRequest",
-      "Matara.OpenApiSchema.ExtensionRegistrationResponse"
+      "Matara.OpenApiSchema.ExtensionRegistrationResponse",
+      "Matara.OpenApiSchema.ExtensionStorageEntryRequest",
+      "Matara.OpenApiSchema.ExtensionStorageEntryResponse"
     ],
     extensions_app: [
       "Matara.Extensions",
@@ -90,6 +93,7 @@
       "Matara.Extensions.ConnectionManager",
       "Matara.Extensions.Connection",
       "Matara.Extensions.Timers",
+      "Matara.Extensions.Storage",
       "Matara.Extensions.Workers.*"
     ],
     floors_domain: [
@@ -514,6 +518,7 @@
          "Matara.Repositories.Repository",
          "Matara.Extensions.Extension",
          "Matara.Extensions.Policy",
+         "Matara.Extensions.StorageEntry",
          "Matara.Revisions.Revision",
          "Matara.Revisions.StationGroup",
          "Matara.Revisions.Station",

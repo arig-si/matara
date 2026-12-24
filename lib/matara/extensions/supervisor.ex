@@ -4,6 +4,7 @@ defmodule Matara.Extensions.Supervisor do
 
   alias Matara.Extensions.ConnectionManager
   alias Matara.Extensions.Health
+  alias Matara.Extensions.Storage
   alias Matara.Extensions.Timers
 
   def child_spec(options),
@@ -14,10 +15,12 @@ defmodule Matara.Extensions.Supervisor do
     }
 
   def start_link(options) do
+    handlers = Map.merge(Timers.handlers(), Storage.handlers())
+
     options =
       options
       |> Keyword.put_new(:name, ConnectionManager)
-      |> Keyword.update(:handlers, Timers.handlers(), &Map.merge(Timers.handlers(), &1))
+      |> Keyword.update(:handlers, handlers, &Map.merge(handlers, &1))
 
     Supervisor.start_link(__MODULE__, options, name: Module.concat(options[:name], Supervisor))
   end

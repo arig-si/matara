@@ -519,6 +519,52 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     assert %{"error" => %{"code" => -32_601}} = ask.(4, "echo/unknown")
   end
 
+  test "answers the storage methods over the connection", ctx do
+    ctx = with_connection_manager(ctx)
+    register(ctx)
+    %{socket: socket} = healthy(ctx)
+    connection = connection(ctx.connection_manager, @identifier)
+    Ecto.Adapters.SQL.Sandbox.allow(Matara.Repo, self(), connection)
+
+    ask = fn id, method, params ->
+      ScriptedExtension.push(socket, %{
+        "jsonrpc" => "2.0",
+        "id" => id,
+        "method" => method,
+        "params" => params
+      })
+
+      assert_receive {:from_matara, ^socket, %{"id" => ^id} = reply}, 2_000
+      reply
+    end
+
+    set = %{"key" => "app", "value" => %{"a" => nil}, "secret" => true}
+    assert %{"result" => %{}} = ask.(1, "storage/set", set)
+
+    assert %{"result" => %{"value" => %{"a" => nil}, "secret" => true}} =
+             ask.(2, "storage/get", %{"key" => "app"})
+
+    assert %{"result" => %{}} = ask.(3, "storage/set", %{"key" => "none", "value" => nil})
+
+    assert %{"result" => %{"value" => nil, "secret" => false}} =
+             ask.(4, "storage/get", %{"key" => "none"})
+
+    assert %{"result" => nil} = ask.(5, "storage/get", %{"key" => "unset"})
+
+    assert %{"result" => %{"entries" => entries}} = ask.(6, "storage/list", %{"prefix" => ""})
+
+    assert entries == [
+             %{"key" => "app", "secret" => true},
+             %{"key" => "none", "secret" => false}
+           ]
+
+    assert %{"error" => %{"code" => -32_602, "data" => %{"errors" => %{"key" => [_]}}}} =
+             ask.(9, "storage/get", %{"key" => ""})
+
+    assert %{"result" => %{}} = ask.(7, "storage/delete", %{"key" => "app"})
+    assert %{"result" => nil} = ask.(8, "storage/get", %{"key" => "app"})
+  end
+
   test "sends a notification to a connected Extension", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)

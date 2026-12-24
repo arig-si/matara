@@ -1,0 +1,20 @@
+defmodule Matara.Repo.Migrations.CreateExtensionStorageEntries do
+  use Ecto.Migration
+
+  def change do
+    create table(:extension_storage_entries) do
+      add :extension_identifier,
+          references(:extensions, column: :identifier, type: :text, on_delete: :delete_all),
+          null: false,
+          collation: "C"
+
+      add :key, :text, null: false, collation: "C"
+      add :secret, :boolean, null: false
+      add :ciphertext, :binary, null: false
+
+      timestamps(type: :utc_datetime_usec)
+    end
+
+    create unique_index(:extension_storage_entries, [:extension_identifier, :key])
+  end
+end
