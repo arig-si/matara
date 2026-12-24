@@ -51,8 +51,12 @@ defmodule Matara.Timesheets.Lines do
     )
   end
 
-  defp goes_on?(%Line{kind: :workbench_wait, reason: reason}, %{reason: reason}), do: true
-  defp goes_on?(_open_line, _attrs), do: false
+  defp goes_on?(%Line{kind: :workbench_wait, ended_at: nil, reason: reason}, %{
+         kind: :workbench_wait,
+         reason: reason
+       }), do: true
+
+  defp goes_on?(_line, _attrs), do: false
 
   defp end_open_line(multi, nil, _at), do: multi
 
