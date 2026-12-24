@@ -154,7 +154,16 @@ defmodule Matara.Extensions.Workers.FireTimerTest do
 
     assert Enum.take(waits, 6) == [5, 10, 20, 40, 60, 60]
     assert Enum.sum(waits) in 3600..3660
-    assert FireTimer.timeout(%Oban.Job{}) > to_timeout(second: 30)
+    assert FireTimer.timeout(%Oban.Job{}) > to_timeout(second: 10)
+  end
+
+  test "a job waiting for an answer finishes within Oban's shutdown grace period" do
+    grace =
+      :matara
+      |> Application.fetch_env!(Oban)
+      |> Keyword.get(:shutdown_grace_period, to_timeout(second: 15))
+
+    assert FireTimer.timeout(%Oban.Job{}) < grace
   end
 
   test "drops a timer after its last attempt and logs it once, without the payload", ctx do

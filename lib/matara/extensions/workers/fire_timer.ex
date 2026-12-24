@@ -10,8 +10,8 @@ defmodule Matara.Extensions.Workers.FireTimer do
 
   @first_waits [5, 10, 20, 40]
   @later_wait 60
-  @answer_timeout to_timeout(second: 30)
-  @job_timeout to_timeout(second: 40)
+  @answer_timeout to_timeout(second: 10)
+  @job_timeout to_timeout(second: 12)
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"identifier" => identifier}} = job) do
