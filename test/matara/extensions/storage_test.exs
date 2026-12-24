@@ -6,6 +6,7 @@ defmodule Matara.Extensions.StorageTest do
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.Extensions
+  alias Matara.Extensions.Redacted
   alias Matara.Extensions.Storage
   alias Matara.Extensions.StorageEntry
 
@@ -20,8 +21,10 @@ defmodule Matara.Extensions.StorageTest do
     %{owner: owner}
   end
 
-  defp call(method, params, identifier \\ @identifier),
-    do: Storage.handle_request(identifier, method, params)
+  defp call(method, params, identifier \\ @identifier) do
+    with {:ok, result} <- Storage.handle_request(identifier, method, params),
+         do: {:ok, Redacted.reveal(result)}
+  end
 
   defp set(key, value, extra \\ %{}, identifier \\ @identifier),
     do: call("storage/set", Map.merge(%{"key" => key, "value" => value}, extra), identifier)

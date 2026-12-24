@@ -7,6 +7,7 @@ defmodule Matara.Extensions.Storage do
 
   alias Matara.Encryption
   alias Matara.Extensions.Extension
+  alias Matara.Extensions.Redacted
   alias Matara.Extensions.StorageEntry
   alias Matara.Repo
 
@@ -27,7 +28,8 @@ defmodule Matara.Extensions.Storage do
 
   @impl true
   def handle_request(identifier, method, params) do
-    handle(identifier, method, params)
+    with {:ok, result} <- handle(identifier, method, Redacted.reveal(params)),
+         do: {:ok, Redacted.wrap(result)}
   rescue
     error -> failed(identifier, method, inspect(error.__struct__))
   catch
