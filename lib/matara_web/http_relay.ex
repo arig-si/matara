@@ -53,7 +53,7 @@ defmodule MataraWeb.HttpRelay do
     end
   end
 
-  defp dot_segment?(target) do
+  def dot_segment?(target) do
     [path | _query] = :binary.split(target, "?")
 
     # Inspect the path without rewriting it. Decode dots and separators even
@@ -108,7 +108,7 @@ defmodule MataraWeb.HttpRelay do
 
   defp disable_compression(conn), do: conn
 
-  defp end_to_end_headers(headers) do
+  def end_to_end_headers(headers) do
     headers = Enum.map(headers, fn {name, value} -> {String.downcase(name, :ascii), value} end)
 
     nominated = connection_options(headers)

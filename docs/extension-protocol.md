@@ -1,7 +1,8 @@
 # Extension protocol, version 1
 
 Matara holds one WebSocket connection to each registered Extension.
-This reference says how it is opened, what is sent on it and when it ends.
+This reference says how it is opened, what is sent on it and when it ends,
+and how a user's browser reaches the Extension's [HTTP routes](#extension-routes) through Matara.
 It is meant to be enough to write an Extension.
 
 The words MUST, SHOULD and MAY say what a conforming implementation does.
@@ -108,7 +109,7 @@ Version 1 defines these methods:
 | --- | --- |
 | Direction | Matara to Extension, first message on the connection |
 | Params | `protocolVersion`: integer; `extension.identifier`: string |
-| Result | `protocolVersion`, `hooks`, and optionally `events` and `dependsOn` |
+| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `title` and `ui` |
 | Errors | "Unsupported protocol version" |
 
 Matara sends `initialize` on every connection.
@@ -122,7 +123,9 @@ The Extension says what it wants in its answer:
   "protocolVersion":1,
   "hooks":["workbench/prepare"],
   "events":["workbench/destroyed"],
-  "dependsOn":["si.arig.matara.github"]}}
+  "dependsOn":["si.arig.matara.github"],
+  "title":"Clone",
+  "ui":{"settings":"/settings"}}}
 ```
 
 | Field | Meaning |
@@ -131,6 +134,8 @@ The Extension says what it wants in its answer:
 | `hooks` | The Extension Hooks this Extension wants to be called for. May be empty. |
 | `events` | The Extension Events this Extension wants to be told. May be empty or left out. |
 | `dependsOn` | Identifiers of Extensions whose answer to an Extension Hook must come before this one is called. May be empty or left out. |
+| `title` | The name Matara shows for this Extension. The identifier when left out. |
+| `ui.settings` | The [path](#paths) from which Matara fetches the Extension's Settings card. There is no card when left out. |
 
 The Extension Hook Matara knows is [`workbench/prepare`](#workbenchprepare) and the Extension Event is [`workbench/destroyed`](#workbenchdestroyed).
 
@@ -411,6 +416,73 @@ While Extensions are not healthy:
 - Matara logs each fault once when it appears.
 
 Matara starts and serves its UI and API even when an Extension cannot be reached.
+
+## Extension Routes
+
+An Extension MAY serve HTTP next to its WebSocket, at the host and port of its `websocket_url`.
+A signed-in user's browser reaches it through Matara, so the Extension needs no published port of its own.
+The Extension declares no routes.
+
+A request for `/ext/<identifier>/<rest>`, with any method, is sent to `<rest>`, and the query string, as a [path](#paths).
+Matara passes the status, headers and body of the answer back to the browser.
+It does not follow redirects; the browser gets them as they are.
+
+### Paths
+
+A path is resolved against the `websocket_url` by the [URL rules](https://www.rfc-editor.org/rfc/rfc3986#section-5), with `ws` read as `http` and `wss` as `https`.
+With `websocket_url` `ws://clone:4000/api/matara`:
+
+| Path | Request |
+| --- | --- |
+| `/settings` | `http://clone:4000/settings` |
+| `settings` | `http://clone:4000/api/settings` |
+
+The `<rest>` of a browser's request is always read as relative, so `/ext/<identifier>/settings` reaches `http://clone:4000/api/settings`.
+Matara sends nothing to another scheme, host or port than the `websocket_url`'s.
+
+### Requests
+
+Matara adds these headers:
+
+| Header | Value |
+| --- | --- |
+| `Authorization` | `Bearer <key>`, the Extension's key |
+| `Matara-User-Id` | The user's ID |
+| `Matara-User-Role` | `owner`, `admin`, `member` or `viewer` |
+| `Matara-Base-Url` | The public address of the Extension Routes, such as `https://matara.example.com/ext/com.example.clone/` |
+
+Matara removes the browser's `Cookie`, `Authorization` and `Matara-*` headers, and hop-by-hop headers.
+
+Rules:
+
+- The Extension MUST refuse a request without its key.
+- The Extension MUST check `Matara-User-Role` in every route a user may reach.
+  A request with `Matara-User-Id` comes from a user's browser, one without it from Matara itself.
+- A request from a browser that is not `GET`, `HEAD` or `OPTIONS` needs Matara's CSRF token, in the `x-csrf-token` header or the `_csrf_token` form field, as any form in Matara does.
+  The body reaches the Extension as it was sent, the `_csrf_token` field included.
+
+### Answers
+
+Matara removes `Set-Cookie` and hop-by-hop headers, and adds this to every answer:
+
+```http
+Content-Security-Policy: sandbox allow-forms allow-top-navigation
+```
+
+A page of an Extension therefore runs no script and has an origin of its own.
+It cannot send a form back to the Extension Routes, since it has neither the CSRF token nor, in the browser, the user's session on such a request.
+
+Matara answers itself, without calling the Extension:
+
+| Case | Answer |
+| --- | --- |
+| The user is not signed in | Redirect to log-in |
+| A change without the CSRF token | `403` |
+| No such Extension, or it is disabled | `404` |
+| The path has a `.` or `..` segment | `404` |
+| The request body is over 1 MiB | `413` |
+| The Extension is not connected, or the request to it fails | `502` |
+| The Extension has not answered in full after 30 seconds | `504` |
 
 ## Keeping the connection open
 

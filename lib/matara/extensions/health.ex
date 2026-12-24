@@ -20,9 +20,15 @@ defmodule Matara.Extensions.Health do
     up =
       for {identifier, {:up, announced}} <- statuses,
           into: %{},
-          do: {identifier, Map.put(announced, :identifier, identifier)}
+          do: {identifier, describe(announced, identifier)}
 
     order(up, up |> Map.keys() |> Enum.sort(), [])
+  end
+
+  defp describe(announced, identifier) do
+    announced
+    |> Map.put(:identifier, identifier)
+    |> Map.put(:title, announced[:title] || identifier)
   end
 
   defp own_faults(identifier, {:up, announced}, statuses, disabled) do
