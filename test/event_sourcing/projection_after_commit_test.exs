@@ -9,7 +9,7 @@ defmodule EventSourcing.ProjectionAfterCommitTest do
 
   setup do
     partition = "after-commit-#{System.unique_integer([:positive])}"
-    :ok = EventStore.create_partition(partition)
+    :ok = create_partition(partition)
     test = self()
 
     projection = %Projection{

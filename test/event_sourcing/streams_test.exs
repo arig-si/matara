@@ -4,16 +4,17 @@ defmodule EventSourcing.StreamsTest do
   import Ecto.Query
 
   alias EventSourcing.EventData
+  alias EventSourcing.Sandbox
   alias EventSourcing.Stream, as: StoredStream
   alias EventSourcing.Streams
 
   defp billing do
-    :ok = Streams.create_partition(Repo, "billing")
+    :ok = create_partition("billing")
     [partition: "billing"]
   end
 
   defp inventory do
-    :ok = Streams.create_partition(Repo, "inventory")
+    :ok = create_partition("inventory")
     [partition: "inventory"]
   end
 
@@ -24,6 +25,9 @@ defmodule EventSourcing.StreamsTest do
     do: Repo.transaction(Streams.append(stream_name, expected, events, opts))
 
   defp read(stream_name), do: Streams.read(Repo, stream_name, 0, 1000)
+
+  defp partition_stream(partition),
+    do: StoredStream.partition_name(Sandbox.partition(Repo, partition))
 
   defp numbers(stream_name) do
     {:ok, events} = read(stream_name)
@@ -51,14 +55,22 @@ defmodule EventSourcing.StreamsTest do
       {:ok, _} = append("stock-1", 0, [event(3)], inventory())
       {:ok, _} = append("order-2", 0, [event(4)])
 
-      {:ok, billing} = read("$all:billing")
+      {:ok, billing} = read(partition_stream("billing"))
       assert Enum.map(billing, & &1.event_number) == [1, 2, 3]
 
       assert Enum.map(billing, &{&1.stream_name, &1.stream_version}) ==
                [{"order-1", 1}, {"order-1", 2}, {"order-2", 1}]
 
       assert {:ok, [%{event_number: 1, data: %{"n" => 3}}]} =
-               read("$all:inventory")
+               read(partition_stream("inventory"))
+    end
+
+    test "leaves the shared partition alone in the SQL sandbox" do
+      :ok = Streams.create_partition(Repo, "billing")
+      {:ok, _} = append("order-1", 0, [event(1)])
+
+      assert {:ok, []} = read("$all:billing")
+      assert {:ok, [_event]} = read(partition_stream("billing"))
     end
 
     test "keeps a stream in the partition it was created in" do
@@ -104,7 +116,10 @@ defmodule EventSourcing.StreamsTest do
       billing()
       billing()
 
-      assert Repo.aggregate(where(StoredStream, stream_name: "$all:billing"), :count) == 1
+      assert Repo.aggregate(
+               where(StoredStream, stream_name: ^partition_stream("billing")),
+               :count
+             ) == 1
     end
 
     test "refuses to create a stream in a partition that does not exist" do

@@ -22,8 +22,8 @@ defmodule EventSourcing.ProjectionTest do
     )
     """)
 
-    :ok = EventStore.create_partition("projection-test")
-    :ok = EventStore.create_partition("projection-test-other")
+    :ok = create_partition("projection-test")
+    :ok = create_partition("projection-test-other")
     %{opts: [partition: "projection-test"], other_opts: [partition: "projection-test-other"]}
   end
 

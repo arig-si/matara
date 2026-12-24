@@ -4,7 +4,7 @@ defmodule EventSourcing.EventStoreTest do
   alias EventStoreCase.Counter
 
   setup do
-    :ok = EventStore.create_partition("billing")
+    :ok = create_partition("billing")
     %{opts: [partition: "billing"]}
   end
 

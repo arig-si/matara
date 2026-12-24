@@ -6,6 +6,7 @@ defmodule EventSourcing.Streams do
   alias EventSourcing.Event
   alias EventSourcing.EventData
   alias EventSourcing.RecordedEvent
+  alias EventSourcing.Sandbox
   alias EventSourcing.Stream, as: StoredStream
   alias EventSourcing.StreamEvent
 
@@ -23,7 +24,7 @@ defmodule EventSourcing.Streams do
   end
 
   def partition_id(repo, partition) do
-    case repo.one(partition_id_query(partition)) do
+    case repo.one(partition_id_query(Sandbox.partition(repo, partition))) do
       nil -> {:error, :partition_not_found}
       id -> {:ok, id}
     end
@@ -40,7 +41,11 @@ defmodule EventSourcing.Streams do
     ids = Enum.map(rows, & &1.id)
 
     Multi.new()
-    |> Multi.run({:event_store, :stream}, fn repo, _changes ->
+    |> Multi.run({:event_store, :partition_name}, fn repo, _changes ->
+      {:ok, Sandbox.partition(repo, partition)}
+    end)
+    |> Multi.run({:event_store, :stream}, fn repo, changes ->
+      partition = changes[{:event_store, :partition_name}]
       reserve_versions(repo, stream_name, expected, count, partition, opts[:stream_type])
     end)
     |> Multi.insert_all({:event_store, :events}, Event, rows)
@@ -48,6 +53,7 @@ defmodule EventSourcing.Streams do
       memberships(ids, changes[{:event_store, :stream}].id, expected + 1)
     end)
     |> Multi.run({:event_store, :partition}, fn repo, changes ->
+      partition = changes[{:event_store, :partition_name}]
       add_to_partition(repo, partition, ids, changes[{:event_store, :stream}].id, expected + 1)
     end)
   end

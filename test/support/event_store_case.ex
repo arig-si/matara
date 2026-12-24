@@ -5,6 +5,7 @@ defmodule EventStoreCase do
   using do
     quote do
       import Ecto.Query
+      import Matara.DataCase, only: [create_partition: 1]
 
       alias Matara.EventStore
       alias Matara.Repo
