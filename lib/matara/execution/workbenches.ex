@@ -34,12 +34,12 @@ defmodule Matara.Execution.Workbenches do
     end
   end
 
-  def delete(workbench_id, hub) do
+  def delete(workbench_id, connection_manager) do
     query = from(workbench in Workbench, where: workbench.id == ^workbench_id, select: workbench)
 
     case Repo.delete_all(query) do
       {1, [workbench]} ->
-        tell_destroyed(workbench, hub)
+        tell_destroyed(workbench, connection_manager)
         {:ok, workbench}
 
       {0, []} ->
@@ -58,11 +58,11 @@ defmodule Matara.Execution.Workbenches do
   def list_for_provider(provider_id),
     do: Repo.all(from workbench in Workbench, where: workbench.provider_id == ^provider_id)
 
-  defp tell_destroyed(workbench, hub) do
-    for %{identifier: identifier, events: events} <- Extensions.connected(hub),
+  defp tell_destroyed(workbench, connection_manager) do
+    for %{identifier: identifier, events: events} <- Extensions.connected(connection_manager),
         "workbench/destroyed" in events do
       params = %{workbenchId: to_string(workbench.id)}
-      Extensions.notify(identifier, "workbench/destroyed", params, hub)
+      Extensions.notify(identifier, "workbench/destroyed", params, connection_manager)
     end
   end
 

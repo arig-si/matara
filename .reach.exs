@@ -87,7 +87,7 @@
     extensions_app: [
       "Matara.Extensions",
       "Matara.Extensions.Supervisor",
-      "Matara.Extensions.Hub",
+      "Matara.Extensions.ConnectionManager",
       "Matara.Extensions.Connection",
       "Matara.Extensions.Timers",
       "Matara.Extensions.Workers.*"

@@ -1,14 +1,14 @@
 defmodule Matara.Extensions.Supervisor do
-  @moduledoc "The connections with the registered Extensions, the Hub that keeps them matching the registrations, and the table their health is read from."
+  @moduledoc "The connections with the registered Extensions, the ConnectionManager that keeps them matching the registrations, and the table their health is read from."
   use Supervisor
 
+  alias Matara.Extensions.ConnectionManager
   alias Matara.Extensions.Health
-  alias Matara.Extensions.Hub
   alias Matara.Extensions.Timers
 
   def child_spec(options),
     do: %{
-      id: Keyword.get(options, :name, Hub),
+      id: Keyword.get(options, :name, ConnectionManager),
       start: {__MODULE__, :start_link, [options]},
       type: :supervisor
     }
@@ -16,7 +16,7 @@ defmodule Matara.Extensions.Supervisor do
   def start_link(options) do
     options =
       options
-      |> Keyword.put_new(:name, Hub)
+      |> Keyword.put_new(:name, ConnectionManager)
       |> Keyword.update(:handlers, Timers.handlers(), &Map.merge(Timers.handlers(), &1))
 
     Supervisor.start_link(__MODULE__, options, name: Module.concat(options[:name], Supervisor))
@@ -46,7 +46,7 @@ defmodule Matara.Extensions.Supervisor do
       {Registry, keys: :unique, name: parts[:registry]},
       {Task.Supervisor, name: parts[:tasks]},
       {DynamicSupervisor, name: parts[:connections], strategy: :one_for_one},
-      {Hub, Keyword.merge(options, parts)}
+      {ConnectionManager, Keyword.merge(options, parts)}
     ]
 
     Supervisor.init(children, strategy: :rest_for_one)
