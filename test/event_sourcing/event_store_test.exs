@@ -4,8 +4,8 @@ defmodule EventSourcing.EventStoreTest do
   alias EventStoreCase.Counter
 
   setup do
-    {:ok, id} = EventStore.create_partition("billing")
-    %{opts: [partition_id: id]}
+    :ok = EventStore.create_partition("billing")
+    %{opts: [partition: "billing"]}
   end
 
   test "reuses the stream process and restores its state after it stops", ctx do

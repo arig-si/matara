@@ -9,7 +9,7 @@ defmodule EventSourcing.ProjectionAfterCommitTest do
 
   setup do
     partition = "after-commit-#{System.unique_integer([:positive])}"
-    {:ok, partition_id} = EventStore.create_partition(partition)
+    :ok = EventStore.create_partition(partition)
     test = self()
 
     projection = %Projection{
@@ -31,7 +31,7 @@ defmodule EventSourcing.ProjectionAfterCommitTest do
       after_commit: &send(test, {:committed, &1.n})
     }
 
-    %{projection: projection, opts: [partition_id: partition_id]}
+    %{projection: projection, opts: [partition: partition]}
   end
 
   test "is called with each event's changes, in order, once the batch commits", ctx do

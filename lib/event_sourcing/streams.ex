@@ -14,28 +14,16 @@ defmodule EventSourcing.Streams do
   def channel, do: @channel
 
   def create_partition(repo, partition) do
-    stream_name = StoredStream.partition_name(partition)
-
-    repo.insert_all(StoredStream, [%{stream_name: stream_name}],
+    repo.insert_all(StoredStream, [%{stream_name: StoredStream.partition_name(partition)}],
       on_conflict: :nothing,
       conflict_target: :stream_name
     )
 
-    {:ok,
-     repo.one!(
-       from(stream in StoredStream, where: stream.stream_name == ^stream_name, select: stream.id)
-     )}
+    :ok
   end
 
   def partition_id(repo, partition) do
-    stream_name = StoredStream.partition_name(partition)
-
-    case repo.one(
-           from(stream in StoredStream,
-             where: stream.stream_name == ^stream_name,
-             select: stream.id
-           )
-         ) do
+    case repo.one(partition_id_query(partition)) do
       nil -> {:error, :partition_not_found}
       id -> {:ok, id}
     end
@@ -46,21 +34,21 @@ defmodule EventSourcing.Streams do
     if StoredStream.partition_name?(stream_name),
       do: raise(ArgumentError, "#{stream_name} is a partition, written by the store")
 
-    partition_id = Keyword.fetch!(opts, :partition_id)
+    partition = Keyword.fetch!(opts, :partition)
     count = length(events)
     rows = Enum.map(events, &event_row/1)
     ids = Enum.map(rows, & &1.id)
 
     Multi.new()
     |> Multi.run({:event_store, :stream}, fn repo, _changes ->
-      reserve_versions(repo, stream_name, expected, count, partition_id, opts[:stream_type])
+      reserve_versions(repo, stream_name, expected, count, partition, opts[:stream_type])
     end)
     |> Multi.insert_all({:event_store, :events}, Event, rows)
     |> Multi.insert_all({:event_store, :memberships}, StreamEvent, fn changes ->
       memberships(ids, changes[{:event_store, :stream}].id, expected + 1)
     end)
     |> Multi.run({:event_store, :partition}, fn repo, changes ->
-      add_to_partition(repo, partition_id, ids, changes[{:event_store, :stream}].id, expected + 1)
+      add_to_partition(repo, partition, ids, changes[{:event_store, :stream}].id, expected + 1)
     end)
   end
 
@@ -103,6 +91,11 @@ defmodule EventSourcing.Streams do
         select: membership.stream_version
       )
     )
+  end
+
+  defp partition_id_query(partition) do
+    stream_name = StoredStream.partition_name(partition)
+    from(stream in StoredStream, where: stream.stream_name == ^stream_name, select: stream.id)
   end
 
   defp read_where(repo, stream_filter, from_version, count) do
@@ -160,52 +153,55 @@ defmodule EventSourcing.Streams do
     end)
   end
 
-  defp reserve_versions(repo, stream_name, expected, count, partition_id, stream_type) do
-    case update_versions(repo, expected, stream_name, count, partition_id, stream_type) do
-      {1, [%{partition_stream_id: ^partition_id} = stream]} -> {:ok, stream}
-      {1, [_stream]} -> {:error, :wrong_partition}
-      {0, []} -> {:error, :wrong_expected_version}
-    end
-  end
-
-  defp update_versions(repo, 0, stream_name, count, partition_id, stream_type) do
+  defp reserve_versions(repo, stream_name, 0, count, partition, stream_type) do
     row = %{
       stream_name: stream_name,
       stream_type: stream_type,
       stream_version: count,
-      partition_stream_id: partition_id
+      partition_stream_id: partition_id_query(partition)
     }
 
-    repo.insert_all(StoredStream, [row],
-      on_conflict: :nothing,
-      conflict_target: :stream_name,
-      returning: [:id, :stream_version, :partition_stream_id]
-    )
+    case repo.insert_all(StoredStream, [row],
+           on_conflict: :nothing,
+           conflict_target: :stream_name,
+           returning: [:id]
+         ) do
+      {1, [stream]} -> {:ok, stream}
+      {0, []} -> {:error, :wrong_expected_version}
+    end
   end
 
-  defp update_versions(repo, expected, stream_name, count, _partition_id, _stream_type) do
+  defp reserve_versions(repo, stream_name, expected, count, partition, _stream_type) do
+    partition_stream_name = StoredStream.partition_name(partition)
+
     query =
       from(stream in StoredStream,
+        join: partition_stream in StoredStream,
+        on: partition_stream.id == stream.partition_stream_id,
         where: stream.stream_name == ^stream_name and stream.stream_version == ^expected,
         where: is_nil(stream.deleted_at),
-        select: stream
+        select: {partition_stream.stream_name, stream}
       )
 
-    repo.update_all(query, inc: [stream_version: count])
+    case repo.update_all(query, inc: [stream_version: count]) do
+      {1, [{^partition_stream_name, stream}]} -> {:ok, stream}
+      {1, [_other]} -> {:error, :wrong_partition}
+      {0, []} -> {:error, :wrong_expected_version}
+    end
   end
 
-  defp add_to_partition(repo, partition_id, ids, original_stream_id, first_original_version) do
+  defp add_to_partition(repo, partition, ids, original_stream_id, first_original_version) do
     %{rows: [[position, _notified]]} =
       repo.query!(
         """
         WITH reserved AS (
           UPDATE event_store_streams SET stream_version = stream_version + $1
-          WHERE id = $5
-          RETURNING stream_version
+          WHERE stream_name = $5
+          RETURNING id, stream_version
         ), linked AS (
           INSERT INTO event_store_stream_events
             (event_id, stream_id, stream_version, original_stream_id, original_stream_version)
-          SELECT event.id, $5, reserved.stream_version - $1 + event.n, $3, $4 + event.n - 1
+          SELECT event.id, reserved.id, reserved.stream_version - $1 + event.n, $3, $4 + event.n - 1
           FROM reserved, unnest($2::uuid[]) WITH ORDINALITY AS event(id, n)
         )
         SELECT stream_version, pg_notify('#{@channel}', stream_version::text) FROM reserved
@@ -215,7 +211,7 @@ defmodule EventSourcing.Streams do
           Enum.map(ids, &Ecto.UUID.dump!/1),
           original_stream_id,
           first_original_version,
-          partition_id
+          StoredStream.partition_name(partition)
         ]
       )
 

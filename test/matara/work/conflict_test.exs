@@ -67,7 +67,7 @@ defmodule Matara.Work.ConflictTest do
       )
 
     AggregateServer.execute(competitor, action,
-      partition_id: Partition.id(),
+      partition: Partition.name(),
       projections: [&Text.insert(&1, &2, texts)]
     )
   end
