@@ -14,7 +14,7 @@ defmodule Matara.Planning do
 
   def fetch_work_plan(%Scope{} = scope, work_item_id) do
     with {:ok, item} <- fetch_work_item(scope, work_item_id, "read"),
-         do: {:ok, work_plan(item.id)}
+         do: {:ok, work_plan(item)}
   end
 
   def upsert_work_plan(%Scope{} = scope, work_item_id, %{"parts" => parts})
@@ -22,7 +22,7 @@ defmodule Matara.Planning do
     with {:ok, item} <- fetch_work_item(scope, work_item_id, "change"),
          :ok <- check_state(item) do
       Repo.transact(fn ->
-        work_plan = lock_work_plan(item.id)
+        work_plan = lock_work_plan(item)
 
         with {:ok, changeset} <-
                WorkPlan.upsert_parts(work_plan, parts, DateTime.utc_now(:second)),
@@ -37,7 +37,7 @@ defmodule Matara.Planning do
   def check_all_work_parts_ended(scope, work_item_id) do
     with {:ok, %{state: "in_work"} = item} <- Work.fetch_work_item(work_item_id),
          true <- Work.worker?(item, scope) do
-      item.id |> work_plan() |> WorkPlan.check_all_work_parts_ended()
+      item |> work_plan() |> WorkPlan.check_all_work_parts_ended()
     else
       _left_to_work -> :ok
     end
@@ -62,22 +62,25 @@ defmodule Matara.Planning do
         "#{Enum.join(@upsert_states, " or ")}."}}
   end
 
-  defp work_plan(work_item_id) do
-    Repo.one(from WorkPlan, where: [work_item_id: ^work_item_id], preload: :parts) ||
-      %WorkPlan{work_item_id: work_item_id, parts: []}
+  defp work_plan(item) do
+    Repo.one(from WorkPlan, where: [work_item_id: ^item.id], preload: :parts) ||
+      %{new_work_plan(item) | parts: []}
   end
 
-  defp lock_work_plan(work_item_id) do
-    Repo.insert!(%WorkPlan{work_item_id: work_item_id},
+  defp lock_work_plan(item) do
+    Repo.insert!(new_work_plan(item),
       on_conflict: :nothing,
       conflict_target: :work_item_id
     )
 
     Repo.one!(
       from WorkPlan,
-        where: [work_item_id: ^work_item_id],
+        where: [work_item_id: ^item.id],
         lock: "FOR UPDATE",
         preload: :parts
     )
   end
+
+  defp new_work_plan(item),
+    do: %WorkPlan{work_order_id: item.work_order_id, work_item_id: item.id}
 end

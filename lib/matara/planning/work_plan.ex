@@ -11,6 +11,7 @@ defmodule Matara.Planning.WorkPlan do
   alias Matara.Planning.WorkPart
 
   schema "planning_work_plans" do
+    field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
     has_many :parts, WorkPart, preload_order: [asc: :position]
 

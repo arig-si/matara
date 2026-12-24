@@ -90,6 +90,12 @@ defmodule Matara.PlanningTest do
       assert {:ok, %{parts: [%{started_at: nil, ended_at: %DateTime{}}]}} = upsert(ctx, [part])
     end
 
+    test "keeps the Work Order of the Work Item", ctx do
+      {:ok, work_plan} = upsert(ctx, [part("core")])
+
+      assert work_plan.work_order_id == ctx.work_order.id
+    end
+
     test "saves nothing of a call it refuses", ctx do
       core = %{"key" => "core", "title" => "Core"}
 
