@@ -1,4 +1,4 @@
-defmodule MataraWeb.Extensions.SettingsLive.Index do
+defmodule MataraWeb.SettingsLive.Index do
   @moduledoc """
   The settings of the Matara instance.
   """

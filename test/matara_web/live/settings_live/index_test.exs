@@ -1,4 +1,4 @@
-defmodule MataraWeb.Extensions.SettingsLive.IndexTest do
+defmodule MataraWeb.SettingsLive.IndexTest do
   use MataraWeb.ConnCase, async: false
 
   import ExUnit.CaptureLog
