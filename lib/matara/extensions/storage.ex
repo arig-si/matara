@@ -108,7 +108,7 @@ defmodule Matara.Extensions.Storage do
         where: exists(existing) or subquery(count) < @max_keys,
         select: %{
           extension_identifier: extension.identifier,
-          key: type(^key, :binary),
+          key: type(^key, :string),
           secret: type(^secret, :boolean),
           ciphertext: type(^ciphertext, :binary),
           updated_at: type(^DateTime.utc_now(), :utc_datetime_usec)
@@ -160,9 +160,16 @@ defmodule Matara.Extensions.Storage do
   end
 
   defp check_key(key) when is_binary(key) do
-    if byte_size(key) in 1..@max_key_bytes and String.valid?(key),
-      do: :ok,
-      else: invalid_params("a key is 1 to #{@max_key_bytes} bytes of UTF-8")
+    cond do
+      byte_size(key) not in 1..@max_key_bytes or not String.valid?(key) ->
+        invalid_params("a key is 1 to #{@max_key_bytes} bytes of UTF-8")
+
+      String.contains?(key, <<0>>) ->
+        invalid_params("a key holds no U+0000")
+
+      true ->
+        :ok
+    end
   end
 
   defp check_key(_key), do: invalid_params()

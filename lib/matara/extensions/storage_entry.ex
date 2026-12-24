@@ -7,7 +7,7 @@ defmodule Matara.Extensions.StorageEntry do
   @primary_key false
   schema "extension_storage_entries" do
     field :extension_identifier, :string, primary_key: true
-    field :key, :binary, primary_key: true
+    field :key, :string, primary_key: true
     field :secret, :boolean
     field :ciphertext, :binary, redact: true
     field :updated_at, :utc_datetime_usec

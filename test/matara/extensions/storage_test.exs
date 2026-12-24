@@ -58,10 +58,10 @@ defmodule Matara.Extensions.StorageTest do
   end
 
   test "lists keys under a prefix, ordered by their bytes" do
-    for key <- ["b", "app/two", "app/one", "Z", "nul\u0000"], do: set(key, 1)
+    for key <- ["b", "app/two", "app/one", "Z", "é"], do: set(key, 1)
     set("app/key", 1, %{"secret" => true})
 
-    assert keys() == ["Z", "app/key", "app/one", "app/two", "b", "nul\u0000"]
+    assert keys() == ["Z", "app/key", "app/one", "app/two", "b", "é"]
 
     assert {:ok, %{entries: [%{key: "app/key", secret: true} | _]}} =
              call("storage/list", %{"prefix" => "app/"})
@@ -101,6 +101,15 @@ defmodule Matara.Extensions.StorageTest do
       assert get(key) == refused
       assert call("storage/delete", %{"key" => key}) == refused
     end
+  end
+
+  test "refuses a key that holds U+0000" do
+    refused = {:error, -32_602, "Invalid params: a key holds no U+0000"}
+
+    assert set("nul\u0000", 1) == refused
+    assert get("nul\u0000") == refused
+    assert call("storage/delete", %{"key" => "nul\u0000"}) == refused
+    assert keys("nul\u0000") == []
   end
 
   test "limits the size of a value" do

@@ -8,7 +8,7 @@ defmodule Matara.Repo.Migrations.CreateExtensionStorageEntries do
           primary_key: true,
           collation: "C"
 
-      add :key, :binary, primary_key: true
+      add :key, :text, primary_key: true, collation: "C"
       add :secret, :boolean, null: false
       add :ciphertext, :binary, null: false
       add :updated_at, :utc_datetime_usec, null: false
