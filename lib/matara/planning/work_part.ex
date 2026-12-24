@@ -45,14 +45,10 @@ defmodule Matara.Planning.WorkPart do
     |> validate_required(@fields)
     |> Text.validate(:key, 64, :nonempty_string)
     |> Text.validate(:title, 1_000, :nonempty_string)
-    |> validate_change(:depends_on, &validate_keys/2)
     |> put_times(now)
   end
 
   def ended?(work_part), do: work_part.state in @ended_states
-
-  defp validate_keys(field, keys),
-    do: Enum.flat_map(keys, &Text.errors(field, &1 || "", :nonempty_string, 64))
 
   defp put_times(changeset, now) do
     case get_field(changeset, :state) do

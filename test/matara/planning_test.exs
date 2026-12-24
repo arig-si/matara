@@ -24,6 +24,27 @@ defmodule Matara.PlanningTest do
     work_plan.parts
   end
 
+  defp refusal(ctx, parts) do
+    {:error, changeset} = upsert(ctx, parts)
+    errors_on(changeset).parts
+  end
+
+  defp after_next_read(run) do
+    test = self()
+
+    :telemetry.attach(
+      inspect(test),
+      [:matara, :repo, :query],
+      fn _event, _measurements, query, _config ->
+        if self() == test and query.source == "planning_work_plans" do
+          :telemetry.detach(inspect(test))
+          run.()
+        end
+      end,
+      nil
+    )
+  end
+
   defp keys(ctx), do: Enum.map(parts(ctx), & &1.key)
 
   defp summary(parts), do: Enum.map(parts, &{&1.key, &1.title, &1.state, &1.depends_on})
@@ -103,32 +124,24 @@ defmodule Matara.PlanningTest do
     end
 
     test "saves nothing of a call it refuses", ctx do
-      core = %{"key" => "core", "title" => "Core"}
-
-      assert upsert(ctx, [core, %{"key" => "build"}]) ==
-               {:error, {:rule, "Work Part build is new, so it needs a title."}}
+      assert refusal(ctx, [part("core"), %{"key" => "build"}]) == [
+               %{},
+               %{title: ["can't be blank"]}
+             ]
 
       assert parts(ctx) == []
     end
 
-    test "takes the last of the changes one call makes to a part", ctx do
-      {:ok, _} =
-        upsert(ctx, [
-          part("core"),
-          %{"key" => "core", "state" => "done"},
-          %{"key" => "core", "state" => "planned"}
-        ])
-
-      assert [%{state: :planned, ended_at: nil}] = parts(ctx)
+    test "refuses a key given twice", ctx do
+      assert refusal(ctx, [part("core"), part("core")]) == ["Work Part core is given twice."]
     end
 
     test "refuses a dependency on a key the Work Plan does not have", ctx do
       {:ok, _} = upsert(ctx, [part("build")])
 
-      assert upsert(ctx, [part("build", ["core"])]) ==
-               {:error,
-                {:rule,
-                 "Work Part build cannot depend on core: your Work Item has no Work Part with that key."}}
+      assert refusal(ctx, [part("build", ["core"])]) == [
+               "Work Part build cannot depend on core: your Work Item has no Work Part with that key."
+             ]
 
       assert [%{depends_on: []}] = parts(ctx)
     end
@@ -145,38 +158,51 @@ defmodule Matara.PlanningTest do
                part("docs", ["idea", "check"])
              ], "check -> docs -> check"}
           ] do
-        assert upsert(ctx, parts) ==
-                 {:error, {:rule, "Work Parts cannot depend on each other in a loop: #{loop}."}}
+        assert refusal(ctx, parts) == [
+                 "Work Parts cannot depend on each other in a loop: #{loop}."
+               ]
       end
 
       assert keys(ctx) == ~w(idea core build)
     end
 
     test "names the part and the field it refuses", ctx do
-      core = %{"key" => "core", "title" => "Core"}
+      {:ok, _} = upsert(ctx, [part("idea")])
 
-      for {part, paths} <- [
-            {%{
-               "title" => String.duplicate("a", 1_001),
-               "state" => "finished",
-               "depends_on" => "core"
-             }, ~w(parts[1].depends_on parts[1].key parts[1].state parts[1].title)},
-            {%{"key" => String.duplicate("a", 65), "title" => ""},
-             ~w(parts[1].key parts[1].title)},
-            {%{"key" => "build", "title" => "Build", "depends_on" => [nil]},
-             ~w(parts[1].depends_on)},
-            {nil, ~w(parts[1].key parts[1].title)}
-          ] do
-        assert {:error, %{errors: errors}} = upsert(ctx, [core, part])
-        assert errors |> Enum.map(fn {_, {_, opts}} -> opts[:path] end) |> Enum.sort() == paths
-      end
+      assert [%{}, first, second | _] =
+               refusal(ctx, [
+                 part("core"),
+                 %{
+                   "title" => String.duplicate("a", 1_001),
+                   "state" => "finished",
+                   "depends_on" => "core"
+                 },
+                 %{"key" => String.duplicate("a", 65), "title" => ""}
+               ])
+
+      assert Enum.sort(Map.keys(first)) == ~w(depends_on key state title)a
+      assert Enum.sort(Map.keys(second)) == ~w(key title)a
+      assert refusal(ctx, [nil]) == ["is invalid"]
+      assert refusal(ctx, "core") == ["is invalid"]
     end
 
-    test "takes at most 100 parts", ctx do
-      parts = for n <- 1..101, do: %{"key" => "part-#{n}", "title" => "Part #{n}"}
+    test "keeps at most 100 parts", ctx do
+      {:ok, _} = upsert(ctx, for(n <- 1..100, do: part("part-#{n}")))
 
-      assert {:error, %{errors: [parts: _]}} = upsert(ctx, parts)
-      assert {:error, %{errors: [parts: _]}} = upsert(ctx, nil)
+      assert refusal(ctx, [part("one-more")]) == ["should have at most 100 item(s)"]
+      assert {:ok, _} = upsert(ctx, [%{"key" => "part-1", "state" => "done"}])
+    end
+
+    test "refuses a call when another one created or changed the Work Plan meanwhile", ctx do
+      for {key, kept} <- [{"core", ~w(core)}, {"build", ~w(core build)}] do
+        after_next_read(fn -> {:ok, _} = upsert(ctx, [part(key)]) end)
+
+        assert refusal(ctx, [part("late")]) == [
+                 "Another call changed your Work Plan at the same time, so nothing of this one was saved. Call upsert_work_plan again."
+               ]
+
+        assert keys(ctx) == kept
+      end
     end
 
     test "is refused in review and possible again after a rejection", ctx do

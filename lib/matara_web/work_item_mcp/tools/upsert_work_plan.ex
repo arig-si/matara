@@ -14,7 +14,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.UpsertWorkPlan do
   schema do
     embeds_many :parts,
       required: true,
-      description: "Up to 100 Work Parts to add or change." do
+      description: "The Work Parts to add or change. A Work Plan has at most 100." do
       field :key, :string,
         required: true,
         description:

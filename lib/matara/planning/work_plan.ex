@@ -13,6 +13,7 @@ defmodule Matara.Planning.WorkPlan do
   schema "planning_work_plans" do
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
+    field :lock_version, :integer, default: 1
     has_many :parts, WorkPart, preload_order: [asc: :position]
 
     timestamps(type: :utc_datetime)
@@ -27,11 +28,13 @@ defmodule Matara.Planning.WorkPlan do
     required: [:parts]
   )
 
-  def upsert_parts(work_plan, attrs, now) do
-    with {:ok, parts} <- put_parts(work_plan.parts, attrs, now),
-         :ok <- check_known(parts),
-         {:ok, parts} <- put_in_order(parts, []),
-         do: {:ok, work_plan |> change() |> put_assoc(:parts, put_positions(parts))}
+  def changeset(work_plan, attrs, now) do
+    work_plan
+    |> cast(put_ids(attrs, work_plan.parts), [])
+    |> cast_assoc(:parts, with: &WorkPart.changeset(&1, &2, now))
+    |> validate_length(:parts, max: 100)
+    |> validate_unique_keys()
+    |> put_order()
   end
 
   def check_all_work_parts_ended(work_plan) do
@@ -55,46 +58,39 @@ defmodule Matara.Planning.WorkPlan do
     end
   end
 
-  defp put_parts(parts, attrs, now) do
-    attrs
-    |> Enum.with_index()
-    |> Enum.reduce_while({:ok, Enum.map(parts, &change/1)}, fn {attrs, index}, {:ok, parts} ->
-      case put_part(parts, attrs || %{}, now) do
-        {:error, %Ecto.Changeset{} = changeset} -> {:halt, {:error, at_index(changeset, index)}}
-        {:error, reason} -> {:halt, {:error, reason}}
-        {:ok, parts} -> {:cont, {:ok, parts}}
-      end
-    end)
+  defp put_ids(%{"parts" => given} = attrs, parts) when is_list(given) do
+    ids = Map.new(parts, &{&1.key, &1.id})
+    given = Enum.map(given, &put_id(&1, ids))
+    given_ids = for %{"id" => id} <- given, do: id
+    others = for part <- parts, part.id not in given_ids, do: %{"id" => part.id}
+
+    %{attrs | "parts" => given ++ others}
   end
 
-  defp put_part(parts, attrs, now) do
-    case Enum.split_while(parts, &(key(&1) != attrs["key"])) do
-      {parts, []} ->
-        with :ok <- check_title(attrs),
-             {:ok, part} <- change_part(%WorkPart{}, attrs, now),
-             do: {:ok, parts ++ [part]}
+  defp put_ids(attrs, _parts), do: attrs
 
-      {before, [part | rest]} ->
-        with {:ok, part} <- change_part(part, attrs, now), do: {:ok, before ++ [part | rest]}
+  defp put_id(%{"key" => key} = attrs, ids), do: Map.put(attrs, "id", ids[key])
+  defp put_id(attrs, _ids), do: attrs
+
+  defp validate_unique_keys(changeset) do
+    keys = for part <- get_assoc(changeset, :parts), key = key(part), do: key
+
+    case keys -- Enum.uniq(keys) do
+      [] -> changeset
+      [key | _] -> add_error(changeset, :parts, "Work Part #{key} is given twice.")
     end
   end
 
-  defp change_part(part, attrs, now) do
-    changeset = WorkPart.changeset(part, attrs, now)
-    if changeset.valid?, do: {:ok, changeset}, else: {:error, changeset}
-  end
+  defp put_order(%{valid?: false} = changeset), do: changeset
 
-  defp check_title(%{"key" => key} = attrs)
-       when is_binary(key) and key != "" and not is_map_key(attrs, "title"),
-       do: rule("Work Part #{key} is new, so it needs a title.")
+  defp put_order(changeset) do
+    parts = changeset |> get_assoc(:parts) |> Enum.sort_by(&get_field(&1, :position))
 
-  defp check_title(_attrs), do: :ok
-
-  defp at_index(changeset, index) do
-    update_in(changeset.errors, fn errors ->
-      for {field, {message, opts}} <- errors,
-          do: {field, {message, Keyword.put(opts, :path, "parts[#{index}].#{field}")}}
-    end)
+    with :ok <- check_known(parts), {:ok, parts} <- put_in_order(parts, []) do
+      put_assoc(changeset, :parts, put_positions(parts))
+    else
+      {:error, message} -> add_error(changeset, :parts, message)
+    end
   end
 
   defp check_known(parts) do
@@ -102,10 +98,9 @@ defmodule Matara.Planning.WorkPlan do
 
     Enum.find_value(parts, :ok, fn part ->
       if unknown = Enum.find(depends_on(part), &(&1 not in keys)) do
-        rule(
-          "Work Part #{key(part)} cannot depend on #{unknown}: " <>
-            "your Work Item has no Work Part with that key."
-        )
+        {:error,
+         "Work Part #{key(part)} cannot depend on #{unknown}: " <>
+           "your Work Item has no Work Part with that key."}
       end
     end)
   end
@@ -117,7 +112,7 @@ defmodule Matara.Planning.WorkPlan do
 
     case Enum.split_while(waiting, fn part -> Enum.any?(depends_on(part), &(&1 in keys)) end) do
       {_waiting, []} ->
-        rule("Work Parts cannot depend on each other in a loop: #{describe_loop(waiting)}.")
+        {:error, "Work Parts cannot depend on each other in a loop: #{describe_loop(waiting)}."}
 
       {before, [next | rest]} ->
         put_in_order(before ++ rest, [next | ordered])

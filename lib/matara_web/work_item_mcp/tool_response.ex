@@ -38,18 +38,25 @@ defmodule MataraWeb.WorkItemMcp.ToolResponse do
   defp error_payload({:rule, message}) when is_binary(message),
     do: %{code: :rule, message: message, fields: nil}
 
-  defp error_payload(%Ecto.Changeset{errors: errors}),
-    do: %{code: :invalid_input, message: "Invalid input", fields: fields(errors)}
+  defp error_payload(%Ecto.Changeset{} = changeset),
+    do: %{code: :invalid_input, message: "Invalid input", fields: fields(changeset)}
 
   defp error_payload(_reason),
     do: %{code: :internal_error, message: "Internal error", fields: nil}
 
-  defp fields(errors) do
-    Enum.group_by(
-      errors,
-      fn {field, {_message, opts}} -> opts[:path] || field end,
-      fn {_field, {message, opts}} -> interpolate(message, opts) end
-    )
+  defp fields(changeset) do
+    fields =
+      Enum.group_by(
+        changeset.errors,
+        fn {field, {_message, opts}} -> opts[:path] || field end,
+        fn {_field, {message, opts}} -> interpolate(message, opts) end
+      )
+
+    for {name, [%Ecto.Changeset{} | _] = children} <- changeset.changes,
+        {child, index} <- Enum.with_index(children),
+        {field, messages} <- fields(child),
+        into: fields,
+        do: {"#{name}[#{index}].#{field}", messages}
   end
 
   defp interpolate(message, opts) do
