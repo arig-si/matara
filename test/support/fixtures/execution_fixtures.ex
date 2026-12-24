@@ -11,6 +11,7 @@ defmodule Matara.ExecutionFixtures do
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
+  alias Matara.Execution.Dispatcher
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.WorkerScope
   alias Matara.Revisions
@@ -127,11 +128,22 @@ defmodule Matara.ExecutionFixtures do
     TreeConfig.default(Keyword.merge(names, overrides))
   end
 
+  def timesheet(work_item_id) do
+    {:ok, item} = Work.fetch_work_item(work_item_id)
+    {:ok, timesheet} = Matara.Execution.Timekeeping.fetch_or_create_timesheet(item)
+    timesheet
+  end
+
+  def shutdown_dispatcher(options) do
+    :sys.suspend(options.dispatcher)
+    Supervisor.terminate_child(options.supervisor, Dispatcher)
+  end
+
   def shutdown_workers(options) do
     wait_for_tasks(options, 100)
 
     for {_, pid, _, _} <- DynamicSupervisor.which_children(options.workers) do
-      _ = :sys.get_state(pid)
+      :sys.suspend(pid)
       DynamicSupervisor.terminate_child(options.workers, pid)
     end
   end

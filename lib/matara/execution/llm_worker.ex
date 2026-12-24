@@ -15,6 +15,7 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.SetupDrops
   alias Matara.Execution.Spend
   alias Matara.Execution.Telemetry
+  alias Matara.Execution.Timekeeping
   alias Matara.Execution.ToolHandler
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.Turns
@@ -35,6 +36,7 @@ defmodule Matara.Execution.LlmWorker do
     @moduledoc false
     @enforce_keys [
       :options,
+      :timesheet,
       :work_item_id,
       :workbench_id,
       :provider_id,
@@ -44,6 +46,7 @@ defmodule Matara.Execution.LlmWorker do
     ]
     defstruct [
       :options,
+      :timesheet,
       :work_item_id,
       :workbench_id,
       :provider_id,
@@ -65,7 +68,6 @@ defmodule Matara.Execution.LlmWorker do
       silences: 0,
       relist?: false,
       mode: :fresh,
-      blocker_raised?: false,
       destroyed?: false,
       subscribed?: false,
       dirty?: false,
@@ -118,6 +120,7 @@ defmodule Matara.Execution.LlmWorker do
 
     data = %Data{
       options: args.options,
+      timesheet: args.timesheet,
       work_item_id: args.work_item_id,
       workbench_id: args.workbench_id,
       provider_id: args.provider_id,
@@ -140,8 +143,10 @@ defmodule Matara.Execution.LlmWorker do
   def handle_event(:enter, :closing, :closing, _data),
     do: {:keep_state_and_data, [{:state_timeout, 0, :go}]}
 
-  def handle_event(:enter, _old, :closing, data),
-    do: {:keep_state, close_cleared(data), [{:state_timeout, 0, :go}]}
+  def handle_event(:enter, _old, :closing, data) do
+    Timekeeping.turn_ended(data.timesheet)
+    {:keep_state, close_cleared(data), [{:state_timeout, 0, :go}]}
+  end
 
   def handle_event(:enter, _old, _state, _data),
     do: {:keep_state_and_data, [{:state_timeout, 0, :go}]}
@@ -658,6 +663,8 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp restart(data, kind) do
+    Timekeeping.turn_ended(data.timesheet)
+
     case Acp.restart_allowed(data.link, System.system_time(:millisecond)) do
       {:error, :too_many_stops} ->
         close(data, Blockers.from_failure(:too_many_stops))
@@ -919,6 +926,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp perform({:end_turn, outcome}, data, actions) do
+    Timekeeping.turn_ended(data.timesheet)
     WorkItemEvents.publish(data.work_item_id, {:turn_ended, outcome})
     continue(turn_ended(stop_turn_span(data, outcome), outcome), actions)
   end
@@ -986,6 +994,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp start_turn(data, turn) do
+    Timekeeping.turn_started(data.timesheet)
     WorkItemEvents.publish(data.work_item_id, {:turn_started, %{turn: turn}})
     start_turn_span(data, turn)
   end
@@ -1069,7 +1078,7 @@ defmodule Matara.Execution.LlmWorker do
         WorkbenchProviders.destroy_workbench(Scope.system(), data.provider_id, data.workbench_id)
       end)
 
-  defp closing_step(%Data{action: {:blocker, reason, detail}, blocker_raised?: false} = data) do
+  defp closing_step(%Data{action: {:blocker, reason, detail}} = data) do
     case WorkerScope.raise_blocker(data.work_item_id, reason, detail) do
       :ok ->
         SetupDrops.clear(data.options.setup_drops, data.work_item_id)

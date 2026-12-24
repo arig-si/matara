@@ -33,6 +33,8 @@ defmodule Matara.Execution.NoAnswerTest do
     log =
       capture_log(fn ->
         for _ <- 1..5, do: assert_receive({:from_matara, "agent/start", _}, 2_000)
+        shutdown_dispatcher(ctx.options)
+        shutdown_workers(ctx.options)
         stop_supervised!(ctx.options.supervisor)
       end)
 
