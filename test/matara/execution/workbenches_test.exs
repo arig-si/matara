@@ -18,8 +18,8 @@ defmodule Matara.Execution.WorkbenchesTest do
 
   @owner %Scope{kind: :user, role: :owner}
 
-  setup do
-    setup_execution()
+  setup tags do
+    setup_execution(timings: Map.get(tags, :timings, []))
   end
 
   defp connect(ctx, offers) do
@@ -97,6 +97,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 
+  @tag timings: [ready_after: 300]
   test "a Workbench that is not ready in time raises a Blocker", ctx do
     id = work_item(ctx.provider)
     connect(ctx, [offer("a", %{}, 1)])
