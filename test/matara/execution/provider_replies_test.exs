@@ -167,8 +167,8 @@ defmodule Matara.Execution.ProviderRepliesTest do
       assert :step_done = hook({:ok, %{}})
     end
 
-    test "starts over when the connection is lost" do
-      assert :start_over = hook({:error, :not_connected})
+    test "counts a drop when the connection is lost" do
+      assert :extension_dropped = hook({:error, :not_connected})
     end
 
     test "fails with the reason" do

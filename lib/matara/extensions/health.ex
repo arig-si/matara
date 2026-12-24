@@ -7,6 +7,8 @@ defmodule Matara.Extensions.Health do
 
   def unread, do: @unread
 
+  def unavailable?(faults, identifier), do: unavailable(identifier) in faults
+
   def faults(statuses) do
     identifiers = statuses |> Map.keys() |> Enum.sort()
 
@@ -32,8 +34,9 @@ defmodule Matara.Extensions.Health do
       end
   end
 
-  defp own_faults(identifier, _not_up, _statuses),
-    do: [{identifier, "Extension #{identifier} is unavailable"}]
+  defp own_faults(identifier, _not_up, _statuses), do: [{identifier, unavailable(identifier)}]
+
+  defp unavailable(identifier), do: "Extension #{identifier} is unavailable"
 
   defp unknown(identifier, kind, names) do
     for name <- Enum.uniq(names) do

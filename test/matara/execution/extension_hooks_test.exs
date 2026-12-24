@@ -9,6 +9,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
   alias Matara.Accounts
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
+  alias Matara.Execution.SetupDrops
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkerScope
   alias Matara.Extensions
@@ -290,6 +291,87 @@ defmodule Matara.Execution.ExtensionHooksTest do
     ready(new_provider, new)
     prepare_of(alpha, new)
     assert blockers(ctx, id) == []
+  end
+
+  defp dropped(socket, wb) do
+    prepare_of(socket, wb)
+    ScriptedExtension.disconnect(socket)
+  end
+
+  defp next_workbench(provider, identifier, announce \\ %{}) do
+    {socket, request} = await_initialize(identifier)
+    answer(socket, request, announce)
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}, 5_000
+    ready(provider, wb)
+    {socket, wb}
+  end
+
+  test "an Extension that drops every time it prepares blocks the Work Item the third time",
+       ctx do
+    alpha = extension(@alpha)
+    %{id: id, wb: wb, provider: provider} = place(healthy(ctx, 1))
+
+    dropped(alpha, wb)
+    {socket, wb} = next_workbench(provider, @alpha)
+    dropped(socket, wb)
+    {socket, wb} = next_workbench(provider, @alpha)
+    assert blockers(ctx, id) == []
+    dropped(socket, wb)
+
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 5_000
+
+    detail =
+      "Setup failed at Extension #{@alpha}: " <>
+        "its connection dropped 3 times while preparing the Workbench"
+
+    assert [%{detail: ^detail}] = blockers(ctx, id)
+    assert SetupDrops.add(id) == 1
+  end
+
+  test "other reasons to start over are not counted, and finishing Setup ends the count", ctx do
+    alpha = extension(@alpha)
+    beta = extension(@beta, %{"hooks" => []})
+    %{id: id, wb: wb, provider: provider} = place(healthy(ctx, 2))
+    assert SetupDrops.add(id) == 1
+    prepare_of(alpha, wb)
+
+    ScriptedExtension.disconnect(beta)
+
+    {_beta, wb} = next_workbench(provider, @beta, %{"hooks" => []})
+    request = prepare_of(alpha, wb)
+    assert SetupDrops.add(id) == 2
+    succeed(alpha, request)
+    assert_receive {:from_matara, "agent/start", _}, 3_000
+    assert SetupDrops.add(id) == 1
+  end
+
+  test "a Station that declares an Extension that is not registered is blocked", ctx do
+    alpha = extension(@alpha)
+    extension(@beta, %{"hooks" => []})
+    ctx = healthy(ctx, 2)
+
+    id =
+      work_item(ctx.provider, %{}, %{"model" => "m"},
+        setup: "true\n",
+        extensions: %{@beta => %{}}
+      )
+
+    {:ok, _} = Extensions.delete_extension(owner(), Extensions.get_extension!(owner(), @beta))
+    healthy(ctx, 1)
+
+    {_agent, provider} = start_agent(ctx, [])
+    Execution.ensure_work_item(id, ctx.options)
+    wb = make_ready(ctx, provider)
+
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
+
+    detail =
+      "Setup failed at Extension #{@beta}: the Station declares it, and it is not registered"
+
+    assert [%{detail: ^detail}] = blockers(ctx, id)
+    assert_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
+    refute_received {:from_matara, "workbench/exec", _}
+    refute_received {:from_matara, ^alpha, %{"method" => "workbench/prepare"}}
   end
 
   test "a resumed Workbench waits for healthy Extensions before its Setup", ctx do

@@ -55,7 +55,7 @@ defmodule Matara.Execution.ProviderReplies do
   end
 
   def reply(:setting_up, :prepare, {:ok, _result}, _ctx), do: :step_done
-  def reply(:setting_up, :prepare, {:error, :not_connected}, _ctx), do: :start_over
+  def reply(:setting_up, :prepare, {:error, :not_connected}, _ctx), do: :extension_dropped
 
   def reply(:setting_up, :prepare, {:error, reason}, %{step: step}),
     do: {:close, Blockers.setup_failed(step, extension_reason(reason))}
