@@ -1,23 +1,24 @@
 if Code.ensure_loaded?(Reach.Config) do
   defmodule Mix.Tasks.Matara.Arch.Check do
-    @shortdoc "Checks every module reference against the layers in .reach.exs"
+    @shortdoc "Checks every module reference and call against .reach.exs"
 
     @moduledoc """
     Fails when a module under `lib/` references a module in a layer it may not
-    depend on, or a module of the application is in no layer.
+    depend on, calls a function it may not call, or is in no layer.
 
         mix matara.arch.check
 
-    The layers and the dependencies each one may have come from `.reach.exs`.
-    `mix reach.check --arch` applies them to remote function calls only. This task
-    recompiles the project with a compiler tracer, so it also counts macro calls,
-    struct use and plain module names, such as Ecto query sources, schema
-    associations, `defdelegate` targets and modules passed as arguments. Typespecs
-    are not counted.
+    The layers, the dependencies each one may have and the forbidden calls come
+    from `.reach.exs`. `mix reach.check --arch` applies them to remote function
+    calls only. This task recompiles the project with a compiler tracer, so it also
+    counts function captures such as `&Mod.fun/1`, macro calls, struct use and plain
+    module names, such as Ecto query sources, schema associations, `defdelegate`
+    targets and modules passed as arguments. Typespecs are not counted, and neither
+    are calls whose module is only known at runtime.
 
-    The task fails on a forbidden reference and on a module of the compiled
-    application that is in no layer, whether or not it references anything. A
-    protocol implementation is part of the module it is for.
+    The task fails on a forbidden reference, on a forbidden call and on a module of
+    the compiled application that is in no layer, whether or not it references
+    anything. A protocol implementation is part of the module it is for.
 
     It runs in the `dev` environment, where the application is the code under
     `lib/` and includes the development routes.
@@ -32,8 +33,8 @@ if Code.ensure_loaded?(Reach.Config) do
 
     @impl Mix.Task
     def run([]) do
-      references = collect_references()
-      result = check(references, app_modules(), read_config())
+      {references, calls} = trace()
+      result = check(references, calls, app_modules(), read_config())
 
       case failures(result) do
         [] ->
@@ -46,7 +47,8 @@ if Code.ensure_loaded?(Reach.Config) do
 
     def run(_args), do: Mix.raise("Usage: mix matara.arch.check")
 
-    def check(references, modules, %Config{
+    def check(references, calls, modules, %Config{
+          calls: %{forbidden: call_rules},
           deps: %{mode: :allowlist, allowed: allowed},
           layers: layers
         }) do
@@ -74,7 +76,37 @@ if Code.ensure_loaded?(Reach.Config) do
           {inspect(module), file}
         end
 
-      %{forbidden: forbidden, unlayered: Enum.sort(unlayered)}
+      %{
+        forbidden: forbidden,
+        forbidden_calls: forbidden_calls(calls, call_rules),
+        unlayered: Enum.sort(unlayered)
+      }
+    end
+
+    defp forbidden_calls(calls, rules) do
+      calls
+      |> Enum.filter(fn {caller, call, _file, _line} ->
+        Enum.any?(rules, &forbids?(&1, caller, call))
+      end)
+      |> Enum.map(fn {caller, {module, function, arity}, file, line} ->
+        {inspect(caller), "#{inspect(module)}.#{function}/#{arity}", file, line}
+      end)
+      |> Enum.uniq()
+      |> Enum.sort()
+    end
+
+    defp forbids?({callers, patterns}, caller, call),
+      do: forbids?({callers, patterns, []}, caller, call)
+
+    defp forbids?({callers, patterns, opts}, caller, {module, function, arity}) do
+      name = "#{inspect(module)}.#{function}"
+
+      Architecture.module_matches_any?(caller, List.wrap(callers)) and
+        not Architecture.module_matches_any?(caller, List.wrap(opts[:except])) and
+        Enum.any?(List.wrap(patterns), fn pattern ->
+          Architecture.glob_match?(name, pattern) or
+            Architecture.glob_match?("#{name}/#{arity}", pattern)
+        end)
     end
 
     defp read_config do
@@ -84,7 +116,7 @@ if Code.ensure_loaded?(Reach.Config) do
       end
     end
 
-    defp collect_references do
+    defp trace do
       Mix.Task.run("compile")
       [{tracer, _binary}] = Code.compile_file(@tracer)
       tracer.start()
@@ -94,7 +126,7 @@ if Code.ensure_loaded?(Reach.Config) do
 
       case Mix.Task.run("compile.elixir", ["--force", "--tracer", inspect(tracer)]) do
         {:error, _diagnostics} -> Mix.raise("Architecture check failed: compilation failed.")
-        _ok -> tracer.references()
+        _ok -> {tracer.references(), tracer.calls()}
       end
     end
 
@@ -120,7 +152,7 @@ if Code.ensure_loaded?(Reach.Config) do
       end)
     end
 
-    defp failures(%{forbidden: forbidden, unlayered: unlayered}) do
+    defp failures(%{forbidden: forbidden, forbidden_calls: calls, unlayered: unlayered}) do
       Enum.reject(
         [
           section(
@@ -131,6 +163,9 @@ if Code.ensure_loaded?(Reach.Config) do
               "#{from} -> #{to}: #{caller} -> #{callee}#{sites}"
             end
           ),
+          section(calls, "Forbidden calls:", fn {caller, call, file, line} ->
+            "#{caller} -> #{call}\n      #{file}:#{line}"
+          end),
           section(unlayered, "Modules in no layer of .reach.exs:", fn
             {module, nil} -> module
             {module, file} -> "#{module} (#{file})"

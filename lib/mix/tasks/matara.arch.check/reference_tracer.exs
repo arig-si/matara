@@ -5,16 +5,20 @@ defmodule Matara.Arch.ReferenceTracer do
 
   def start do
     :ets.new(__MODULE__, [:named_table, :public, :set])
+    :ets.new(__MODULE__.Calls, [:named_table, :public, :set])
     :ets.new(__MODULE__.Impls, [:named_table, :public, :set])
   end
 
   def references do
-    impls = Map.new(:ets.tab2list(__MODULE__.Impls))
-
-    for {{caller, callee, file, line}} <- :ets.tab2list(__MODULE__),
-        caller = Map.get(impls, caller, caller),
+    for {caller, callee, file, line} <- recorded(__MODULE__),
         caller != callee,
         do: {caller, callee, file, line}
+  end
+
+  def calls do
+    for {caller, {module, _name, _arity} = call, file, line} <- recorded(__MODULE__.Calls),
+        caller != module,
+        do: {caller, call, file, line}
   end
 
   def trace({:on_module, _bytecode, _}, env) do
@@ -25,8 +29,13 @@ defmodule Matara.Arch.ReferenceTracer do
     :ok
   end
 
-  def trace({kind, meta, module, _name, _arity}, env) when kind in @calls,
+  def trace({:remote_function, meta, module, :behaviour_info, 1}, env),
     do: record(module, meta, env)
+
+  def trace({kind, meta, module, name, arity}, env) when kind in @calls do
+    record(module, meta, env)
+    record(__MODULE__.Calls, {module, name, arity}, meta, env)
+  end
 
   def trace({:struct_expansion, meta, module, _keys}, env), do: record(module, meta, env)
 
@@ -34,15 +43,24 @@ defmodule Matara.Arch.ReferenceTracer do
 
   def trace(_event, _env), do: :ok
 
-  defp record(_module, _meta, %{module: nil}), do: :ok
+  defp record(module, meta, env), do: record(__MODULE__, module, meta, env)
 
-  defp record(module, meta, env) do
+  defp record(_table, _callee, _meta, %{module: nil}), do: :ok
+
+  defp record(table, callee, meta, env) do
     file = Path.relative_to_cwd(env.file)
 
     if String.starts_with?(file, "lib/") do
-      :ets.insert(__MODULE__, {{env.module, module, file, meta[:line] || env.line}})
+      :ets.insert(table, {{env.module, callee, file, meta[:line] || env.line}})
     end
 
     :ok
+  end
+
+  defp recorded(table) do
+    impls = Map.new(:ets.tab2list(__MODULE__.Impls))
+
+    for {{caller, callee, file, line}} <- :ets.tab2list(table),
+        do: {Map.get(impls, caller, caller), callee, file, line}
   end
 end
