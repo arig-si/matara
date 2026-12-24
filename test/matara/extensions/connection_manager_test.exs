@@ -27,6 +27,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
 
     def handle_request(_identifier, "echo/refuse", _params), do: {:error, -32_012, "Not now"}
     def handle_request(_identifier, "echo/crash", _params), do: raise("boom")
+    def handle_request(_identifier, "echo/leak", _params), do: {:leak, "do-not-log"}
   end
 
   setup do
@@ -517,6 +518,22 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     end)
 
     assert %{"error" => %{"code" => -32_601}} = ask.(4, "echo/unknown")
+  end
+
+  test "a connection that crashes over an answer does not log it", ctx do
+    ctx = with_connection_manager(ctx, handlers: %{"echo/leak" => Echo})
+    register(ctx)
+    %{socket: socket} = healthy(ctx)
+
+    log =
+      capture_log(fn ->
+        ScriptedExtension.push(socket, %{"jsonrpc" => "2.0", "id" => 1, "method" => "echo/leak"})
+        assert_faults([@unavailable])
+        healthy(ctx)
+      end)
+
+    assert log =~ "The connection with Extension #{@identifier} crashed: CaseClauseError"
+    refute log =~ "do-not-log"
   end
 
   test "sends a notification to a connected Extension", ctx do

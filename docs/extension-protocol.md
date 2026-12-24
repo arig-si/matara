@@ -21,7 +21,8 @@ The key is a secret.
 
 Registering the same identifier again replaces the key, the `websocket_url` and `enabled`.
 Matara then closes the open connection and connects anew.
-Deleting an Extension closes its connection.
+Deleting an Extension closes its connection and deletes its [timers](#timers) and [storage](#storage).
+Registering it again and disabling it keep both.
 
 ### Disabling an Extension
 
@@ -94,6 +95,10 @@ Version 1 defines these methods:
 | [`timer/create`](#timercreate) | request | Extension |
 | [`timer/fired`](#timerfired) | request | Matara |
 | [`timer/cancel`](#timercancel) | request | Extension |
+| [`storage/set`](#storageset) | request | Extension |
+| [`storage/get`](#storageget) | request | Extension |
+| [`storage/delete`](#storagedelete) | request | Extension |
+| [`storage/list`](#storagelist) | request | Extension |
 
 ### `initialize`
 
@@ -295,6 +300,86 @@ Rules:
 
 A timer that the Extension has not answered yet can be cancelled, also while Matara is sending it or waiting to send it again.
 "Unknown timer" answers a timer that was answered, dropped or cancelled, never existed or belongs to another Extension.
+
+## Storage
+
+Matara keeps a small key-value storage for each Extension, so that an Extension needs no storage of its own.
+An Extension sees and changes only its own keys.
+Every value is encrypted at rest.
+
+An Owner reads the storage with `GET /rest/v1/extensions/:identifier/storage`.
+It lists every key with its `secret` flag and `updated_at`, and the `value` of each one that is not a secret.
+A secret's value is never given to a user, and no user can write or delete a key.
+
+| Limit | |
+| --- | --- |
+| A key | 1 to 256 bytes of UTF-8 |
+| A value | at most 65,536 bytes as JSON |
+| Keys of one Extension | at most 1,000; concurrent writes of new keys may exceed it by a few |
+
+A request over a limit is answered with "Invalid params" and a message that names the limit, such as `Invalid params: a key is 1 to 256 bytes of UTF-8`.
+
+### `storage/set`
+
+| | |
+| --- | --- |
+| Direction | Extension to Matara |
+| Params | `key`: string; `value`: any JSON value; `secret`: boolean, optional, `false` when left out |
+| Result | `{}` |
+| Errors | "Invalid params", "Internal error" |
+
+```json
+{"jsonrpc":"2.0","id":20,"method":"storage/set","params":{
+  "key":"app","value":{"slug":"matara2"},"secret":false}}
+{"jsonrpc":"2.0","id":20,"result":{}}
+```
+
+Setting a key again replaces its value and its `secret` flag. The last write wins.
+
+### `storage/get`
+
+| | |
+| --- | --- |
+| Direction | Extension to Matara |
+| Params | `key`: string |
+| Result | `value`: any JSON value; `secret`: boolean. `null` when the key is not set |
+| Errors | "Invalid params", "Internal error" |
+
+```json
+{"jsonrpc":"2.0","id":21,"method":"storage/get","params":{"key":"app"}}
+{"jsonrpc":"2.0","id":21,"result":{"value":{"slug":"matara2"},"secret":false}}
+```
+
+The Extension gets every value back, secret or not.
+`value` may be `null`: a key set to `null` is set, and only a key that is not set answers with a `null` result.
+
+### `storage/delete`
+
+| | |
+| --- | --- |
+| Direction | Extension to Matara |
+| Params | `key`: string |
+| Result | `{}`, also when the key is not set |
+| Errors | "Invalid params", "Internal error" |
+
+```json
+{"jsonrpc":"2.0","id":22,"method":"storage/delete","params":{"key":"app"}}
+{"jsonrpc":"2.0","id":22,"result":{}}
+```
+
+### `storage/list`
+
+| | |
+| --- | --- |
+| Direction | Extension to Matara |
+| Params | `prefix`: string, `""` for every key |
+| Result | `entries`: list of `key` and `secret`, ordered by the bytes of `key` |
+| Errors | "Invalid params", "Internal error" |
+
+```json
+{"jsonrpc":"2.0","id":23,"method":"storage/list","params":{"prefix":""}}
+{"jsonrpc":"2.0","id":23,"result":{"entries":[{"key":"app","secret":false},{"key":"private_key","secret":true}]}}
+```
 
 ## Health
 

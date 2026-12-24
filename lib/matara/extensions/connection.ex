@@ -71,6 +71,16 @@ defmodule Matara.Extensions.Connection do
   end
 
   @impl true
+  def format_status(status) do
+    Map.new(status, fn
+      {:state, state} -> {:state, Map.take(state, [:identifier, :stage])}
+      {:message, _message} -> {:message, :redacted}
+      {:log, _log} -> {:log, []}
+      other -> other
+    end)
+  end
+
+  @impl true
   def handle_continue(:connect, state), do: {:noreply, connect(state)}
 
   @impl true
@@ -135,7 +145,7 @@ defmodule Matara.Extensions.Connection do
   def handle_info({ref, answer}, state) when is_map_key(state.handling, ref) do
     Process.demonitor(ref, [:flush])
     {id, handling} = Map.pop(state.handling, ref)
-    {:noreply, answer(%{state | handling: handling}, id, answer)}
+    without_contents(fn -> {:noreply, answer(%{state | handling: handling}, id, answer)} end)
   end
 
   def handle_info({:DOWN, ref, :process, _pid, _reason}, state)
@@ -152,7 +162,29 @@ defmodule Matara.Extensions.Connection do
 
   def handle_info(_message, %{conn: nil} = state), do: {:noreply, state}
 
-  def handle_info(message, state) do
+  def handle_info(message, state), do: without_contents(fn -> stream(message, state) end)
+
+  # A crash report prints the arguments of a stacktrace and the term that did not
+  # match, and either may hold a secret an Extension stores.
+  defp without_contents(function) do
+    function.()
+  catch
+    kind, reason ->
+      exception = Exception.normalize(kind, reason, __STACKTRACE__)
+      exit({tag(exception), Enum.map(__STACKTRACE__, &without_arguments/1)})
+  end
+
+  defp without_arguments({module, function, arguments, location}) when is_list(arguments),
+    do: {module, function, length(arguments), location}
+
+  defp without_arguments(entry), do: entry
+
+  defp tag(%type{}), do: type
+  defp tag(reason) when is_atom(reason) or is_integer(reason), do: reason
+  defp tag(reason) when is_tuple(reason) and tuple_size(reason) > 0, do: tag(elem(reason, 0))
+  defp tag(_reason), do: :unknown
+
+  defp stream(message, state) do
     case WebSocket.stream(state.conn, message) do
       {:ok, conn, responses} ->
         {:noreply, received(%{state | conn: conn}, responses)}
@@ -261,7 +293,7 @@ defmodule Matara.Extensions.Connection do
         received(state, responses)
 
       {:error, websocket, reason} ->
-        lost(%{state | websocket: websocket}, reason, @protocol_error)
+        lost(%{state | websocket: websocket}, tag(reason), @protocol_error)
     end
   end
 
@@ -307,7 +339,7 @@ defmodule Matara.Extensions.Connection do
   defp frame(state, {:error, {:invalid_utf8, _data}}),
     do: lost(state, :invalid_utf8, @invalid_payload)
 
-  defp frame(state, {:error, reason}), do: lost(state, reason, @protocol_error)
+  defp frame(state, {:error, reason}), do: lost(state, tag(reason), @protocol_error)
 
   defp message(state, %Request{id: id, method: method, params: params}) do
     case state.handlers do
@@ -435,7 +467,7 @@ defmodule Matara.Extensions.Connection do
         end
 
       {:error, websocket, reason} ->
-        {:error, %{state | websocket: websocket}, reason}
+        {:error, %{state | websocket: websocket}, tag(reason)}
     end
   end
 

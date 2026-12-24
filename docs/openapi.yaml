@@ -788,6 +788,91 @@ paths:
           description: Invalid request fields
       summary: Register extension
       tags: []
+  /rest/v1/extensions/{identifier}/storage:
+    get:
+      callbacks: {}
+      deprecated: false
+      description: Owner only. Every key the Extension stored, ordered by key. A secret's value is never shown.
+      operationId: list_extension_storage
+      parameters:
+        - description: Extension identifier
+          in: path
+          name: identifier
+          required: true
+          schema:
+            $ref: "#/components/schemas/ExtensionIdentifier"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    items:
+                      $ref: "#/components/schemas/ExtensionStorageEntry"
+                    type: array
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: List extension storage
+      tags: []
   /rest/v1/floors:
     get:
       callbacks: {}
@@ -7863,6 +7948,39 @@ components:
         - enabled
         - registered_at
         - key
+    ExtensionStorageEntry:
+      additionalProperties: false
+      description: A key an Extension stored. A secret's value is never shown.
+      example:
+        key: a
+        secret: false
+        updated_at: "2020-04-20T16:20:00Z"
+        value: null
+      properties:
+        key:
+          maxLength: 256
+          minLength: 1
+          type: string
+        secret:
+          type: boolean
+        updated_at:
+          format: date-time
+          type: string
+        value:
+          description: Any JSON value. Left out when the entry is a secret.
+          nullable: true
+      readOnly: true
+      required:
+        - key
+        - secret
+        - updated_at
+      title: ExtensionStorageEntryResponse
+      type: object
+      x-order:
+        - key
+        - secret
+        - value
+        - updated_at
     Floor:
       additionalProperties: false
       description: A workspace with a history of Revisions.

@@ -28,6 +28,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Give each Extension a key-value storage (#PR)
 - Turn an Extension off without deleting it (#457)
 - Offer timers to Extensions (#450)
 - Describe workbench/exec in the Workbench Provider protocol (#447)

@@ -10,6 +10,7 @@ defmodule Matara.Extensions do
   alias Matara.Extensions.ConnectionManager
   alias Matara.Extensions.Extension
   alias Matara.Extensions.Health
+  alias Matara.Extensions.Storage
   alias Matara.Extensions.Timers
   alias Matara.Page
   alias Matara.Repo
@@ -27,6 +28,16 @@ defmodule Matara.Extensions do
 
   def replace_key_ciphertext(%Extension{} = extension, ciphertext) do
     extension |> Ecto.Changeset.change(ciphertext: ciphertext) |> Repo.update!()
+  end
+
+  defdelegate encrypted_storage_values, to: Storage, as: :encrypted_values
+  defdelegate replace_storage_ciphertext(entry, ciphertext), to: Storage, as: :replace_ciphertext
+
+  def list_storage(scope, identifier) do
+    with :ok <- Bodyguard.permit(__MODULE__, :list_storage, scope) do
+      extension = get_extension!(scope, identifier)
+      {:ok, Storage.entries(extension.identifier)}
+    end
   end
 
   def list(scope, page) do

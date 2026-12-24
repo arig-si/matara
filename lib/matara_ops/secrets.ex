@@ -16,6 +16,11 @@ defmodule MataraOps.Secrets do
           for {row, salt} <- Extensions.encrypted_keys(),
               do: {row, salt, &Extensions.replace_key_ciphertext/2}
 
+      rows =
+        rows ++
+          for {row, salt} <- Extensions.encrypted_storage_values(),
+              do: {row, salt, &Extensions.replace_storage_ciphertext/2}
+
       decrypted =
         Enum.map(rows, fn {row, salt, replace} ->
           {row, salt, replace, Encryption.decrypt(row.ciphertext, salt)}

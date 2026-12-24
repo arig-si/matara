@@ -16,5 +16,8 @@ Something Matara tells *Extensions* without waiting for an answer and in no orde
 **Extension Hook**:
 A point in one of Matara's life cycles where it calls *Extensions* and waits for each answer. Extension Hooks are ordered.
 
+**Extension Storage**:
+The values Matara keeps under keys for one *Extension*. Only that Extension writes them; an Owner can read them, except a secret's value.
+
 **Timer**:
 A call that an *Extension* asks Matara to make to it at a time it chooses. A Timer fires once.
