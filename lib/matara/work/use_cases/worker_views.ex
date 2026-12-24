@@ -18,7 +18,8 @@ defmodule Matara.Work.UseCases.WorkerViews do
 
   def fetch_worker_wake(scope, work_item_id) do
     with {:ok, item} <- UseCases.WorkItems.authorize_read(scope, :read_wake, work_item_id),
-         do: {:ok, wake(item)}
+         {:ok, inbox} <- Repo.fetch(Views.WorkItemInbox, item.id),
+         do: {:ok, wake(inbox)}
   end
 
   defp view(scope, item) do
@@ -53,12 +54,12 @@ defmodule Matara.Work.UseCases.WorkerViews do
     end
   end
 
-  defp wake(item) do
+  defp wake(inbox) do
     %{
-      work_order_id: item.work_order_id,
-      state: item.state,
-      unread: unread_count(item.id),
-      ended: WorkItemState.ended?(item)
+      work_order_id: inbox.work_order_id,
+      state: to_string(inbox.state),
+      unread: unread_count(inbox.id),
+      ended: WorkItemState.ended?(inbox)
     }
   end
 

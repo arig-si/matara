@@ -14,7 +14,7 @@ defmodule Matara.Execution.SetupTest do
   @script "apt-get install -y ripgrep\n"
 
   setup do
-    setup_execution()
+    setup_execution(wakeups?: true)
   end
 
   defp ready(provider, wb),
@@ -27,7 +27,7 @@ defmodule Matara.Execution.SetupTest do
     id = work_item(ctx.provider, %{}, %{"model" => "m"}, Keyword.put_new(opts, :setup, @script))
     {agent, provider} = start_agent(ctx, agent_opts)
     Execution.ensure_work_item(id, ctx.options)
-    wb = make_ready(ctx, provider)
+    wb = make_ready(provider)
     %{id: id, agent: agent, provider: provider, wb: wb}
   end
 
@@ -85,7 +85,7 @@ defmodule Matara.Execution.SetupTest do
     assert_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     refute_received {:from_matara, "agent/start", _}
 
-    assert [blocker] = blockers(ctx, id)
+    assert [blocker] = blockers(id)
     assert blocker.reason == "setup_failed"
 
     assert blocker.detail ==
@@ -94,7 +94,7 @@ defmodule Matara.Execution.SetupTest do
     drain(id)
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     {:ok, _, _} = Work.clear_blocker(owner, id, to_string(blocker.id), %{})
-    assert blockers(ctx, id) == []
+    assert blockers(id) == []
 
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}, 3_000
     assert new != wb
@@ -111,7 +111,7 @@ defmodule Matara.Execution.SetupTest do
     assert_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
 
     assert [%{detail: "Setup failed at the Station's setup script: Command timed out"}] =
-             blockers(ctx, id)
+             blockers(id)
   end
 
   test "a provider that disconnects during Setup gets a new Workbench and no Blocker", ctx do
@@ -127,7 +127,7 @@ defmodule Matara.Execution.SetupTest do
     assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}, 3_000
     assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^new}}, 3_000
     refute_received {:from_matara, "workbench/exec", %{"workbenchId" => ^old}}
-    assert blockers(ctx, run.id) == []
+    assert blockers(run.id) == []
   end
 
   test "a Setup that was cut off by a restart is not run again in the same Workbench", ctx do
@@ -142,7 +142,7 @@ defmodule Matara.Execution.SetupTest do
     ready(run.provider, new)
     assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}, 3_000
     refute_received {:from_matara, "workbench/exec", %{"workbenchId" => ^wb}}
-    assert blockers(ctx, run.id) == []
+    assert blockers(run.id) == []
   end
 
   test "a Setup that finished is not run again after a restart", ctx do

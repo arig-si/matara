@@ -2,7 +2,6 @@ defmodule Matara.Execution.WorkItemNeeds do
   @moduledoc "What Execution reads about a Work Item before it places it."
 
   alias Matara.Access.Scope
-  alias Matara.Execution.WorkerScope
   alias Matara.Revisions
   alias Matara.Revisions.Station
   alias Matara.Work
@@ -15,10 +14,10 @@ defmodule Matara.Execution.WorkItemNeeds do
   end
 
   def fetch(work_item_id) do
-    with {:ok, item} <- fetch_item(work_item_id),
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          :ok <- running(item),
          :ok <- unblocked(item),
-         {:ok, station} <- fetch_station(item) do
+         {:ok, station} <- Revisions.fetch_runtime_station(Scope.system(), item.station_id) do
       floor_id = Revisions.station_launch_details([item.station_id])[item.station_id].floor_id
 
       {:ok,
@@ -32,35 +31,13 @@ defmodule Matara.Execution.WorkItemNeeds do
          harness: Station.harness_name(station),
          settings: Station.harness_settings(station)
        }}
-    end
-  end
-
-  defp fetch_item(work_item_id) do
-    case Work.fetch_work_item(work_item_id) do
-      {:ok, item} -> {:ok, item}
-      {:error, :not_found} -> {:later, "the Work Item is not readable yet"}
+    else
+      {:error, :not_found} -> :unwanted
+      :unwanted -> :unwanted
     end
   end
 
   defp running(item), do: if(Work.work_item_ended?(item), do: :unwanted, else: :ok)
 
-  defp unblocked(%{worker: nil}), do: :ok
-
-  defp unblocked(%{id: id, worker: worker}) do
-    if worker == WorkerScope.dumped_principal(id) do
-      case Work.get_work_item!(WorkerScope.scope(id), to_string(id)) do
-        %{blockers: []} -> :ok
-        %{blockers: [_blocker | _rest]} -> :unwanted
-      end
-    else
-      {:later, "the Work Item is not readable yet"}
-    end
-  end
-
-  defp fetch_station(item) do
-    case Revisions.fetch_runtime_station(Scope.system(), item.station_id) do
-      {:ok, station} -> {:ok, station}
-      {:error, :not_found} -> {:later, "the Station of the Work Item is not readable yet"}
-    end
-  end
+  defp unblocked(item), do: if(Work.work_item_blocked?(item.id), do: :unwanted, else: :ok)
 end

@@ -2,11 +2,10 @@ defmodule Matara.Execution.Supervisor do
   @moduledoc false
   use Supervisor
 
-  alias Matara.EventStore
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.EventHandlers.WorkItemWakeups
   alias Matara.Execution.SetupDrops
   alias Matara.Execution.TreeConfig
+  alias Matara.Execution.WorkItemWakeups
 
   def child_spec(%TreeConfig{} = options),
     do: %{id: options.supervisor, start: {__MODULE__, :start_link, [options]}, type: :supervisor}
@@ -23,7 +22,7 @@ defmodule Matara.Execution.Supervisor do
         {Registry, keys: :unique, name: options.registry},
         {Task.Supervisor, name: options.tasks},
         {DynamicSupervisor, name: options.workers, strategy: :one_for_one}
-      ] ++ dispatcher(options) ++ handler(options)
+      ] ++ dispatcher(options) ++ wakeups(options)
 
     Supervisor.init(children, strategy: :rest_for_one)
   end
@@ -31,8 +30,6 @@ defmodule Matara.Execution.Supervisor do
   defp dispatcher(%TreeConfig{dispatcher?: true} = options), do: [{Dispatcher, options}]
   defp dispatcher(%TreeConfig{dispatcher?: false}), do: []
 
-  defp handler(%TreeConfig{handler?: true} = options),
-    do: [EventStore.subscriber_spec(WorkItemWakeups.event_handler(options))]
-
-  defp handler(%TreeConfig{handler?: false}), do: []
+  defp wakeups(%TreeConfig{wakeups?: true} = options), do: [{WorkItemWakeups, options}]
+  defp wakeups(%TreeConfig{wakeups?: false}), do: []
 end

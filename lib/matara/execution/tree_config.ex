@@ -37,7 +37,7 @@ defmodule Matara.Execution.TreeConfig do
     extensions: Matara.Extensions.ConnectionManager,
     callers: [],
     dispatcher?: true,
-    handler?: false
+    wakeups?: false
   ]
 
   def default(overrides \\ []) do

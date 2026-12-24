@@ -13,6 +13,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeControllerTest do
   setup [:register_and_authorize_runtime, :authorize_runner]
 
   setup %{runner: runner} do
+    WorkSubscribers.run(WorkSubscribers.all())
     {url, headers} = wake_url(runner)
     {:ok, scope} = CrossContext.authenticate_token(runner)
     %{subscribers: WorkSubscribers.all(), url: url, headers: headers, runner_scope: scope}

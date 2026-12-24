@@ -284,7 +284,6 @@ defmodule Matara.Execution.Dispatcher do
     do: state |> forget(work_item_id) |> place(need)
 
   defp prepared(state, work_item_id, :unwanted), do: forget(state, work_item_id)
-  defp prepared(state, work_item_id, {:later, reason}), do: later(state, work_item_id, reason)
 
   defp forget(state, work_item_id) do
     :ets.delete(state.options.waiting, work_item_id)
