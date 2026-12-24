@@ -4,14 +4,14 @@ defmodule Matara.Timesheets.Line do
 
   import Ecto.Changeset
 
-  alias Matara.Ids
+  alias Matara.Timesheets.Timesheet
 
   schema "timesheet_lines" do
     field :kind, Ecto.Enum, values: [:turn, :workbench_wait]
     field :started_at, :utc_datetime_usec
     field :ended_at, :utc_datetime_usec
     field :reason, :string
-    field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
+    belongs_to :timesheet, Timesheet
 
     timestamps(type: :utc_datetime_usec)
   end

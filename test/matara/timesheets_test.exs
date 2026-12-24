@@ -60,7 +60,7 @@ defmodule Matara.TimesheetsTest do
     assert lines(id) == [{:workbench_wait, @t1, @t3, "full"}, {:turn, @t2, nil, nil}]
   end
 
-  test "writes at the same moment lose no Line, and their messages keep the order", %{id: id} do
+  test "writes at the same moment lose no Line, and each has its version", %{id: id} do
     Timesheets.subscribe_timesheets(@user, [id])
 
     on_exit(fn ->
@@ -69,83 +69,85 @@ defmodule Matara.TimesheetsTest do
       end)
     end)
 
-    writes =
-      for n <- 1..10,
-          write <- [
-            &Timesheets.turn_started(@system, id, &1),
-            &Timesheets.workbench_wait_started(@system, id, "reason #{n}", &1)
-          ],
-          do: fn -> Sandbox.unboxed_run(Repo, fn -> write.(@t1) end) end
+    [
+      &Timesheets.turn_started(@system, id, &1),
+      &Timesheets.workbench_wait_started(@system, id, "reason #{DateTime.to_unix(&1)}", &1)
+    ]
+    |> Enum.map(fn start ->
+      Task.async(fn ->
+        Sandbox.unboxed_run(Repo, fn ->
+          for n <- 1..20, do: :ok = start.(DateTime.shift(@t1, second: n))
+        end)
+      end)
+    end)
+    |> Task.await_many()
 
-    assert writes
-           |> Task.async_stream(& &1.(), max_concurrency: 8)
-           |> Enum.all?(&(&1 == {:ok, :ok}))
+    timesheet =
+      Sandbox.unboxed_run(Repo, fn ->
+        Timesheet |> Repo.get_by!(work_item_id: id) |> Repo.preload(:lines)
+      end)
 
-    lines =
-      Sandbox.unboxed_run(Repo, fn -> Repo.all(from l in Line, where: l.work_item_id == ^id) end)
+    assert timesheet.version == 40
+    assert Enum.frequencies_by(timesheet.lines, & &1.kind) == %{turn: 20, workbench_wait: 20}
 
-    assert %{turn: 10, workbench_wait: 10} = Enum.frequencies_by(lines, & &1.kind)
+    assert timesheet.lines
+           |> Enum.filter(&is_nil(&1.ended_at))
+           |> Enum.map(& &1.kind)
+           |> Enum.sort() ==
+             [:turn, :workbench_wait]
 
-    assert %{turn: 1, workbench_wait: 1} =
-             lines |> Enum.filter(&is_nil(&1.ended_at)) |> Enum.frequencies_by(& &1.kind)
+    versions =
+      for _ <- 1..40 do
+        assert_received {:updated, %Timesheet{version: version}}
+        version
+      end
 
-    for count <- 1..20 do
-      assert_received {:updated, timesheet}
-      assert length(timesheet.lines) == count
-    end
+    assert Enum.sort(versions) == Enum.to_list(1..40)
   end
 
   test "every Work Item asked for has a Timesheet, in the order asked", %{id: id} do
     other = to_string(Ids.new_work_item_id())
     :ok = Timesheets.turn_started(@system, id, @t1)
 
-    assert {:ok, [%Timesheet{lines: []} = first, %Timesheet{lines: [%Line{}]} = second]} =
+    assert {:ok,
+            [%Timesheet{version: 0, lines: []} = first, %Timesheet{lines: [%Line{}]} = second]} =
              Timesheets.list_timesheets(@user, [other, id])
 
     assert Enum.map([first, second], &to_string(&1.work_item_id)) == [other, id]
   end
 
   test "a Line that started earlier comes first, whenever it was written", %{id: id} do
-    Timesheets.subscribe_timesheets(@user, [id])
     :ok = Timesheets.turn_started(@system, id, @t2)
     :ok = Timesheets.workbench_wait_started(@system, id, "full", @t1)
-
-    assert [{:workbench_wait, @t1, nil, "full"}, {:turn, @t2, nil, nil}] = lines(id)
-    assert_received {:updated, %Timesheet{lines: [%Line{kind: :turn}]}}
-
-    assert_received {:updated,
-                     %Timesheet{lines: [%Line{kind: :workbench_wait}, %Line{kind: :turn}]}}
+    assert lines(id) == [{:workbench_wait, @t1, nil, "full"}, {:turn, @t2, nil, nil}]
   end
 
-  test "a subscriber gets the Timesheets it asked for as they change", %{id: id} do
+  test "a subscriber hears which Timesheet changed and its version, without the Lines", %{id: id} do
     other = to_string(Ids.new_work_item_id())
     :ok = Timesheets.subscribe_timesheets(@user, [id])
 
     :ok = Timesheets.turn_started(@system, other, @t1)
     :ok = Timesheets.turn_started(@system, id, @t1)
-    assert_received {:updated, timesheet}
-    assert {:ok, [^timesheet]} = Timesheets.list_timesheets(@user, [id])
+    assert_received {:updated, %Timesheet{version: 1} = changed}
     refute_received {:updated, _}
+    refute Ecto.assoc_loaded?(changed.lines)
+
+    assert {:ok, [kept]} = Timesheets.list_timesheets(@user, [id])
+    assert {kept.id, kept.work_item_id, kept.version} == {changed.id, changed.work_item_id, 1}
 
     :ok = Timesheets.turn_ended(@system, id, @t2)
-    assert_received {:updated, %Timesheet{lines: [%Line{ended_at: @t2}]}}
+    assert_received {:updated, %Timesheet{version: 2}}
 
     :ok = Timesheets.turn_ended(@system, id, @t3)
     refute_received {:updated, _}
   end
 
   test "only Matara writes and only a user reads", %{id: id} do
-    writes = [
-      Timesheets.turn_started(@user, id, @t1),
-      Timesheets.turn_ended(@user, id, @t1),
-      Timesheets.workbench_wait_started(@user, id, "full", @t1),
-      Timesheets.workbench_wait_ended(@user, id, @t1)
-    ]
-
-    for write <- writes,
-        do: assert(write == {:error, {:forbidden, "Only Matara can write Timesheets."}})
-
-    refused = {:error, {:forbidden, "Only a user can read Timesheets."}}
+    refused = {:error, :forbidden}
+    assert Timesheets.turn_started(@user, id, @t1) == refused
+    assert Timesheets.turn_ended(@user, id, @t1) == refused
+    assert Timesheets.workbench_wait_started(@user, id, "full", @t1) == refused
+    assert Timesheets.workbench_wait_ended(@user, id, @t1) == refused
     assert Timesheets.list_timesheets(@system, [id]) == refused
     assert Timesheets.subscribe_timesheets(@system, [id]) == refused
   end

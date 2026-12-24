@@ -241,10 +241,13 @@
     ],
     timesheets_domain: [
       "Matara.Timesheets.Timesheet",
-      "Matara.Timesheets.Line",
-      "Matara.Timesheets.Policy"
+      "Matara.Timesheets.Line"
     ],
-    timesheets_app: ["Matara.Timesheets"],
+    timesheets_app: [
+      "Matara.Timesheets",
+      "Matara.Timesheets.Lines",
+      "Matara.Timesheets.Events"
+    ],
     execution_domain: [
       "Matara.Execution.Workbench",
       "Matara.Execution.AcpLink",
@@ -554,8 +557,7 @@
          "Matara.Runtime.RunnerPrincipal",
          "Matara.Runtime.Policy",
          "Matara.Timesheets.Timesheet",
-         "Matara.Timesheets.Line",
-         "Matara.Timesheets.Policy"
+         "Matara.Timesheets.Line"
        ],
        [
          "Phoenix.PubSub.*",
