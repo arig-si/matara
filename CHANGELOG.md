@@ -29,6 +29,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Show Extension settings cards on a new Settings page (#469)
+- Reach an Extension's HTTP routes through Matara (#467)
 - Give each Extension a key-value storage (#466)
 - Turn an Extension off without deleting it (#457)
 - Offer timers to Extensions (#450)

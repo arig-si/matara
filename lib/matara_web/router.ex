@@ -19,6 +19,13 @@ defmodule MataraWeb.Router do
     plug :fetch_current_scope_for_user
   end
 
+  pipeline :extension_proxy do
+    plug :fetch_session
+    plug :fetch_live_flash
+    plug :fetch_current_scope_for_user
+    plug :require_authenticated_user
+  end
+
   pipeline :api do
     plug PutApiSpec, module: MataraWeb.Rest.ApiSpec
     plug :accept_rest_json
@@ -271,6 +278,12 @@ defmodule MataraWeb.Router do
     end
   end
 
+  scope "/ext", MataraWeb, log: false do
+    pipe_through :extension_proxy
+
+    match :*, "/:identifier/*rest", ExtensionProxyController, :forward
+  end
+
   scope "/", MataraWeb do
     pipe_through [:browser, :require_authenticated_user]
 
@@ -280,6 +293,7 @@ defmodule MataraWeb.Router do
       live "/floors/:id", Floors.FloorLive.Show, :show
       live "/orders", Work.WorkOrderLive.Index, :index
       live "/orders/:id", Work.WorkOrderLive.Show, :show
+      live "/settings", SettingsLive.Index, :index
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end

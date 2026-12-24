@@ -116,6 +116,7 @@ config :volt,
     sources: [
       %{base: "assets/ducktory/design-system/", pattern: "**/*.{svelte,ts}"},
       %{base: "assets/ducktory/views/", pattern: "**/*.{svelte,ts}"},
+      %{base: "assets/ducktory/components/", pattern: "**/*.{svelte,ts}"},
       %{base: "lib/matara_web/", pattern: "**/*.{ex,heex}"}
     ]
   ]
