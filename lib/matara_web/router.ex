@@ -20,7 +20,6 @@ defmodule MataraWeb.Router do
   end
 
   pipeline :extension_proxy do
-    plug :sandbox_extension_answer
     plug :fetch_session
     plug :fetch_live_flash
     plug :fetch_current_scope_for_user
@@ -316,13 +315,6 @@ defmodule MataraWeb.Router do
 
     post "/users/log-in", UserSessionController, :create
     delete "/users/log-out", UserSessionController, :delete
-  end
-
-  defp sandbox_extension_answer(conn, _opts) do
-    register_before_send(conn, fn conn ->
-      policy = {"content-security-policy", "sandbox allow-forms allow-top-navigation"}
-      %{conn | resp_headers: conn.resp_headers ++ [policy]}
-    end)
   end
 
   defp accept_rest_json(conn, _opts) do

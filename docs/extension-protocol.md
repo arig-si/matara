@@ -481,6 +481,7 @@ The Extension declares no routes.
 
 A `GET` or `HEAD` request for `/ext/<identifier>/<rest>` is sent to `<rest>`, and the query string, as a [path](#paths).
 A `HEAD` request is sent as `GET`.
+The Extension Routes are `GET` and `HEAD` only for now.
 Matara passes the status, headers and body of the answer back to the browser.
 It does not follow redirects; the browser gets them as they are.
 
@@ -519,13 +520,7 @@ Rules:
 
 ### Answers
 
-Matara removes `Set-Cookie` and hop-by-hop headers, and adds this to every answer:
-
-```http
-Content-Security-Policy: sandbox allow-forms allow-top-navigation
-```
-
-A page of an Extension therefore runs no script and has an origin of its own.
+Matara removes `Set-Cookie` and hop-by-hop headers.
 
 Matara answers itself:
 
