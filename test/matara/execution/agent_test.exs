@@ -152,8 +152,7 @@ defmodule Matara.Execution.AgentTest do
     Execution.ensure_work_item(id, ctx.options)
     Dispatcher.settle(ctx.options)
 
-    assert {:ok, "no connected Workbench Provider is granted to the Floor"} =
-             Execution.explain_wait(@owner, id, ctx.options)
+    refute_received {:from_matara, "workbench/create", _}
   end
 
   test "an agent's permission request is allowed", ctx do

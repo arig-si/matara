@@ -37,24 +37,15 @@ defmodule Matara.Execution.WorkbenchesTest do
     Work.get_work_item!(WorkerScope.scope(id), id).blockers
   end
 
-  test "a Work Item waits for an offer, says why, and is placed when one appears", ctx do
+  test "a Work Item waits for an offer that fits and is placed when one appears", ctx do
     id = work_item(ctx.provider, %{"gpu" => "nvidia"})
     Execution.ensure_work_item(id, ctx.options)
     Dispatcher.settle(ctx.options)
 
-    assert {:ok, "no Workbench Provider offers a Workbench"} =
-             Execution.explain_wait(@owner, id, ctx.options)
-
     pid = connect(ctx, [offer("plain", %{}, 1)])
 
-    waited =
-      Enum.find_value(1..50, fn _try ->
-        Dispatcher.settle(ctx.options)
-        reason = Execution.explain_wait(@owner, id, ctx.options)
-        reason == {:ok, "no offer carries gpu=nvidia"} || (Process.sleep(20) && nil)
-      end)
-
-    assert waited
+    Dispatcher.settle(ctx.options)
+    refute_received {:from_matara, "workbench/create", _}
 
     ScriptedWorkbenchProvider.script(
       pid,
@@ -65,7 +56,6 @@ defmodule Matara.Execution.WorkbenchesTest do
     ScriptedWorkbenchProvider.notify(pid, "offers/changed")
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb, "offer" => "gpu"}}
 
-    assert {:error, :not_found} = Execution.explain_wait(@owner, id, ctx.options)
     assert {:ok, [%{state: :creating, offer: "gpu"}]} = Execution.list_workbenches(@owner)
 
     WorkSubscribers.run(WorkSubscribers.all())
@@ -136,8 +126,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     Execution.ensure_work_item(second, ctx.options)
     Dispatcher.settle(ctx.options)
 
-    assert {:ok, "every offer that carries the required labels is full"} =
-             Execution.explain_wait(@owner, second, ctx.options)
+    refute_received {:from_matara, "workbench/create", _}
   end
 
   test "deleting a Workbench deletes its ACP link and retransmission buffer", ctx do

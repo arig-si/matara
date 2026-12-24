@@ -68,19 +68,9 @@ defmodule Matara.Execution.Dispatcher do
 
   def settle(%TreeConfig{} = options), do: GenServer.call(options.dispatcher, :settle, :infinity)
 
-  def explain_wait(%TreeConfig{} = options, work_item_id) do
-    with tid when tid != :undefined <- :ets.whereis(options.waiting),
-         [{_id, reason}] <- :ets.lookup(tid, to_string(work_item_id)) do
-      {:ok, reason}
-    else
-      _unknown -> :error
-    end
-  end
-
   @impl true
   def init(%TreeConfig{} = options) do
     Process.put(:"$callers", options.callers)
-    :ets.new(options.waiting, [:named_table, :public, :set, read_concurrency: true])
     WorkbenchProviders.subscribe_to_workbench_providers()
     Extensions.subscribe_to_faults(options.extensions)
     schedule_tick(options)
@@ -286,8 +276,6 @@ defmodule Matara.Execution.Dispatcher do
   defp prepared(state, work_item_id, :unwanted), do: forget(state, work_item_id)
 
   defp forget(state, work_item_id) do
-    :ets.delete(state.options.waiting, work_item_id)
-
     %{
       state
       | needs_offer: Map.delete(state.needs_offer, work_item_id),
@@ -295,14 +283,12 @@ defmodule Matara.Execution.Dispatcher do
     }
   end
 
-  defp later(state, work_item_id, reason) do
+  defp later(state, work_item_id) do
     attempts = Map.get(state.attempts, work_item_id, 0) + 1
 
     if attempts > @max_attempts do
       forget(state, work_item_id)
     else
-      :ets.insert(state.options.waiting, {work_item_id, reason})
-
       state
       |> schedule(work_item_id, state.options.timings.wake_retry)
       |> Map.update!(:attempts, &Map.put(&1, work_item_id, attempts))
@@ -341,7 +327,7 @@ defmodule Matara.Execution.Dispatcher do
         state
 
       is_map_key(state.releasing, work_item_id) ->
-        later(state, work_item_id, "its Workbench is being released")
+        later(state, work_item_id)
 
       true ->
         place_free(state, need)
@@ -373,7 +359,7 @@ defmodule Matara.Execution.Dispatcher do
   defp select_offer(state, need) do
     if Extensions.healthy?(state.options.extensions),
       do: place_on_offer(state, need),
-      else: wait(state, need, "Extensions are not healthy")
+      else: wait(state, need)
   end
 
   defp place_on_offer(state, need) do
@@ -386,15 +372,13 @@ defmodule Matara.Execution.Dispatcher do
       {:ok, provider_id, offer} ->
         record_and_launch(state, need, provider_id, offer)
 
-      {:error, reason} ->
-        wait(state, need, reason)
+      {:error, _reason} ->
+        wait(state, need)
     end
   end
 
-  defp wait(state, need, reason) do
-    :ets.insert(state.options.waiting, {need.work_item_id, reason})
-    %{state | needs_offer: Map.put(state.needs_offer, need.work_item_id, need)}
-  end
+  defp wait(state, need),
+    do: %{state | needs_offer: Map.put(state.needs_offer, need.work_item_id, need)}
 
   defp record_and_launch(state, need, provider_id, offer) do
     attrs = [
@@ -448,19 +432,12 @@ defmodule Matara.Execution.Dispatcher do
     used = Workbenches.used()
     unknown = MapSet.to_list(state.unknown)
 
-    {state, ready} =
-      Enum.reduce(state.needs_offer, {state, []}, fn {work_item_id, need}, {state, ready} ->
-        case WorkbenchPlacement.select(need, state.offers, unknown, used) do
-          {:ok, _provider_id, _offer} ->
-            {state, [work_item_id | ready]}
-
-          {:error, reason} ->
-            :ets.insert(state.options.waiting, {work_item_id, reason})
-            {state, ready}
-        end
-      end)
-
-    Enum.reduce(ready, state, &prepare(&2, &1))
+    for {work_item_id, need} <- state.needs_offer,
+        {:ok, _provider_id, _offer} <-
+          [WorkbenchPlacement.select(need, state.offers, unknown, used)],
+        reduce: state do
+      state -> prepare(state, work_item_id)
+    end
   end
 
   defp cleaning_up?(state, pid),
