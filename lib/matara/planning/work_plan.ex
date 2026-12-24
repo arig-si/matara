@@ -33,7 +33,6 @@ defmodule Matara.Planning.WorkPlan do
     |> cast(put_ids(attrs, work_plan.parts), [])
     |> cast_assoc(:parts, with: &WorkPart.changeset(&1, &2, now))
     |> validate_length(:parts, max: 100)
-    |> validate_unique_keys()
     |> put_order()
   end
 
@@ -72,22 +71,14 @@ defmodule Matara.Planning.WorkPlan do
   defp put_id(%{"key" => key} = attrs, ids), do: Map.put(attrs, "id", ids[key])
   defp put_id(attrs, _ids), do: attrs
 
-  defp validate_unique_keys(changeset) do
-    keys = for part <- get_assoc(changeset, :parts), key = key(part), do: key
-
-    case keys -- Enum.uniq(keys) do
-      [] -> changeset
-      [key | _] -> add_error(changeset, :parts, "Work Part #{key} is given twice.")
-    end
-  end
-
   defp put_order(%{valid?: false} = changeset), do: changeset
 
   defp put_order(changeset) do
-    parts = changeset |> get_assoc(:parts) |> Enum.sort_by(&get_field(&1, :position))
+    parts = get_assoc(changeset, :parts)
 
-    with :ok <- check_known(parts), {:ok, parts} <- put_in_order(parts, []) do
-      put_assoc(changeset, :parts, put_positions(parts))
+    with :ok <- check_known(parts),
+         {:ok, ordered} <- parts |> Enum.sort_by(&get_field(&1, :position)) |> put_in_order([]) do
+      put_assoc(changeset, :parts, put_positions(parts, Enum.map(ordered, &key/1)))
     else
       {:error, message} -> add_error(changeset, :parts, message)
     end
@@ -119,8 +110,10 @@ defmodule Matara.Planning.WorkPlan do
     end
   end
 
-  defp put_positions(parts) do
-    for {part, position} <- Enum.with_index(parts), do: put_change(part, :position, position)
+  defp put_positions(parts, keys) do
+    positions = keys |> Enum.with_index() |> Map.new()
+
+    for part <- parts, do: put_change(part, :position, positions[key(part)])
   end
 
   defp describe_loop([part | _] = parts) do

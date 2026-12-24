@@ -19,6 +19,7 @@ defmodule Matara.CrossContextTest do
   alias Matara.Floors.Floor
   alias Matara.Floors.UseCases.Files, as: FloorsFiles
   alias Matara.Ids
+  alias Matara.Planning
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Revisions.Revision
@@ -285,6 +286,16 @@ defmodule Matara.CrossContextTest do
   describe "returning the root Work Item" do
     @describetag :tmp_dir
     setup :repositories_tree
+
+    test "tells only its Worker which Work Parts have not ended", ctx do
+      {:ok, work_item} = Work.fetch_work_item(ctx.root)
+      parts = [%{"key" => "core", "title" => "Core"}]
+      {:ok, _} = Planning.upsert_work_plan(ctx.supplier, work_item, %{"parts" => parts})
+      return = &CrossContext.act_on_item(&1, ctx.root, "return", %{"result" => "Ready"})
+
+      assert {:error, {:rule, "Work Part core is not done" <> _}} = return.(ctx.supplier)
+      assert {:error, {:forbidden, _}} = return.(stranger_scope(ctx.root))
+    end
 
     test "attaches a bundle of each deliverable Repository with commits", ctx do
       {:ok, app} = create(ctx, %{"name" => "app", "deliverable" => true})

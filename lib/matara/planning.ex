@@ -24,9 +24,7 @@ defmodule Matara.Planning do
          :ok <- check_state(work_item) do
       work_plan = get_work_plan(scope, work_item) || new_work_plan(work_item)
 
-      work_plan
-      |> WorkPlan.changeset(attrs, DateTime.utc_now(:second))
-      |> save()
+      work_plan |> WorkPlan.changeset(attrs, DateTime.utc_now(:second)) |> save()
     end
   end
 
@@ -59,9 +57,16 @@ defmodule Matara.Planning do
   end
 
   defp save(changeset) do
-    changeset
-    |> unique_constraint(:work_item_id, error_key: :parts, message: @changed)
-    |> optimistic_lock(:lock_version)
-    |> Repo.insert_or_update(stale_error_field: :parts, stale_error_message: @changed)
+    changeset =
+      changeset
+      |> unique_constraint(:work_item_id, error_key: :parts, message: @changed)
+      |> optimistic_lock(:lock_version)
+
+    with {:ok, work_plan} <-
+           Repo.insert_or_update(changeset,
+             stale_error_field: :parts,
+             stale_error_message: @changed
+           ),
+         do: {:ok, %{work_plan | parts: Enum.sort_by(work_plan.parts, & &1.position)}}
   end
 end

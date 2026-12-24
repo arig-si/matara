@@ -46,6 +46,7 @@ defmodule Matara.Planning.WorkPart do
     |> Text.validate(:key, 64, :nonempty_string)
     |> Text.validate(:title, 1_000, :nonempty_string)
     |> put_times(now)
+    |> unique_constraint([:work_plan_id, :key], error_key: :key, message: "is given twice")
   end
 
   def ended?(work_part), do: work_part.state in @ended_states

@@ -214,6 +214,7 @@ defmodule Matara.CrossContext do
 
   defp check_work_parts(scope, item_id, "return") do
     with {:ok, work_item} <- Work.fetch_work_item(item_id),
+         :ok <- Bodyguard.permit(Work, :return, scope, work_item),
          do: Planning.check_all_work_parts_ended(scope, work_item)
   end
 

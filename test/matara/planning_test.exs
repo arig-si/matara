@@ -130,7 +130,14 @@ defmodule Matara.PlanningTest do
     end
 
     test "refuses a key given twice", ctx do
-      assert refusal(ctx, [part("core"), part("core")]) == ["Work Part core is given twice."]
+      assert refusal(ctx, [part("core"), part("core")]) == [%{}, %{key: ["is given twice"]}]
+
+      {:ok, _} = upsert(ctx, [part("idea"), part("core")])
+
+      for key <- ~w(core build) do
+        assert [%{}, %{key: ["is given twice"]} | _] = refusal(ctx, [part(key), part(key)])
+        assert keys(ctx) == ~w(idea core)
+      end
     end
 
     test "refuses a dependency on a key the Work Plan does not have", ctx do
