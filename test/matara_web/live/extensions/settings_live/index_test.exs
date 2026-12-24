@@ -115,6 +115,14 @@ defmodule MataraWeb.Extensions.SettingsLive.IndexTest do
     refute log =~ "hunter2"
   end
 
+  test "a viewer sees the cards too" do
+    cards([{"com.example.github", "GitHub", answer("<text>Hi</text>")}])
+    viewer = AcceptanceFixtures.user(:viewer)
+
+    assert %{"cards" => [%{"title" => "GitHub"}], "failed" => false} =
+             page(log_in_user(build_conn(), viewer))
+  end
+
   test "sends a visitor to log in" do
     assert {:error, {:redirect, %{to: "/users/log-in"}}} = live(build_conn(), ~p"/settings")
   end

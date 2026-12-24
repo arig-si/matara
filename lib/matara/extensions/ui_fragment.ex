@@ -1,7 +1,10 @@
 defmodule Matara.Extensions.UiFragment do
   @moduledoc "The markup an Extension answers to show something in Matara's UI, checked against what Matara draws."
 
+  alias Matara.Extensions.Extension
+
   @max_bytes 65_536
+  @declared_encoding ~r/\A(?:\x{FEFF})?<\?xml[ \t\r\n][^>]*?[ \t\r\n]encoding[ \t\r\n]*=[ \t\r\n]*["']([^"']*)/u
   @max_depth 8
   @tags %{
     "stack" => %{attributes: %{}, required: [], holds: :tags},
@@ -17,7 +20,8 @@ defmodule Matara.Extensions.UiFragment do
   }
 
   def parse(fragment, identifier) do
-    with :ok <- check_bytes(fragment),
+    with :ok <- check_identifier(identifier),
+         :ok <- check_bytes(fragment),
          {:ok, root} <- read(fragment) do
       {:ok, check(root, :tags, identifier)}
     end
@@ -25,12 +29,24 @@ defmodule Matara.Extensions.UiFragment do
     {:refused, reason} -> {:error, reason}
   end
 
+  defp check_identifier(identifier) do
+    if Extension.identifier?(identifier), do: :ok, else: {:error, :invalid_identifier}
+  end
+
   defp check_bytes(fragment) do
     cond do
       byte_size(fragment) > @max_bytes -> {:error, :too_large}
       not String.valid?(fragment) or String.contains?(fragment, <<0>>) -> {:error, :not_utf8}
+      declares_another_encoding?(fragment) -> {:error, :not_utf8}
       String.contains?(fragment, ["<!DOCTYPE", "<!ENTITY"]) -> {:error, :doctype}
       true -> :ok
+    end
+  end
+
+  defp declares_another_encoding?(fragment) do
+    case Regex.run(@declared_encoding, fragment) do
+      [_declaration, encoding] -> String.downcase(encoding) != "utf-8"
+      nil -> false
     end
   end
 

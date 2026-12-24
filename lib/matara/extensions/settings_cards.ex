@@ -9,12 +9,15 @@ defmodule Matara.Extensions.SettingsCards do
   @media_type "application/vnd.matara.ui+xml"
   @timeout 10_000
 
-  def list(user) do
-    source = Application.get_env(:matara, :extension_settings_source, SettingsSource)
+  def list(user, options \\ []) do
+    source =
+      Keyword.get_lazy(options, :source, fn ->
+        Application.get_env(:matara, :extension_settings_source, SettingsSource)
+      end)
 
     source.extensions()
-    |> Task.async_stream(&card(&1, source.fetch(&1, user)),
-      timeout: @timeout,
+    |> Task.async_stream(&fetched(source, &1, user),
+      timeout: Keyword.get(options, :timeout, @timeout),
       on_timeout: :kill_task,
       zip_input_on_exit: true
     )
@@ -23,6 +26,15 @@ defmodule Matara.Extensions.SettingsCards do
       {:exit, {extension, :timeout}} -> refused(extension, "no answer in time")
     end)
   end
+
+  defp fetched(source, extension, user) do
+    card(extension, source.fetch(extension, user))
+  catch
+    kind, reason -> refused(extension, "fetching it failed with #{failure(kind, reason)}")
+  end
+
+  defp failure(:error, %exception{}), do: inspect(exception)
+  defp failure(kind, _reason), do: Atom.to_string(kind)
 
   defp card(_extension, {:ok, %{status: status}}) when status in [403, 404], do: []
 

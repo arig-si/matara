@@ -286,7 +286,7 @@ Matara logs why a card could not be shown, never the fragment's contents.
 
 Rules:
 
-- The fragment is one tag, any but `fact`, and well-formed XML in UTF-8.
+- The fragment is one tag, any but `fact`, and well-formed XML in UTF-8. An XML declaration that names another encoding is refused.
 - It is at most 65,536 bytes, and its tags nest at most 8 levels deep.
 - `<!DOCTYPE`, `<!ENTITY` and processing instructions are refused. The XML declaration is allowed.
 - Namespaces are refused.

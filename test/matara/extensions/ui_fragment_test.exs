@@ -79,6 +79,26 @@ defmodule Matara.Extensions.UiFragmentTest do
     assert parse(<<0xFE, 0xFF, 0, ?<, 0, ?a, 0, ?/, 0, ?>>>) == {:error, :not_utf8}
   end
 
+  test "refuses a declaration of another encoding" do
+    for encoding <- ["ISO-8859-1", "us-ascii", "UTF-16"] do
+      for start <- ["", "\uFEFF"] do
+        fragment = start <> ~s(<?xml version="1.0" encoding="#{encoding}"?><text>é</text>)
+
+        assert parse(fragment) == {:error, :not_utf8}, fragment
+      end
+    end
+
+    assert parse(~s(<?xml version="1.0" encoding='utf-8'?><text>é</text>)) ==
+             {:ok, {"text", %{}, ["é"]}}
+  end
+
+  test "refuses an identifier that is not an Extension identifier" do
+    for identifier <- ["../../users", "com.example.a/..", "", nil] do
+      assert UiFragment.parse(~s(<button-link href="/c">a</button-link>), identifier) ==
+               {:error, :invalid_identifier}
+    end
+  end
+
   test "refuses a DOCTYPE and an entity declaration" do
     for fragment <- [
           "<!DOCTYPE stack><stack/>",
