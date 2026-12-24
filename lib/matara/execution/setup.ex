@@ -18,8 +18,8 @@ defmodule Matara.Execution.Setup do
     defstruct [:name, :action, :task]
   end
 
-  def steps(workbench, hub) do
-    with {:ok, extensions} <- Extensions.healthy_connected(hub),
+  def steps(workbench, connection_manager) do
+    with {:ok, extensions} <- Extensions.healthy_connected(connection_manager),
          {:ok, context} <- context(workbench),
          :ok <- declared_are_registered(context.station, extensions) do
       hooks =
@@ -46,8 +46,8 @@ defmodule Matara.Execution.Setup do
     end
   end
 
-  def prepare(identifier, params, hub) do
-    case Extensions.request(identifier, @hook, params, @hook_timeout_ms, hub) do
+  def prepare(identifier, params, connection_manager) do
+    case Extensions.request(identifier, @hook, params, @hook_timeout_ms, connection_manager) do
       {:error, %Error{code: code, message: message}} -> {:error, {:refused, code, message}}
       reply -> reply
     end

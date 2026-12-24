@@ -7,9 +7,9 @@ defmodule Matara.Extensions do
 
   alias Matara.Encryption
   alias Matara.Extensions.Connection
+  alias Matara.Extensions.ConnectionManager
   alias Matara.Extensions.Extension
   alias Matara.Extensions.Health
-  alias Matara.Extensions.Hub
   alias Matara.Extensions.Supervisor, as: ExtensionsSupervisor
   alias Matara.Extensions.Timers
   alias Matara.Page
@@ -106,15 +106,21 @@ defmodule Matara.Extensions do
   def subscribe_to_registrations,
     do: Phoenix.PubSub.subscribe(Matara.PubSub, @registrations_topic)
 
-  def subscribe_to_faults(hub \\ Hub),
-    do: Phoenix.PubSub.subscribe(Matara.PubSub, faults_topic(hub))
+  def subscribe_to_faults(connection_manager \\ ConnectionManager),
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, faults_topic(connection_manager))
 
-  def publish_faults(hub, faults),
-    do: Phoenix.PubSub.broadcast(Matara.PubSub, faults_topic(hub), {:extension_faults, faults})
+  def publish_faults(connection_manager, faults),
+    do:
+      Phoenix.PubSub.broadcast(
+        Matara.PubSub,
+        faults_topic(connection_manager),
+        {:extension_faults, faults}
+      )
 
-  def healthy?(hub \\ Hub), do: faults(hub) == []
+  def healthy?(connection_manager \\ ConnectionManager), do: faults(connection_manager) == []
 
-  def faults(hub \\ Hub), do: read_health(hub, :faults, [Health.unread()])
+  def faults(connection_manager \\ ConnectionManager),
+    do: read_health(connection_manager, :faults, [Health.unread()])
 
   @doc """
   The Extensions that are connected and have answered `initialize`, dependencies first.
@@ -123,11 +129,12 @@ defmodule Matara.Extensions do
   those that are not connected, keeps those that have a fault, and cannot honor a
   dependency that is missing or cyclic. A caller of an Extension Hook checks `healthy?/1`.
   """
-  def connected(hub \\ Hub), do: read_health(hub, :connected, [])
+  def connected(connection_manager \\ ConnectionManager),
+    do: read_health(connection_manager, :connected, [])
 
   @doc "The connected Extensions, dependencies first, read at one moment at which they are healthy."
-  def healthy_connected(hub \\ Hub) do
-    case read_health(hub, :healthy_connected, :unhealthy) do
+  def healthy_connected(connection_manager \\ ConnectionManager) do
+    case read_health(connection_manager, :healthy_connected, :unhealthy) do
       :unhealthy -> :unhealthy
       connected -> {:ok, connected}
     end
@@ -144,34 +151,41 @@ defmodule Matara.Extensions do
 
   defdelegate unavailable?(faults, identifier), to: Health
 
-  def request(identifier, method, params, timeout, hub \\ Hub) do
-    with {:ok, connection} <- connection(hub, identifier),
+  def request(identifier, method, params, timeout, connection_manager \\ ConnectionManager) do
+    with {:ok, connection} <- connection(connection_manager, identifier),
          do: Connection.request(connection, method, params, timeout)
   end
 
-  def request_in_background(identifier, method, params, timeout, answered, hub \\ Hub) do
-    with {:ok, connection} <- connection(hub, identifier),
+  def request_in_background(
+        identifier,
+        method,
+        params,
+        timeout,
+        answered,
+        connection_manager \\ ConnectionManager
+      ) do
+    with {:ok, connection} <- connection(connection_manager, identifier),
          {:ok, _task} <-
-           Task.Supervisor.start_child(ExtensionsSupervisor.tasks(hub), fn ->
+           Task.Supervisor.start_child(ExtensionsSupervisor.tasks(connection_manager), fn ->
              answered.(Connection.request(connection, method, params, timeout))
            end),
          do: :ok
   end
 
-  def notify(identifier, method, params, hub \\ Hub) do
-    with {:ok, connection} <- connection(hub, identifier),
+  def notify(identifier, method, params, connection_manager \\ ConnectionManager) do
+    with {:ok, connection} <- connection(connection_manager, identifier),
          do: Connection.notify(connection, method, params)
   end
 
-  defp connection(hub, identifier) do
-    case read_health(hub, :connections, %{}) do
+  defp connection(connection_manager, identifier) do
+    case read_health(connection_manager, :connections, %{}) do
       %{^identifier => connection} -> {:ok, connection}
       _not_connected -> {:error, :not_connected}
     end
   end
 
-  defp read_health(hub, key, without_table) do
-    case :ets.whereis(hub) do
+  defp read_health(connection_manager, key, without_table) do
+    case :ets.whereis(connection_manager) do
       :undefined -> without_table
       table -> :ets.lookup_element(table, key, 2)
     end
@@ -180,7 +194,7 @@ defmodule Matara.Extensions do
   defp registrations_changed,
     do: Phoenix.PubSub.broadcast(Matara.PubSub, @registrations_topic, :extension_registrations)
 
-  defp faults_topic(hub), do: "extensions:faults:#{inspect(hub)}"
+  defp faults_topic(connection_manager), do: "extensions:faults:#{inspect(connection_manager)}"
 
   defp decrypt_key(ciphertext) do
     case Encryption.decrypt(ciphertext, @salt) do

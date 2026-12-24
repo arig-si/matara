@@ -1,4 +1,4 @@
-defmodule Matara.Extensions.Hub do
+defmodule Matara.Extensions.ConnectionManager do
   @moduledoc "Keeps one connection with each registered Extension and writes down whether they are healthy."
   use GenServer
 
@@ -136,7 +136,7 @@ defmodule Matara.Extensions.Hub do
        identifier: identifier,
        websocket_url: target.websocket_url,
        key: target.key,
-       hub: state.name,
+       connection_manager: state.name,
        handlers: state.handlers,
        crashes: Map.get(state.crashes, identifier, 0),
        timings: state.timings}
