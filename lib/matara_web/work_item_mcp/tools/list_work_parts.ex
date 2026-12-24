@@ -5,6 +5,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.ListWorkParts do
 
   import MataraWeb.WorkItemMcp.ToolResponse, only: [reply: 2]
 
+  alias Matara.Planning
   alias MataraWeb.WorkItemMcp.WorkParts
 
   schema do
@@ -12,5 +13,10 @@ defmodule MataraWeb.WorkItemMcp.Tools.ListWorkParts do
   end
 
   @impl true
-  def execute(_params, frame), do: reply(frame, &WorkParts.list/1)
+  def execute(_params, frame) do
+    reply(frame, fn scope ->
+      with {:ok, work_parts} <- Planning.list_work_parts(scope, scope.subject_id),
+           do: {:ok, WorkParts.render(work_parts)}
+    end)
+  end
 end

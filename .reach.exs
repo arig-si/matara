@@ -180,7 +180,6 @@
       "Matara.Work.Codec",
       "Matara.Work.WorkItemState",
       "Matara.Work.WorkItemAllocation",
-      "Matara.Work.WorkPartState",
       "Matara.Work.InboxMessages",
       "Matara.Work.Policy",
       "Matara.Work.Text",
@@ -207,8 +206,6 @@
       "Matara.OpenApiSchema.WorkOrderHistoryEntryResponse",
       "Matara.OpenApiSchema.BlockerRequest",
       "Matara.OpenApiSchema.BlockerResponse",
-      "Matara.OpenApiSchema.WorkPartRequest",
-      "Matara.OpenApiSchema.WorkPartResponse",
       "Matara.OpenApiSchema.WorkItemAllocationRequest",
       "Matara.OpenApiSchema.WorkItemAllocationResponse"
     ],
@@ -221,6 +218,12 @@
       "Matara.Work.Partition",
       "Matara.Work.AttachmentInput"
     ],
+    planning_domain: [
+      "Matara.Planning.WorkPart",
+      "Matara.OpenApiSchema.WorkPartRequest",
+      "Matara.OpenApiSchema.WorkPartResponse"
+    ],
+    planning_app: ["Matara.Planning"],
     runtime_domain: [
       "Matara.Runtime.ApprovalRequest",
       "Matara.OpenApiSchema.ApprovalRequestRequest",
@@ -375,6 +378,14 @@
         :revisions_app,
         :work_domain
       ],
+      planning_domain: [:shared_domain],
+      planning_app: [
+        :shared_domain,
+        :infrastructure,
+        :access_domain,
+        :work_app,
+        :planning_domain
+      ],
       runtime_domain: [:event_sourcing, :shared_domain, :access_domain],
       runtime_app: [
         :event_sourcing,
@@ -431,6 +442,7 @@
         :workbench_providers_app,
         :revisions_app,
         :work_app,
+        :planning_app,
         :runtime_domain,
         :runtime_app
       ],
@@ -453,6 +465,8 @@
         :revisions_app,
         :work_domain,
         :work_app,
+        :planning_domain,
+        :planning_app,
         :runtime_domain,
         :runtime_app,
         :execution_app,
@@ -537,10 +551,10 @@
          "Matara.Work.Codec",
          "Matara.Work.WorkItemState",
          "Matara.Work.WorkItemAllocation",
-         "Matara.Work.WorkPartState",
          "Matara.Work.InboxMessages",
          "Matara.Work.Policy",
          "Matara.Work.Text",
+         "Matara.Planning.WorkPart",
          "Matara.Runtime.ApprovalRequest",
          "Matara.OpenApiSchema.ApprovalRequestRequest",
          "Matara.OpenApiSchema.ApprovalRequestResponse",
@@ -568,6 +582,7 @@
          "Matara.Revisions.*.*",
          "Matara.Repositories.*.*",
          "Matara.Work.*.*",
+         "Matara.Planning.*.*",
          "Matara.Runtime.*.*",
          "Matara.Execution.*.*"
        ]},
@@ -578,6 +593,7 @@
          "Matara.Floors.*.*",
          "Matara.WorkbenchProviders.*.*"
        ]},
+      {["Matara.Planning", "Matara.Planning.*"], ["Matara.Work.*.*"]},
       {["Matara.Runtime", "Matara.Runtime.*"],
        [
          "Matara.Work.*.*",

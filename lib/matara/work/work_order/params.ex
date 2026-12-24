@@ -6,7 +6,6 @@ defmodule Matara.Work.WorkOrder.Params do
 
   alias Matara.Ids
   alias Matara.Input
-  alias Matara.Work.WorkPartState
 
   @submit_work_order %{
     floor_id: :any,
@@ -152,41 +151,6 @@ defmodule Matara.Work.WorkOrder.Params do
       if id == :error, do: [id: "must be a Blocker id"], else: []
     end)
     |> apply_action(:raise_blocker)
-  end
-
-  @work_part %{
-    key: :string,
-    title: :string,
-    state: Ecto.ParameterizedType.init(Ecto.Enum, values: WorkPartState.values()),
-    depends_on: {:array, :string}
-  }
-  @work_parts_limit 100
-
-  def upsert_work_parts(%{"parts" => parts})
-      when is_list(parts) and length(parts) <= @work_parts_limit do
-    changesets = Enum.map(parts, &work_part/1)
-
-    errors =
-      for {changeset, index} <- Enum.with_index(changesets),
-          {field, {message, opts}} <- changeset.errors,
-          do: {:parts, {message, Keyword.put(opts, :path, "parts[#{index}].#{field}")}}
-
-    if errors == [],
-      do: {:ok, Enum.map(changesets, &apply_changes/1)},
-      else: {:error, %{change({%{}, %{}}) | errors: errors, valid?: false}}
-  end
-
-  def upsert_work_parts(_attrs),
-    do: Input.invalid_input(:parts, "must be an array of at most #{@work_parts_limit} parts")
-
-  defp work_part(attrs) when not is_map(attrs), do: work_part(%{})
-
-  defp work_part(attrs) do
-    {%{}, @work_part}
-    |> cast(attrs, Map.keys(@work_part), empty_values: [])
-    |> validate_required([:key])
-    |> validate(:key, 64, :nonempty_string)
-    |> validate(:title, 1_000, :nonempty_string)
   end
 
   @ask %{id: :string, text: :string, wait: :boolean, regarding_id: :string}

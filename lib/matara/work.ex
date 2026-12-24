@@ -63,6 +63,7 @@ defmodule Matara.Work do
   defdelegate list_addressed_open_asks(scope, work_order_id, page), to: UseCases.Asks
   defdelegate ask_recipient_name(ask), to: UseCases.Asks
   defdelegate ask_addressed_to?(ask, scope), to: Policy
+  defdelegate worker?(item, scope), to: Policy
 
   defdelegate submit_work_order(scope, attrs, opts \\ []), to: UseCases.WorkOrders
 
@@ -84,10 +85,6 @@ defmodule Matara.Work do
   defdelegate change_budget(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate act(scope, work_item_id, action, attrs), to: UseCases.WorkItems
   defdelegate acted_work_item(work_item_id), to: UseCases.WorkItems
-
-  defdelegate upsert_work_parts(scope, work_item_id, attrs), to: UseCases.WorkParts
-  defdelegate list_work_parts(scope, work_item_id), to: UseCases.WorkParts
-  defdelegate await_work_parts(work_order_id, version), to: UseCases.Subscriptions
 
   defdelegate list_unread_entries(scope, work_item_id), to: UseCases.Inbox
   defdelegate mark_entries_read(scope, work_item_id, position), to: UseCases.Inbox

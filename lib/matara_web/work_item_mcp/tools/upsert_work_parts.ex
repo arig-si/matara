@@ -5,7 +5,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.UpsertWorkParts do
 
   import MataraWeb.WorkItemMcp.ToolResponse, only: [reply: 2]
 
-  alias Matara.Work
+  alias Matara.Planning
   alias MataraWeb.WorkItemMcp.Arguments
   alias MataraWeb.WorkItemMcp.WorkParts
 
@@ -34,10 +34,9 @@ defmodule MataraWeb.WorkItemMcp.Tools.UpsertWorkParts do
   @impl true
   def execute(params, frame) do
     reply(frame, fn scope ->
-      with {:ok, work_order, version} <-
-             Work.upsert_work_parts(scope, scope.subject_id, Arguments.to_attrs(params)),
-           :ok <- Work.await_work_parts(work_order.id, version),
-           do: WorkParts.list(scope)
+      with {:ok, work_parts} <-
+             Planning.upsert_work_parts(scope, scope.subject_id, Arguments.to_attrs(params)),
+           do: {:ok, WorkParts.render(work_parts)}
     end)
   end
 end

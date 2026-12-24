@@ -23,8 +23,6 @@ defmodule Matara.Work.WorkOrderTest do
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
-  alias Matara.Work.Events.WorkPartCreated
-  alias Matara.Work.Events.WorkPartUpdated
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Ask
   alias Matara.Work.WorkOrder.WorkItem
@@ -129,16 +127,6 @@ defmodule Matara.Work.WorkOrderTest do
       )
 
   defp return_params(ctx), do: %{work_item_id: ctx.root, result: "Delivered at home"}
-
-  defp upsert_params(ctx, parts),
-    do: %{work_item_id: ctx.root, parts: parts, at: DateTime.utc_now()}
-
-  defp upsert(ctx, work_order, parts),
-    do: act(work_order, :upsert_work_parts, upsert_params(ctx, parts))
-
-  defp upsert!(ctx, work_order, parts),
-    do: act!(work_order, :upsert_work_parts, upsert_params(ctx, parts))
-
   defp accept_params(ctx), do: %{work_item_id: ctx.root, accepted_by_user_id: ctx.user_id}
 
   defp reject_params(ctx),
@@ -711,138 +699,6 @@ defmodule Matara.Work.WorkOrderTest do
 
       assert %WorkItem{state: :in_review, returned_attempt: 1} =
                item(work_order, ctx)
-    end
-
-    test "is refused until every Work Part is done or cancelled", ctx do
-      work_order =
-        upsert!(ctx, commit(ctx), [
-          %{key: "core", title: "Prove the core idea", state: :started},
-          %{key: "build", title: "Build on it"},
-          %{key: "docs", title: "Document it"}
-        ])
-
-      assert {:error, {:rule, "Work Parts core, build and docs are not done or cancelled." <> _}} =
-               act(work_order, :return_work_item, return_params(ctx))
-
-      work_order =
-        upsert!(ctx, work_order, [
-          %{key: "core", state: :done},
-          %{key: "build", state: :cancelled},
-          %{key: "docs", state: :done}
-        ])
-
-      assert {:ok, [%WorkItemReturned{}], _} =
-               act(work_order, :return_work_item, return_params(ctx))
-    end
-  end
-
-  describe "upsert_work_parts/2" do
-    test "creates the parts of a new key as planned, in the order given", ctx do
-      %{root: root, work_order: %{id: work_order_id}} = ctx
-      at = ~U[2026-12-24 10:00:00.000000Z]
-
-      parts = [
-        %{key: "build", title: "Build on it", depends_on: ["core"]},
-        %{key: "core", title: "Prove the core idea"}
-      ]
-
-      assert {:ok,
-              [
-                %WorkPartCreated{
-                  work_item_id: ^root,
-                  work_order_id: ^work_order_id,
-                  key: "build",
-                  title: "Build on it",
-                  depends_on: ["core"],
-                  position: 0,
-                  created_at: ^at
-                },
-                %WorkPartCreated{key: "core", depends_on: [], position: 1}
-              ], work_order} =
-               act(ctx.work_order, :upsert_work_parts, %{upsert_params(ctx, parts) | at: at})
-
-      assert [%{key: "build", state: :planned}, %{key: "core", state: :planned}] =
-               work_order.work_parts[root]
-    end
-
-    test "marks a new part that comes with a state", ctx do
-      assert {:ok,
-              [
-                %WorkPartCreated{key: "core"},
-                %WorkPartUpdated{key: "core", state: :started, title: nil, depends_on: nil}
-              ], _} =
-               upsert(ctx, ctx.work_order, [%{key: "core", title: "Core", state: :started}])
-    end
-
-    test "records only what changed, and nothing when nothing did", ctx do
-      work_order =
-        upsert!(ctx, ctx.work_order, [
-          %{key: "core", title: "Core"},
-          %{key: "build", title: "Build", depends_on: ["core"]}
-        ])
-
-      at = ~U[2026-12-24 11:00:00.000000Z]
-      parts = [%{key: "core", title: "Core", state: :done}, %{key: "build", title: "Build"}]
-
-      assert {:ok,
-              [
-                %WorkPartUpdated{
-                  key: "core",
-                  state: :done,
-                  title: nil,
-                  depends_on: nil,
-                  updated_at: ^at
-                }
-              ], work_order} =
-               act(work_order, :upsert_work_parts, %{upsert_params(ctx, parts) | at: at})
-
-      assert {:ok, [%WorkPartUpdated{key: "build", depends_on: []}], _} =
-               upsert(ctx, work_order, [%{key: "build", depends_on: []}])
-    end
-
-    test "changes a part from any state to any other", ctx do
-      states = [:started, :done, :planned, :cancelled, :started]
-      work_order = upsert!(ctx, ctx.work_order, [%{key: "core", title: "Core"}])
-
-      for state <- states, reduce: work_order do
-        work_order ->
-          work_order = upsert!(ctx, work_order, [%{key: "core", state: state}])
-          assert [%{state: ^state}] = work_order.work_parts[ctx.root]
-          work_order
-      end
-    end
-
-    test "refuses a new key without a title", ctx do
-      assert {:error, {:rule, "Work Part core is new, so it needs a title."}} =
-               upsert(ctx, ctx.work_order, [%{key: "core", state: :done}])
-    end
-
-    test "refuses dependencies on an unknown key or in a loop", ctx do
-      work_order =
-        upsert!(ctx, ctx.work_order, [
-          %{key: "core", title: "Core"},
-          %{key: "build", title: "Build", depends_on: ["core"]}
-        ])
-
-      for key <- ["docs", "build"] do
-        assert {:error, {:rule, _}} =
-                 upsert(ctx, work_order, [%{key: "core", depends_on: [key]}])
-      end
-    end
-
-    test "is allowed only in handoff, pushed back or in work", ctx do
-      parts = [%{key: "core", title: "Core"}]
-
-      for state <- [:in_handoff, :pushed_back, :in_work],
-          do:
-            assert({:ok, [_], _} = upsert(ctx, put_state(ctx.work_order, ctx.root, state), parts))
-
-      for state <- [:paused, :in_review, :accepted, :cancelled],
-          do:
-            assert(
-              {:error, {:rule, _}} =
-                upsert(ctx, put_state(ctx.work_order, ctx.root, state), parts)
-            )
     end
   end
 

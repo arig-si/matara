@@ -23,8 +23,6 @@ defmodule Matara.Work.Codec do
   alias Matara.Work.Events.WorkItemWorkerAssigned
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
-  alias Matara.Work.Events.WorkPartCreated
-  alias Matara.Work.Events.WorkPartUpdated
 
   @modules %{
     "work_order.created" => WorkOrderCreated,
@@ -46,9 +44,7 @@ defmodule Matara.Work.Codec do
     "ask.answered" => AskAnswered,
     "ask.closed" => AskClosed,
     "blocker.raised" => BlockerRaised,
-    "blocker.cleared" => BlockerCleared,
-    "work_part.created" => WorkPartCreated,
-    "work_part.updated" => WorkPartUpdated
+    "blocker.cleared" => BlockerCleared
   }
   @types Map.new(@modules, fn {type, module} -> {module, type} end)
 

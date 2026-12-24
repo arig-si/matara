@@ -25,10 +25,5 @@ A request assigned to a *Supplier* within a *Work Order*.
 **Work Order**:
 A tree of *Work Items* pinned to one *Revision*.
 
-**Work Part**:
-A step a *Worker* plans toward the result of its *Work Item*. It may depend on other *Work Parts* of that *Work Item*.
-It starts in state "planned", and its *Worker* can mark it started, done or cancelled.
-A *Work Item* marks the *Work Part* it contributes to.
-
 **Worker**:
 The one assigned to work on a *Work Item* for its *Supplier*. A *Work Item* has at most one at a time, and a new assignment replaces the previous one.

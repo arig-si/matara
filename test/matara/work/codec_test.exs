@@ -23,8 +23,6 @@ defmodule Matara.Work.CodecTest do
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
-  alias Matara.Work.Events.WorkPartCreated
-  alias Matara.Work.Events.WorkPartUpdated
 
   defp stored(%EventData{event_type: type, data: data}),
     do: %RecordedEvent{event_type: type, data: data |> Jason.encode!() |> Jason.decode!()}
@@ -230,30 +228,6 @@ defmodule Matara.Work.CodecTest do
        }},
       {"ask.closed", %AskClosed{reason: :accepted}},
       {"ask.closed", %AskClosed{reason: :cancelled}}
-    ]
-
-    for {type, event} <- events do
-      event = struct!(event, ids)
-      assert %EventData{event_type: ^type} = data = Codec.encode(event)
-      assert Codec.decode(stored(data)) == event
-    end
-  end
-
-  test "stores the Work Part events under their types and loads them back" do
-    ids = %{work_order_id: Ids.new_work_order_id(), work_item_id: Ids.new_work_item_id()}
-    at = ~U[2026-12-24 10:00:00.000000Z]
-
-    events = [
-      {"work_part.created",
-       %WorkPartCreated{
-         key: "build",
-         title: "Build on it",
-         depends_on: ["core"],
-         position: 1,
-         created_at: at
-       }},
-      {"work_part.updated", %WorkPartUpdated{key: "build", state: :done, updated_at: at}},
-      {"work_part.updated", %WorkPartUpdated{key: "build", depends_on: [], updated_at: at}}
     ]
 
     for {type, event} <- events do

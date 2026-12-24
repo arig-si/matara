@@ -12,10 +12,12 @@
 - [Revisions](./lib/matara/revisions/GLOSSARY.md)
 - [Execution](./lib/matara/execution/GLOSSARY.md): places *Work Items* on *Workbenches* and drives their agents
 - [Work](./lib/matara/work/GLOSSARY.md): hands *Work Items* of a *Work Order* to *Workers* and follows them to the end
+- [Planning](./lib/matara/planning/GLOSSARY.md): keeps a *Worker*'s plan for its *Work Item*, as *Work Parts*
 - [Runtime](./lib/matara/runtime/GLOSSARY.md): keeps the *Runs*, *Approval Requests* and *Transcripts* recorded before Execution
 
 ## Relationships
 
+- **Work → Planning**: Planning asks Work who the *Worker* of a *Work Item* is and which state it is in, and a *Work Item* with a planned or started *Work Part* cannot be returned
 - **Work → Runtime**: the Runtime closes the *Approval Requests* of a *Work Item* that ended
 
 [`.reach.exs`](./.reach.exs) defines the architecture's layers and which may depend on which; `mix matara.arch.check` enforces it.

@@ -6,6 +6,7 @@ defmodule Matara.CrossContext do
   alias Matara.Floors
   alias Matara.Floors.Floor
   alias Matara.Input
+  alias Matara.Planning
   alias Matara.Repo
   alias Matara.Repositories
   alias Matara.Revisions
@@ -205,10 +206,16 @@ defmodule Matara.CrossContext do
   end
 
   def act_on_item(scope, item_id, action, attrs) do
-    with {:ok, work_order, version} <- Work.act(scope, item_id, action, attrs),
+    with :ok <- check_work_parts(scope, item_id, action),
+         {:ok, work_order, version} <- Work.act(scope, item_id, action, attrs),
          :ok <- Work.await_work_items(work_order.id, version),
          do: Work.acted_work_item(item_id)
   end
+
+  defp check_work_parts(scope, item_id, "return"),
+    do: Planning.check_work_parts_done_or_cancelled(scope, item_id)
+
+  defp check_work_parts(_scope, _item_id, _action), do: :ok
 
   def authenticate_token(raw) do
     with {:ok, token} <- Access.fetch_token_by_raw(raw), do: Accounts.authenticate_token(token)

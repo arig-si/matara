@@ -245,19 +245,5 @@ defmodule Matara.Work.UseCases.InboxTest do
       settle(ctx)
       refute_received {:work_item_ended, _}
     end
-
-    test "tells nothing when a Work Part of the Work Item is cancelled", ctx do
-      child = to_string(ctx.child)
-      :ok = Work.subscribe_work_item_ended(child)
-
-      {:ok, _, _version} =
-        Work.upsert_work_parts(ctx.packer, child, %{
-          "parts" => [%{"key" => "wrap", "title" => "Wrap it", "state" => "cancelled"}]
-        })
-
-      settle(ctx)
-      refute_received {:work_item_ended, _}
-      refute Work.work_item_ended?(Work.get_work_item!(ctx.packer, child))
-    end
   end
 end

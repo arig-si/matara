@@ -203,9 +203,6 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def check(item, :create_child),
     do: require_state(item, "create_work_item", [:in_handoff, :pushed_back, :in_work])
 
-  def check(item, :upsert_work_parts),
-    do: require_state(item, "upsert_work_parts", [:in_handoff, :pushed_back, :in_work])
-
   def check(item, action) when action in [:accept, :reject],
     do: require_state(item, action, [:in_review])
 

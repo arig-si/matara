@@ -14,7 +14,6 @@ defmodule Matara.WorkSubscribers do
       Projections.History.projection(),
       Projections.WorkItems.projection(),
       Projections.WorkOrders.projection(),
-      Projections.WorkParts.projection(),
       ApprovalClosing.event_handler()
     ]
   end
