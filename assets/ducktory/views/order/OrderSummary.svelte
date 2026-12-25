@@ -50,7 +50,7 @@
 
   interface Props {
     order: OrderSummaryProps
-    timeline: OrderTimelineProps | null
+    timeline: OrderTimelineProps
     outcome: OutcomeProps
     request: RequestProps
     item: WorkItemProps | null
@@ -66,7 +66,7 @@
 
   let { order, timeline, outcome, request, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem }: Props = $props()
 
-  const chart = $derived(timeline ? timelineChart(timeline, order.href, item?.id ?? null) : null)
+  const chart = $derived(timelineChart(timeline, order.href, item?.id ?? null))
 
   let reason = $state('')
   let budget = $state('')
@@ -119,19 +119,16 @@
 
   <Request {request} />
 
-  {#if chart}
-    <Card title="Timeline" class="min-w-0 gap-medium p-3 sm:p-6">
-      <Gantt
-        label="Timeline of this Work Order"
-        {...chart}
-        segmentLabels={{ 'on-hold': 'Blocked' }}
-        slotMinutes={5}
-        slotWidth={100}
-        laneIcons={false}
-        cornerLabel="UTC"
-      />
-    </Card>
-  {/if}
+  <Card title="Timeline" class="min-w-0 gap-medium p-3 sm:p-6">
+    <Gantt
+      label="Timeline of this Work Order"
+      {...chart}
+      slotMinutes={5}
+      slotWidth={100}
+      laneIcons={false}
+      cornerLabel="UTC"
+    />
+  </Card>
 </Page>
 
 <WorkItemDrawer {item} onClose={onCloseItem} />

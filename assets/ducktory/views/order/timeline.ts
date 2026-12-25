@@ -1,30 +1,18 @@
 import { patch } from '../shared/links'
-import type { GanttGap, GanttLane, GanttSegment, GanttSegmentKind, GanttTask } from '../../design-system'
-
-interface Interval {
-  from: number
-  to: number | null
-}
+import type { GanttGap, GanttLane, GanttTask } from '../../design-system'
 
 export interface TimelineItem {
   id: string
+  parentId: string | null
   title: string
   station: string | null
-  root: boolean
-  blocked: boolean
-  startedAt: number
+  createdAt: number
   endedAt: number | null
-  pausedAt: number | null
-  blockedAt: number | null
-  inWork: Interval[] | null
-  working: Interval[]
-  blocks: Interval[]
+  turns: { from: number; to: number | null }[]
 }
 
 export interface OrderTimelineProps {
-  startedAt: number
   now: number | null
-  rootStates: (Interval & { state: string })[]
   items: TimelineItem[]
 }
 
@@ -34,94 +22,50 @@ const SHORTEST_GAP = 10 * 60_000
 
 const at = (ms: number) => new Date(ms).toISOString().slice(0, -1)
 
-const until = (intervals: Interval[], end: number): Span[] => intervals.map(({ from, to }) => [from, to ?? end])
+const turnSpans = (item: TimelineItem, end: number): Span[] =>
+  item.turns.filter(({ from }) => from < end).map(({ from, to }) => [from, Math.min(to ?? end, end)])
 
-function workSpans(item: TimelineItem, end: number): Span[] {
-  const working = until(item.working, end)
-  if (!item.inWork) return working
-  const inWork = until(item.inWork, end)
-  return working.flatMap(([from, to]) =>
-    inWork
-      .map(([start, stop]): Span => [Math.max(from, start), Math.min(to, stop)])
-      .filter(([start, stop]) => stop > start),
-  )
-}
-
-function spansOf(item: TimelineItem, end: number): Record<GanttSegmentKind, Span[]> {
-  return {
-    working: workSpans(item, end),
-    'on-hold': until(item.blocks, end),
-  }
-}
-
-function merged(spans: Span[]): Span[] {
-  const result: Span[] = []
-  for (const [from, to] of [...spans].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
-    const last = result.at(-1)
-    if (last && from <= last[1]) last[1] = Math.max(last[1], to)
-    else result.push([from, to])
-  }
-  return result
-}
-
-function reasonAt(rootStates: OrderTimelineProps['rootStates'], time: number): string {
-  const state = rootStates.find((s) => s.from <= time && time <= (s.to ?? time))?.state
-  if (state === 'in_handoff') return 'waiting for the Floor to commit'
-  if (state === 'paused') return 'paused, out of budget'
-  if (state === 'in_review') return 'delivered, waiting for you'
-  return 'nothing running'
-}
-
-function idleGaps(timeline: OrderTimelineProps, active: Span[], end: number): GanttGap[] {
-  if (!active.length) return []
-  const edges = [timeline.startedAt, ...merged(active).flat(), end]
+function idleGaps(turns: Span[], start: number, end: number): GanttGap[] {
   const gaps: GanttGap[] = []
-  for (let i = 0; i + 1 < edges.length; i += 2) {
-    const [from, to] = [edges[i], edges[i + 1]]
-    if (to - from >= SHORTEST_GAP) gaps.push({ start: at(from), end: at(to), reason: reasonAt(timeline.rootStates, (from + to) / 2) })
+  let idleFrom = start
+  for (const [from, to] of [...turns.sort((a, b) => a[0] - b[0]), [end, end]]) {
+    if (from - idleFrom >= SHORTEST_GAP) gaps.push({ start: at(idleFrom), end: at(from), reason: '' })
+    idleFrom = Math.max(idleFrom, to)
   }
   return gaps
 }
 
-export function timelineChart(timeline: OrderTimelineProps, orderHref: string, selectedId: string | null = null) {
-  const last = Math.max(
-    timeline.startedAt,
-    ...timeline.items.flatMap((item) => [item.endedAt, ...item.working.map((w) => w.to)].map((t) => t ?? 0)),
-  )
-  const end = timeline.now === null ? last : Math.max(timeline.now, last)
+export function timelineChart({ now, items }: OrderTimelineProps, orderHref: string, selectedId: string | null = null) {
+  const start = Math.min(...items.map((item) => item.createdAt))
+  const end = now ?? Math.max(...items.map((item) => item.endedAt ?? item.createdAt))
+  const turns = new Map(items.map((item) => [item.id, turnSpans(item, item.endedAt ?? end)]))
 
-  const lanes: GanttLane[] = []
-  const tasks: GanttTask[] = []
-  const active: Span[] = []
+  const lanesUnder = (parentId: string | null): GanttLane[] =>
+    items
+      .filter((item) => item.parentId === parentId)
+      .map((item) => ({
+        id: item.id,
+        name: item.title,
+        detail: item.station ?? undefined,
+        link: patch(`${orderHref}?item=${item.id}`, selectedId ? 'replace' : 'push'),
+        selected: item.id === selectedId,
+        rows: lanesUnder(item.id),
+      }))
 
-  for (const item of timeline.items) {
-    const name = item.root ? (item.station ?? item.title) : item.title
-    lanes.push({
-      id: item.id,
-      name,
-      detail: item.root ? undefined : (item.station ?? undefined),
-      mark: item.blocked ? 'Blocked' : undefined,
-      link: patch(`${orderHref}?item=${item.id}`, selectedId ? 'replace' : 'push'),
-      selected: item.id === selectedId,
-    })
+  const tasks: GanttTask[] = items.map((item) => ({
+    id: item.id,
+    laneId: item.id,
+    name: item.title,
+    start: at(item.createdAt),
+    end: at(item.endedAt ?? end),
+    status: item.endedAt === null ? 'doing' : 'done',
+    segments: turns.get(item.id)!.map(([from, to]) => ({ kind: 'working', start: at(from), end: at(to) })),
+  }))
 
-    const spans = spansOf(item, end)
-    const own = Object.values(spans).flat()
-    active.push(...own)
-
-    const shown = spans.working.length > 0 || item.endedAt !== null
-    if (!shown && !own.length) continue
-
-    const segments: GanttSegment[] = (Object.keys(spans) as GanttSegmentKind[]).flatMap((kind) =>
-      spans[kind].map(([from, to]) => ({ kind, start: at(from), end: at(to) })),
-    )
-    const start = shown ? item.startedAt : Math.min(...own.map(([from]) => from))
-    const stop = shown
-      ? (item.endedAt ?? item.pausedAt ?? item.blockedAt ?? end)
-      : Math.max(...own.map(([, to]) => to))
-
-    tasks.push({ id: item.id, laneId: item.id, name, start: at(start), end: at(stop), segments })
+  return {
+    lanes: lanesUnder(null),
+    tasks,
+    gaps: idleGaps([...turns.values()].flat(), start, end),
+    now: now === null ? undefined : at(now),
   }
-
-  return { lanes, tasks, gaps: idleGaps(timeline, active, end), now: timeline.now === null ? undefined : at(timeline.now) }
 }

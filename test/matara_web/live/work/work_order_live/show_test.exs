@@ -6,7 +6,9 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   import Phoenix.LiveViewTest
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Repo
+  alias Matara.Timesheets
   alias Matara.Work
   alias Matara.Work.Views
 
@@ -60,62 +62,79 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   end
 
   describe "the timeline" do
-    test "is left out until something ran", ctx do
-      assert props(open(ctx))["timeline"] == nil
-    end
-
-    test "follows the Work Order live", ctx do
-      view = open(ctx)
+    test "shows from the first Work Item, before it has a Timesheet", ctx do
       root_id = ctx.order.root_item_id
-
-      commit(ctx.runner, root_id)
-      work(ctx, ctx.runner, root_id)
-      settle(ctx)
 
       assert %{
                "now" => now,
-               "rootStates" => [%{"state" => "in_handoff"}, %{"state" => "in_work", "to" => nil}],
-               "items" => [%{"root" => true, "working" => [_], "inWork" => [_], "blocks" => []}]
-             } = timeline(view)
+               "items" => [
+                 %{
+                   "id" => ^root_id,
+                   "parentId" => nil,
+                   "title" => "Ship the page",
+                   "station" => "builder",
+                   "createdAt" => created_at,
+                   "endedAt" => nil,
+                   "turns" => []
+                 }
+               ]
+             } = timeline(open(ctx))
 
-      assert is_integer(now)
+      assert created_at <= now
+    end
 
-      child = child(ctx.runner, root_id)
-      child_runner = runner(ctx, child.id)
-      commit(child_runner, child.id)
-      work(ctx, child_runner, child.id)
+    test "follows the Work Items live", ctx do
+      root_id = ctx.order.root_item_id
+      commit(ctx.runner, root_id)
+      view = open(ctx)
 
-      blocker_fixture(child.id)
+      child_id = child(ctx.runner, root_id).id
       settle(ctx)
 
-      assert %{"items" => [%{"id" => ^root_id}, item]} = timeline(view)
-
-      assert %{
-               "title" => "Check it",
-               "station" => "tester",
-               "root" => false,
-               "blocked" => true,
-               "blocks" => [%{"to" => nil}],
-               "blockedAt" => blocked_at
-             } = item
-
-      assert is_integer(blocked_at)
+      assert [%{"id" => ^root_id}, %{"id" => ^child_id, "parentId" => ^root_id}] =
+               timeline(view)["items"]
 
       {:ok, _} = act(ctx.customer, root_id, "cancel", %{})
       settle(ctx)
 
-      assert %{"now" => nil, "items" => [%{"endedAt" => ended_at} | _]} = timeline(view)
-      assert is_integer(ended_at)
+      assert %{"now" => nil, "items" => [%{"endedAt" => root}, %{"endedAt" => child}]} =
+               timeline(view)
+
+      assert is_integer(root) and is_integer(child)
     end
 
-    test "says when a paused item was paused", ctx do
-      commit(ctx.runner, ctx.order.root_item_id)
-      work(ctx, ctx.runner, ctx.order.root_item_id)
-      spend(ctx.runner, ctx.order.root_item_id, 1_010_000_000)
+    test "follows the Timesheets live", ctx do
+      settle(ctx)
+      timesheet = timesheet(ctx)
+      :ok = Timesheets.turn_started(Scope.system(), timesheet, ~U[2026-12-24 10:00:00.000000Z])
+      view = open(ctx)
 
-      assert %{"items" => [%{"pausedAt" => paused_at}]} = timeline(open(ctx))
+      first = DateTime.to_unix(~U[2026-12-24 10:00:00Z], :millisecond)
+      assert turns(view) == [%{"from" => first, "to" => nil}]
 
-      assert is_integer(paused_at)
+      :ok = Timesheets.turn_ended(Scope.system(), timesheet, ~U[2026-12-24 10:01:00.000000Z])
+
+      :ok =
+        Timesheets.workbench_wait_started(
+          Scope.system(),
+          timesheet,
+          "full",
+          ~U[2026-12-24 10:01:00.000000Z]
+        )
+
+      :ok = Timesheets.turn_started(Scope.system(), timesheet, ~U[2026-12-24 10:02:00.000000Z])
+
+      assert turns(view) == [
+               %{"from" => first, "to" => first + 60_000},
+               %{"from" => first + 120_000, "to" => nil}
+             ]
+    end
+
+    test "shows a Timesheet created while the page is open", ctx do
+      view = open(ctx)
+      :ok = Timesheets.turn_started(Scope.system(), timesheet(ctx), DateTime.utc_now())
+
+      assert [%{"to" => nil}] = turns(view)
     end
   end
 
@@ -507,6 +526,16 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   defp order(view), do: props(view)["order"]
 
   defp timeline(view), do: props(view)["timeline"]
+
+  defp turns(view) do
+    assert %{"items" => [%{"turns" => turns}]} = timeline(view)
+    turns
+  end
+
+  defp timesheet(ctx) do
+    {:ok, timesheet} = Timesheets.create_timesheet(Scope.system(), root(ctx))
+    timesheet
+  end
 
   defp item(view), do: props(view)["item"]
 
