@@ -96,6 +96,7 @@ Version 1 defines these methods:
 | [`workbench/prepare`](#workbenchprepare) | request, an Extension Hook | Matara |
 | [`workbench/exec`](#workbenchexec) | request | Extension |
 | [`file/write`](#filewrite) | request | Extension |
+| [`image/generate`](#imagegenerate) | request | Matara |
 | [`workbench/destroyed`](#workbenchdestroyed) | notification, an Extension Event | Matara |
 | [`timer/create`](#timercreate) | request | Extension |
 | [`timer/fired`](#timerfired) | request | Matara |
@@ -111,7 +112,7 @@ Version 1 defines these methods:
 | --- | --- |
 | Direction | Matara to Extension, first message on the connection |
 | Params | `protocolVersion`: integer; `extension.identifier`: string |
-| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui` and `routes` |
+| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui`, `routes` and `models` |
 | Errors | "Unsupported protocol version" |
 
 Matara sends `initialize` on every connection.
@@ -136,6 +137,7 @@ The Extension says what it wants in its answer:
 | `events` | The Extension Events this Extension wants to be told. May be empty or left out. |
 | `dependsOn` | Identifiers of Extensions whose answer to an Extension Hook must come before this one is called. May be empty or left out. |
 | `routes` | What Matara should know about some of the [Extension Routes](#extension-routes), see [Public routes](#public-routes). May be empty or left out. |
+| `models` | The [models](#models) this Extension offers to agents. May be empty or left out. |
 | `ui.settings` | The [path](#paths) from which Matara fetches the Extension's Settings card. There is no card when left out. |
 
 The Extension Hook Matara knows is [`workbench/prepare`](#workbenchprepare) and the Extension Event is [`workbench/destroyed`](#workbenchdestroyed).
@@ -152,6 +154,25 @@ Rules for `dependsOn`:
 - It covers every Extension Hook of the Extension.
 - Extensions with no dependency between them are ordered by their identifiers.
 - A dependency that is not registered on the instance, one that is disabled, or one that closes a cycle, is a fault. Matara keeps the connection.
+
+#### Models
+
+A model makes something for agents. An Extension declares each one it offers in `initialize`:
+
+```json
+"models":[
+  {"name":"grok-imagine-image-2.0","output":"image",
+   "parameters":{"aspectRatio":["1:1","16:9","9:16"],"resolution":["1K","2K"]}}]
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The name an agent asks for it by. |
+| `output` | What it makes: `image`. Matara ignores a model with another `output`. |
+| `parameters` | The values it takes for each option of [`image/generate`](#imagegenerate), each a list of strings. An option it does not take is left out. May be left out. |
+
+While a connected Extension declares an image model, every agent has the tool `generate_image`, whose description lists the image models and their `parameters`.
+When an agent names no model, Matara takes the first.
 
 ### `workbench/prepare`
 
@@ -251,6 +272,41 @@ Rules:
 - `from` must be reachable from the machine the provider runs on.
 - The rules of [`workbench/exec`](#workbenchexec) for which Workbenches it is allowed hold here too.
 - "Transfer failed" carries a string in `data` that says why.
+
+### `image/generate`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `workbenchId`, `model`, `prompt`, `path`: string; `aspectRatio`, `resolution`: string, optional |
+| Result | `path`, `mediaType`: string; `warnings`: list of strings |
+| Errors | Any; its `message` is shown to the agent |
+
+An agent asks for an image.
+Matara sends it to the Extension that declared the [model](#models) and waits.
+The Extension makes the image, puts it into the Workbench with [`file/write`](#filewrite) and answers once it is there.
+
+```json
+{"jsonrpc":"2.0","id":41,"method":"image/generate","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "model":"grok-imagine-image-2.0",
+  "prompt":"A cat asleep on a windowsill",
+  "aspectRatio":"16:9",
+  "resolution":"1K",
+  "path":"images/cat"}}
+{"jsonrpc":"2.0","id":41,"result":{
+  "path":"images/cat.png","mediaType":"image/png","warnings":[]}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `aspectRatio`, `resolution` | What the agent asked for, passed on as written. It may be a value the model did not declare. Left out when the agent did not ask. |
+| `path` in the params | Where the image goes, without a file extension. |
+| `path` in the result | Where the image is: the requested path with the file extension of the image's format. |
+| `mediaType` | The image's media type. |
+| `warnings` | The options the model ignored. |
+
+Matara waits up to 10 minutes.
 
 ### `workbench/destroyed`
 
@@ -506,10 +562,10 @@ An Extension MAY serve HTTP next to its WebSocket, at the host and port of its `
 A signed-in user's browser reaches it through Matara, so the Extension needs no published port of its own.
 Only a signed-in user reaches a route, unless the Extension declares it [public](#public-routes).
 
-A `GET` or `HEAD` request for `/ext/<identifier>/<rest>` is sent to `<rest>`, and the query string, as a [path](#paths).
+A `GET`, `HEAD` or `POST` request for `/ext/<identifier>/<rest>` is sent to `<rest>`, and the query string, as a [path](#paths).
 A `HEAD` request is sent as `GET`.
-The Extension Routes are `GET` and `HEAD` only for now.
-Matara passes the status, headers and body of the answer back to the browser.
+Matara passes the body of a `POST` on, and the status, headers and body of the answer back, as they arrive and without reading them.
+Neither has a limit on its size or on the time it takes; Matara gives up after 5 minutes without a byte.
 It does not follow redirects; the browser gets them as they are.
 
 ### Public routes
@@ -562,6 +618,12 @@ Rules:
   On a [public route](#public-routes) a request without it comes from a visitor who is not signed in.
 - The Extension MUST NOT read the `Matara-*` headers under other spellings, such as with `_` for `-`.
 
+### Posts from another site
+
+Matara passes a signed-in user's `POST` on only when its `Origin` header names Matara's own address, so that no other site can send one in the user's name.
+A form on an Extension's page needs nothing for this, but the page MUST NOT set `Referrer-Policy: no-referrer`, with which a browser hides the origin.
+A `POST` from a visitor who is not signed in reaches [public routes](#public-routes) from anywhere; the Extension MUST check itself who sends it.
+
 ### Answers
 
 Matara removes `Set-Cookie` and hop-by-hop headers.
@@ -571,11 +633,12 @@ Matara answers itself:
 | Case | Answer |
 | --- | --- |
 | The user is not signed in, and the route is not public | Redirect to log-in |
-| Any other method than `GET` and `HEAD` | `405` |
+| Any other method than `GET`, `HEAD` and `POST` | `405` |
+| A signed-in user's `POST` that does not come from a page of this Matara | `403` |
 | No such Extension, or it is disabled | `404` |
 | The path has a `.` or `..` segment | `404` |
 | The Extension is not connected, or the request to it fails | `502` |
-| The Extension does not answer within 30 seconds | `504` |
+| The Extension sends nothing for 5 minutes before its answer starts | `504` |
 
 ## Keeping the connection open
 

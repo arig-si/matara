@@ -20,6 +20,12 @@ defmodule Matara.Extensions.Announcement do
       field :path, :string
       field :public, :boolean, default: false
     end
+
+    embeds_many :models, Model, primary_key: false do
+      field :name, :string
+      field :output, :string
+      field :parameters, {:map, {:array, :string}}, default: %{}
+    end
   end
 
   def parse(result, identifier) do
@@ -29,6 +35,7 @@ defmodule Matara.Extensions.Announcement do
     |> cast(Map.put(result, "depends_on", depends_on), [:hooks, :events, :depends_on])
     |> cast_embed(:ui, with: &cast(&1, &2, [:settings]))
     |> cast_embed(:routes, with: &route_changeset/2)
+    |> cast_embed(:models, with: &model_changeset/2)
     |> validate_required([:hooks, :events, :depends_on])
     |> apply_action(:initialize)
     |> case do
@@ -55,5 +62,11 @@ defmodule Matara.Extensions.Announcement do
     |> cast(attrs, [:path, :public])
     |> validate_required([:path, :public])
     |> validate_format(:path, ~r{\A/[^*]*\*?\z})
+  end
+
+  defp model_changeset(model, attrs) do
+    model
+    |> cast(attrs, [:name, :output, :parameters])
+    |> validate_required([:name, :output, :parameters])
   end
 end
