@@ -20,6 +20,7 @@ defmodule Matara.Extensions.Announcement do
     embeds_many :routes, Route, primary_key: false do
       field :path, :string
       field :public, :boolean, default: false
+      field :methods, {:array, :string}, default: ["GET"]
     end
   end
 
@@ -41,8 +42,8 @@ defmodule Matara.Extensions.Announcement do
     end
   end
 
-  def public_route?(%__MODULE__{routes: routes}, path),
-    do: Enum.any?(routes, &(&1.public and covers?(&1.path, path)))
+  def route(%__MODULE__{routes: routes}, path),
+    do: Enum.find(routes, %__MODULE__.Route{}, &covers?(&1.path, path))
 
   defp covers?(route, path) do
     case String.split(route, "*") do
@@ -53,8 +54,9 @@ defmodule Matara.Extensions.Announcement do
 
   defp route_changeset(route, attrs) do
     route
-    |> cast(attrs, [:path, :public])
+    |> cast(attrs, [:path, :public, :methods])
     |> validate_required([:path, :public])
+    |> validate_subset(:methods, ["GET", "POST"])
     |> validate_format(:path, ~r{\A/[^*]*\*?\z})
   end
 end

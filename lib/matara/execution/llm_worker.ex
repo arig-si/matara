@@ -8,6 +8,7 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.AgentEffects
   alias Matara.Execution.Backoff
   alias Matara.Execution.Blockers
+  alias Matara.Execution.Inference
   alias Matara.Execution.Prompts
   alias Matara.Execution.ProviderReplies
   alias Matara.Execution.RetransmissionBuffer
@@ -61,6 +62,7 @@ defmodule Matara.Execution.LlmWorker do
       :restart,
       :request_started,
       :turn_span,
+      :inference,
       :agent_started_at,
       steps: [],
       delay: 0,
@@ -410,6 +412,20 @@ defmodule Matara.Execution.LlmWorker do
     issue(data, :prepare, fn -> {:ok, task.ref} end)
   end
 
+  defp go(:starting_agent, %Data{inference: nil, settings: %{"inference" => identifier}} = data) do
+    %{tasks: tasks, extensions: connection_manager, timings: timings} = data.options
+    params = %{workItemId: data.work_item_id, model: data.settings["model"]}
+
+    issue(data, :inference, fn ->
+      task =
+        Task.Supervisor.async_nolink(tasks, fn ->
+          Inference.open(identifier, params, timings.inference, connection_manager)
+        end)
+
+      {:ok, task.ref}
+    end)
+  end
+
   defp go(:starting_agent, data),
     do:
       data
@@ -419,7 +435,8 @@ defmodule Matara.Execution.LlmWorker do
           Scope.system(),
           data.provider_id,
           data.workbench_id,
-          data.harness
+          data.harness,
+          data.inference
         )
       end)
 
@@ -525,6 +542,9 @@ defmodule Matara.Execution.LlmWorker do
 
   defp apply_decision({:next, next, changes}, _state, _kind, _reply, data),
     do: {:next_state, next, struct!(data, changes)}
+
+  defp apply_decision({:repeat, changes}, _state, _kind, _reply, data),
+    do: {:repeat_state, struct!(data, changes)}
 
   defp apply_decision({:retry, changes}, _state, _kind, _reply, data),
     do: retry(struct!(data, changes))

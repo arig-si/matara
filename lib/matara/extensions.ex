@@ -89,10 +89,12 @@ defmodule Matara.Extensions do
   def get_extension!(scope, identifier),
     do: Extension |> Extension.readable_by(scope) |> Repo.get!(identifier)
 
-  def public_route?(identifier, path, connection_manager \\ ConnectionManager) do
+  @doc "What the Extension declared about the route, or how a route is when it declared nothing."
+  def route(identifier, path, connection_manager \\ ConnectionManager) do
     connection_manager
     |> connected()
-    |> Enum.any?(&(&1.identifier == identifier and Announcement.public_route?(&1, path)))
+    |> Enum.find(%Announcement{}, &(&1.identifier == identifier))
+    |> Announcement.route(path)
   end
 
   def route_target(scope, identifier, connection_manager \\ ConnectionManager) do

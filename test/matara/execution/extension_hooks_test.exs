@@ -460,4 +460,63 @@ defmodule Matara.Execution.ExtensionHooksTest do
     refute Map.has_key?(notification, "id")
     refute_receive {:from_matara, ^beta, %{"method" => "workbench/destroyed"}}, 100
   end
+
+  describe "inference from an Extension" do
+    setup do
+      %{harness: %{"model" => "m", "inference" => @alpha}}
+    end
+
+    defp opening(socket) do
+      assert_receive {:from_matara, ^socket, %{"method" => "inference/open"} = request}, 3_000
+      request
+    end
+
+    test "is asked for before the agent starts, and handed to its provider", ctx do
+      socket = extension(@alpha, %{"hooks" => []})
+      healthy(ctx, 1)
+      id = work_item(ctx.provider, %{}, ctx.harness, [])
+      {_agent, provider} = start_agent(ctx, [])
+      Execution.ensure_work_item(id, ctx.options)
+      make_ready(provider)
+
+      request = opening(socket)
+      assert request["params"] == %{"workItemId" => id, "model" => "m"}
+      model = %{"id" => "m", "input" => 1.0}
+      result = %{"path" => "/v1", "api" => "responses", "key" => "k", "model" => model}
+
+      ScriptedExtension.push(socket, %{
+        "jsonrpc" => "2.0",
+        "id" => request["id"],
+        "result" => result
+      })
+
+      assert_receive {:from_matara, "agent/start", %{"inference" => inference}}, 3_000
+      assert inference == %{result | "path" => "/ext/#{@alpha}/v1"}
+    end
+
+    test "that is refused is a Blocker with the Extension's words", ctx do
+      socket = extension(@alpha, %{"hooks" => []})
+      healthy(ctx, 1)
+      id = work_item(ctx.provider, %{}, ctx.harness, [])
+      {_agent, provider} = start_agent(ctx, [])
+      Execution.ensure_work_item(id, ctx.options)
+      make_ready(provider)
+      fail(socket, opening(socket), "Nobody is signed in.")
+
+      assert_receive {:from_matara, "workbench/destroy", _params}, 3_000
+      assert [%{detail: detail}] = wait_for_blockers(id)
+      assert detail =~ "Nobody is signed in."
+    end
+
+    defp wait_for_blockers(id, tries \\ 100) do
+      case blockers(id) do
+        [] when tries > 0 ->
+          Process.sleep(20)
+          wait_for_blockers(id, tries - 1)
+
+        found ->
+          found
+      end
+    end
+  end
 end

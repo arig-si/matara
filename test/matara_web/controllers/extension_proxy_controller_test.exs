@@ -25,6 +25,7 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     routes = [
       %{"path" => "/return", "public" => true},
       %{"path" => "/hooks/*", "public" => true},
+      %{"path" => "/v1/*", "public" => true, "methods" => ["POST"]},
       %{"path" => "/members"}
     ]
 
@@ -48,6 +49,16 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     |> Plug.Conn.put_resp_header("location", "https://github.com/apps/new")
     |> Plug.Conn.send_resp(302, "")
   end
+
+  defp answer(%{request_path: "/v1/stream"} = conn) do
+    {:ok, body, conn} = Plug.Conn.read_body(conn)
+    conn = Plug.Conn.send_chunked(conn, 201)
+    {:ok, conn} = Plug.Conn.chunk(conn, "got #{byte_size(body)}: ")
+    {:ok, conn} = Plug.Conn.chunk(conn, binary_part(body, 0, 8))
+    conn
+  end
+
+  defp answer(%{request_path: "/v1/empty"} = conn), do: Plug.Conn.send_resp(conn, 204, "")
 
   defp answer(%{request_path: "/slow"} = conn) do
     Process.sleep(300)
@@ -139,6 +150,25 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     assert ctx.conn |> get("#{@root}/return") |> response(200)
     assert values(received().headers, "matara-user-id") == [to_string(ctx.user.id)]
     assert build_conn() |> post("#{@root}/return") |> response(405)
+  end
+
+  test "relays the body and the answer of a declared method, whatever they hold" do
+    body = "{not json" <> String.duplicate("x", 3_000_000)
+
+    post = fn path ->
+      build_conn()
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("authorization", "Bearer of-the-caller")
+      |> put_req_header("matara-caller-authorization", "Bearer forged")
+      |> post(@root <> path, body)
+    end
+
+    assert response(post.("/v1/stream"), 201) == "got 3000009: {not jso"
+    assert %{method: "POST", headers: headers} = received()
+    assert values(headers, "matara-caller-authorization") == ["Bearer of-the-caller"]
+    assert values(headers, "matara-user-id") == []
+    assert response(post.("/v1/empty"), 204) == ""
+    assert build_conn() |> get("#{@root}/v1/stream") |> response(405)
   end
 
   test "keeps every other route behind the log-in" do

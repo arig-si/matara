@@ -5,6 +5,7 @@ defmodule MataraWeb.ExtensionRequest do
   alias MataraWeb.HttpRelay
 
   @options [redirect: false, retry: false, raw: true, compressed: false]
+  @longest_silence to_timeout(minute: 10)
 
   def send(scope, identifier, path, headers \\ []) do
     with {:ok, target} <- Extensions.route_target(scope, identifier),
@@ -24,6 +25,88 @@ defmodule MataraWeb.ExtensionRequest do
           {:error, :bad_gateway}
       end
     end
+  end
+
+  @doc """
+  Streams the request's body to the Extension and the answer back, both as they arrive.
+
+  `Req` runs the body and the answer through callbacks in this process that cannot hand the
+  connection to each other, so it waits in the process dictionary.
+  """
+  def relay(conn, scope, identifier, path) do
+    with {:ok, target} <- Extensions.route_target(scope, identifier),
+         {:ok, url} <- resolve(target.websocket_url, path) do
+      Process.put(:relayed_conn, conn)
+
+      request = [
+        method: conn.method,
+        url: url,
+        headers:
+          caller_authorization(conn) ++ headers(conn.req_headers, scope, identifier, target.key),
+        body: Stream.unfold(:more, &read_body/1),
+        into: &write_body/2,
+        receive_timeout: @longest_silence
+      ]
+
+      result = Req.request(@options ++ request)
+      relayed(result, Process.delete(:relayed_conn))
+    else
+      {:error, reason} -> {:error, conn, reason}
+    end
+  end
+
+  defp read_body(:ok), do: nil
+
+  defp read_body(:more) do
+    {status, data, conn} = Plug.Conn.read_body(Process.get(:relayed_conn), length: 1_000_000)
+    Process.put(:relayed_conn, conn)
+    {data, status}
+  end
+
+  defp write_body({:data, data}, {request, response}) do
+    case :relayed_conn |> Process.get() |> start_answer(response) |> Plug.Conn.chunk(data) do
+      {:ok, conn} ->
+        Process.put(:relayed_conn, conn)
+        {:cont, {request, response}}
+
+      {:error, _closed} ->
+        {:halt, {request, response}}
+    end
+  end
+
+  defp start_answer(%{state: :unset} = conn, response) do
+    conn
+    |> Plug.Conn.merge_resp_headers(answer_headers(response))
+    |> Plug.Conn.send_chunked(response.status)
+  end
+
+  defp start_answer(conn, _response), do: conn
+
+  defp relayed({:ok, response}, %{state: :unset} = conn) do
+    conn = Plug.Conn.merge_resp_headers(conn, answer_headers(response))
+    {:ok, Plug.Conn.send_resp(conn, response.status, "")}
+  end
+
+  defp relayed({:ok, _response}, conn), do: {:ok, conn}
+
+  defp relayed({:error, %{reason: :timeout}}, %{state: :unset} = conn),
+    do: {:error, conn, :timeout}
+
+  defp relayed({:error, _error}, %{state: :unset} = conn), do: {:error, conn, :bad_gateway}
+  defp relayed({:error, error}, _conn), do: raise(error)
+
+  @doc "The headers of an Extension's answer that go on to the caller."
+  def answer_headers(response) do
+    HttpRelay.end_to_end_headers(
+      for {name, values} <- response.headers, name != "set-cookie" do
+        {name, Enum.join(values, ", ")}
+      end
+    )
+  end
+
+  defp caller_authorization(conn) do
+    for value <- Plug.Conn.get_req_header(conn, "authorization"),
+        do: {"matara-caller-authorization", value}
   end
 
   defp resolve(websocket_url, path) do

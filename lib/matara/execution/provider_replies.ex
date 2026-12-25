@@ -60,8 +60,16 @@ defmodule Matara.Execution.ProviderReplies do
   def reply(:setting_up, :prepare, {:error, reason}, %{step: step}),
     do: {:close, Blockers.setup_failed(step, extension_reason(reason))}
 
+  def reply(:starting_agent, :inference, {:ok, inference}, _ctx),
+    do: {:repeat, inference: inference}
+
+  def reply(:starting_agent, :inference, {:error, :not_connected}, _ctx), do: {:retry, []}
+
+  def reply(:starting_agent, :inference, {:error, {:refused, message}}, _ctx),
+    do: {:close, Blockers.no_inference(message)}
+
   def reply(:starting_agent, :start_agent, :ok, _ctx),
-    do: {:next, :attaching, mode: :fresh, attempts: 0}
+    do: {:next, :attaching, mode: :fresh, attempts: 0, inference: nil}
 
   def reply(:starting_agent, :start_agent, {:error, reason}, ctx), do: problem(reason, ctx)
 

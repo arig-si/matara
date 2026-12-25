@@ -93,8 +93,8 @@ defmodule Matara.WorkbenchProviders do
   def exec_workbench(%Scope{}, id, workbench_id, %Command{} = command),
     do: Calls.start(id, {:exec_workbench, workbench_id, command})
 
-  def start_agent(%Scope{}, id, workbench_id, harness),
-    do: Calls.start(id, {:start_agent, workbench_id, harness})
+  def start_agent(%Scope{}, id, workbench_id, harness, inference \\ nil),
+    do: Calls.start(id, {:start_agent, workbench_id, harness, inference})
 
   def stop_agent(%Scope{}, id, workbench_id), do: Calls.start(id, {:stop_agent, workbench_id})
 

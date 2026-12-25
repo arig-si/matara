@@ -144,6 +144,7 @@ defmodule MataraWeb.Endpoint do
   end
 
   defp parse_request(%Plug.Conn{path_info: ["worker", "v1", "mcp"]} = conn, _opts), do: conn
+  defp parse_request(%Plug.Conn{path_info: ["ext" | _]} = conn, _opts), do: conn
 
   # Parsing runs before the router can negotiate a format for the REST API.
   # Upload routes parse multipart after Bearer authentication, with their own ceiling.

@@ -14,29 +14,39 @@ defmodule MataraWeb.ExtensionProxyController do
     timeout: {504, "The Extension did not answer in time."}
   }
 
+  plug :fetch_route
   plug :require_sign_in
 
-  def forward(%{method: "GET"} = conn, _params) do
+  def forward(%{assigns: %{route: route, current_scope: scope}} = conn, _params) do
     path = path(conn)
+    identifier = conn.path_params["identifier"]
 
-    if HttpRelay.dot_segment?(path) do
-      answer(conn, 404, "Not found.")
-    else
-      %{path_params: %{"identifier" => identifier}, assigns: %{current_scope: scope}} = conn
-      url = target(conn, path)
-      pass_back(conn, ExtensionRequest.send(scope, identifier, url, conn.req_headers))
+    cond do
+      conn.method not in route.methods ->
+        conn
+        |> put_resp_header("allow", Enum.join(route.methods, ", "))
+        |> answer(405, "The method is not allowed.")
+
+      HttpRelay.dot_segment?(path) ->
+        answer(conn, 404, "Not found.")
+
+      conn.method == "GET" ->
+        url = target(conn, path)
+        pass_back(conn, ExtensionRequest.send(scope, identifier, url, conn.req_headers))
+
+      true ->
+        case ExtensionRequest.relay(conn, scope, identifier, target(conn, path)) do
+          {:ok, conn} -> conn
+          {:error, conn, reason} -> pass_back(conn, {:error, reason})
+        end
     end
   end
 
-  def forward(conn, _params) do
-    conn |> put_resp_header("allow", "GET, HEAD") |> answer(405, "The method is not allowed.")
-  end
+  defp fetch_route(conn, _opts),
+    do: assign(conn, :route, Extensions.route(conn.path_params["identifier"], "/" <> path(conn)))
 
-  defp require_sign_in(conn, _opts) do
-    if Extensions.public_route?(conn.path_params["identifier"], "/" <> path(conn)),
-      do: conn,
-      else: require_authenticated_user(conn, [])
-  end
+  defp require_sign_in(%{assigns: %{route: %{public: true}}} = conn, _opts), do: conn
+  defp require_sign_in(conn, _opts), do: require_authenticated_user(conn, [])
 
   defp path(%{path_params: %{"rest" => rest}} = conn) do
     path = Enum.map_join(rest, "/", &URI.encode(&1, fn char -> URI.char_unreserved?(char) end))
@@ -49,13 +59,8 @@ defmodule MataraWeb.ExtensionProxyController do
   end
 
   defp pass_back(conn, {:ok, response}) do
-    headers =
-      for {name, values} <- response.headers, name != "set-cookie" do
-        {name, Enum.join(values, ", ")}
-      end
-
     conn
-    |> merge_resp_headers(HttpRelay.end_to_end_headers(headers))
+    |> merge_resp_headers(ExtensionRequest.answer_headers(response))
     |> send_resp(response.status, response.body)
   end
 
