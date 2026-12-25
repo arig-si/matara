@@ -1,424 +1,476 @@
-import type { GanttBar, GanttPart, GanttWorker } from '../design-system'
+import { timelineChart, type OrderTimelineProps, type TimelineItem, type TimelinePart } from '../views/order/timeline'
 
-interface WorkItem {
-  id: string
-  title: string
-  station: string
-  created: string
-  ended: string
-  turns: [start: string, end: string][]
-  parts?: WorkPart[]
+const at = (clock: string) => Date.parse(`2026-12-25T${clock}Z`)
+
+const weekend: TimelineItem[] = [
+  {
+    id: '2124a6',
+    parentId: null,
+    partId: null,
+    title: 'A weekend in three cities',
+    stationId: 'editor',
+    station: 'Editor',
+    createdAt: at('08:59:20.824'),
+    endedAt: at('09:22:16.801'),
+    turns: [
+      { from: at('08:59:22.131'), to: at('08:59:32.167') },
+      { from: at('09:00:35.894'), to: at('09:00:44.003') },
+      { from: at('09:01:04.630'), to: at('09:01:07.586') },
+      { from: at('09:01:07.597'), to: at('09:01:33.393') },
+      { from: at('09:01:33.402'), to: at('09:01:45.307') },
+      { from: at('09:01:45.315'), to: at('09:01:48.227') },
+      { from: at('09:02:05.279'), to: at('09:02:13.090') },
+      { from: at('09:02:13.096'), to: at('09:02:34.379') },
+      { from: at('09:02:37.549'), to: at('09:02:43.832') },
+      { from: at('09:02:43.837'), to: at('09:02:49.645') },
+      { from: at('09:03:10.940'), to: at('09:03:16.910') },
+      { from: at('09:03:16.916'), to: at('09:03:19.360') },
+      { from: at('09:03:34.996'), to: at('09:04:00.153') },
+      { from: at('09:04:00.159'), to: at('09:04:02.556') },
+      { from: at('09:04:03.543'), to: at('09:04:09.582') },
+      { from: at('09:04:29.465'), to: at('09:04:35.694') },
+      { from: at('09:04:59.857'), to: at('09:05:02.201') },
+      { from: at('09:05:19.118'), to: at('09:06:06.247') },
+      { from: at('09:06:31.454'), to: at('09:06:34.831') },
+      { from: at('09:06:37.505'), to: at('09:06:39.803') },
+      { from: at('09:06:59.055'), to: at('09:07:05.877') },
+      { from: at('09:07:08.700'), to: at('09:07:14.384') },
+      { from: at('09:07:28.057'), to: at('09:07:30.618') },
+      { from: at('09:07:32.825'), to: at('09:07:57.410') },
+      { from: at('09:08:01.542'), to: at('09:08:04.007') },
+      { from: at('09:08:05.003'), to: at('09:08:10.013') },
+      { from: at('09:09:12.837'), to: at('09:09:18.201') },
+      { from: at('09:11:45.028'), to: at('09:12:51.347') },
+    ],
+    parts: [
+      {
+        id: 'e08b5e',
+        key: 'e08b5e',
+        title: 'Agree the outline with the customer',
+        state: 'done',
+        dependsOn: [],
+        startedAt: at('08:59:31'),
+        endedAt: at('09:00:42'),
+      },
+      {
+        id: '778346',
+        key: '778346',
+        title: 'Lisbon chapter',
+        state: 'done',
+        dependsOn: ['e08b5e'],
+        startedAt: at('09:00:42'),
+        endedAt: at('09:03:40'),
+      },
+      {
+        id: 'aaa158',
+        key: 'aaa158',
+        title: 'Kyoto chapter',
+        state: 'done',
+        dependsOn: ['e08b5e'],
+        startedAt: at('09:00:42'),
+        endedAt: at('09:05:24'),
+      },
+      {
+        id: '403dc3',
+        key: '403dc3',
+        title: 'Oslo chapter',
+        state: 'done',
+        dependsOn: ['e08b5e'],
+        startedAt: at('09:00:42'),
+        endedAt: at('09:04:08'),
+      },
+      {
+        id: '0224e7',
+        key: '0224e7',
+        title: 'Fact check',
+        state: 'done',
+        dependsOn: ['778346', 'aaa158', '403dc3'],
+        startedAt: at('09:06:05'),
+        endedAt: at('09:07:13'),
+      },
+      {
+        id: '091c01',
+        key: '091c01',
+        title: 'Introduction',
+        state: 'done',
+        dependsOn: ['778346', 'aaa158', '403dc3'],
+        startedAt: at('09:06:05'),
+        endedAt: at('09:07:37'),
+      },
+      {
+        id: '0b7117',
+        key: '0b7117',
+        title: 'French edition',
+        state: 'done',
+        dependsOn: ['091c01'],
+        startedAt: at('09:07:56'),
+        endedAt: at('09:11:49'),
+      },
+      {
+        id: '527b59',
+        key: '527b59',
+        title: 'Assemble the booklet',
+        state: 'done',
+        dependsOn: ['0224e7', '0b7117'],
+        startedAt: at('09:11:49'),
+        endedAt: at('09:12:46'),
+      },
+    ],
+  },
+  {
+    id: '51f3fe',
+    parentId: '2124a6',
+    partId: '778346',
+    title: 'Facts for Lisbon',
+    stationId: 'researcher',
+    station: 'Researcher',
+    createdAt: at('09:00:42.937'),
+    endedAt: at('09:01:43.965'),
+    turns: [
+      { from: at('09:00:45.665'), to: at('09:01:35.191') },
+    ],
+    parts: [],
+  },
+  {
+    id: 'a8f3cf',
+    parentId: '2124a6',
+    partId: 'aaa158',
+    title: 'Facts for Kyoto',
+    stationId: 'researcher',
+    station: 'Researcher',
+    createdAt: at('09:00:43.022'),
+    endedAt: at('09:01:43.914'),
+    turns: [
+      { from: at('09:00:44.646'), to: at('09:01:34.961') },
+    ],
+    parts: [],
+  },
+  {
+    id: '24f6ef',
+    parentId: '2124a6',
+    partId: '403dc3',
+    title: 'Facts for Oslo',
+    stationId: 'researcher',
+    station: 'Researcher',
+    createdAt: at('09:00:43.071'),
+    endedAt: at('09:02:12.166'),
+    turns: [
+      { from: at('09:00:45.488'), to: at('09:01:10.523') },
+      { from: at('09:01:32.648'), to: at('09:02:07.060') },
+    ],
+    parts: [],
+  },
+  {
+    id: '19a305',
+    parentId: '2124a6',
+    partId: 'aaa158',
+    title: 'Write the Kyoto chapter',
+    stationId: 'writer',
+    station: 'Writer',
+    createdAt: at('09:01:44.017'),
+    endedAt: at('09:05:24.144'),
+    turns: [
+      { from: at('09:01:45.202'), to: at('09:02:43.798') },
+      { from: at('09:03:59.011'), to: at('09:04:30.984') },
+    ],
+    parts: [],
+  },
+  {
+    id: 'f36965',
+    parentId: '2124a6',
+    partId: '778346',
+    title: 'Write the Lisbon chapter',
+    stationId: 'writer',
+    station: 'Writer',
+    createdAt: at('09:01:44.066'),
+    endedAt: at('09:03:40.910'),
+    turns: [
+      { from: at('09:01:45.307'), to: at('09:02:38.868') },
+    ],
+    parts: [],
+  },
+  {
+    id: '02622a',
+    parentId: '2124a6',
+    partId: '403dc3',
+    title: 'Write the Oslo chapter',
+    stationId: 'writer',
+    station: 'Writer',
+    createdAt: at('09:02:12.221'),
+    endedAt: at('09:04:08.464'),
+    turns: [
+      { from: at('09:02:13.388'), to: at('09:03:12.188') },
+    ],
+    parts: [],
+  },
+  {
+    id: '9ce35d',
+    parentId: '2124a6',
+    partId: '778346',
+    title: 'Review the Lisbon chapter',
+    stationId: 'critic',
+    station: 'Critic',
+    createdAt: at('09:02:43.067'),
+    endedAt: at('09:03:40.877'),
+    turns: [
+      { from: at('09:02:45.477'), to: at('09:03:36.608') },
+    ],
+    parts: [],
+  },
+  {
+    id: 'e277b7',
+    parentId: '2124a6',
+    partId: 'aaa158',
+    title: 'Review the Kyoto chapter',
+    stationId: 'critic',
+    station: 'Critic',
+    createdAt: at('09:02:48.954'),
+    endedAt: at('09:22:16.801'),
+    turns: [
+      { from: at('09:02:51.499'), to: at('09:03:37.089') },
+    ],
+    parts: [],
+  },
+  {
+    id: '8bbe30',
+    parentId: '2124a6',
+    partId: '403dc3',
+    title: 'Review the Oslo chapter',
+    stationId: 'critic',
+    station: 'Critic',
+    createdAt: at('09:03:16.212'),
+    endedAt: at('09:04:08.434'),
+    turns: [
+      { from: at('09:03:17.494'), to: at('09:04:04.883') },
+    ],
+    parts: [],
+  },
+  {
+    id: 'c1e77c',
+    parentId: '2124a6',
+    partId: 'aaa158',
+    title: 'Review the Kyoto chapter (reworked)',
+    stationId: 'critic',
+    station: 'Critic',
+    createdAt: at('09:04:34.767'),
+    endedAt: at('09:05:24.109'),
+    turns: [
+      { from: at('09:04:37.288'), to: at('09:05:20.545') },
+    ],
+    parts: [],
+  },
+  {
+    id: '17c4b3',
+    parentId: '2124a6',
+    partId: '0224e7',
+    title: 'Check the facts of the three chapters',
+    stationId: 'fact-checker',
+    station: 'Fact checker',
+    createdAt: at('09:06:05.180'),
+    endedAt: at('09:07:13.564'),
+    turns: [
+      { from: at('09:06:07.611'), to: at('09:07:10.893') },
+    ],
+    parts: [],
+  },
+  {
+    id: 'd23a31',
+    parentId: '2124a6',
+    partId: '091c01',
+    title: 'Write the introduction',
+    stationId: 'writer',
+    station: 'Writer',
+    createdAt: at('09:06:05.218'),
+    endedAt: at('09:07:37.248'),
+    turns: [
+      { from: at('09:06:06.527'), to: at('09:06:59.885') },
+    ],
+    parts: [],
+  },
+  {
+    id: 'f01426',
+    parentId: '2124a6',
+    partId: '091c01',
+    title: 'Review the introduction',
+    stationId: 'critic',
+    station: 'Critic',
+    createdAt: at('09:07:05.123'),
+    endedAt: at('09:07:37.215'),
+    turns: [
+      { from: at('09:07:07.670'), to: at('09:07:37.223') },
+    ],
+    parts: [],
+  },
+  {
+    id: 'd0fe2a',
+    parentId: '2124a6',
+    partId: '0b7117',
+    title: 'French edition',
+    stationId: 'translation-lead',
+    station: 'Translation lead',
+    createdAt: at('09:07:56.541'),
+    endedAt: at('09:11:49.319'),
+    turns: [
+      { from: at('09:07:59.100'), to: at('09:08:05.828') },
+      { from: at('09:09:17.380'), to: at('09:09:23.225') },
+      { from: at('09:09:30.014'), to: at('09:09:32.467') },
+      { from: at('09:09:49.306'), to: at('09:10:18.428') },
+      { from: at('09:10:40.472'), to: at('09:10:42.881') },
+      { from: at('09:11:01.948'), to: at('09:11:07.889') },
+      { from: at('09:11:07.897'), to: at('09:11:47.616') },
+    ],
+    parts: [
+      {
+        id: '59205b',
+        key: '59205b',
+        title: 'French word list',
+        state: 'done',
+        dependsOn: [],
+        startedAt: at('09:09:22'),
+        endedAt: at('09:09:53'),
+      },
+      {
+        id: 'a61098',
+        key: 'a61098',
+        title: 'Translate Introduction',
+        state: 'done',
+        dependsOn: ['59205b'],
+        startedAt: at('09:10:17'),
+        endedAt: at('09:11:06'),
+      },
+      {
+        id: '45e6f7',
+        key: '45e6f7',
+        title: 'Translate Lisbon chapter',
+        state: 'done',
+        dependsOn: ['59205b'],
+        startedAt: at('09:10:17'),
+        endedAt: at('09:11:12'),
+      },
+      {
+        id: '9ab2a3',
+        key: '9ab2a3',
+        title: 'Translate Kyoto chapter',
+        state: 'done',
+        dependsOn: ['59205b'],
+        startedAt: at('09:10:17'),
+        endedAt: at('09:11:06'),
+      },
+      {
+        id: 'd4ca08',
+        key: 'd4ca08',
+        title: 'Translate Oslo chapter',
+        state: 'done',
+        dependsOn: ['59205b'],
+        startedAt: at('09:10:17'),
+        endedAt: at('09:11:12'),
+      },
+      {
+        id: 'df633c',
+        key: 'df633c',
+        title: 'Read the French edition through',
+        state: 'done',
+        dependsOn: ['a61098', '45e6f7', '9ab2a3', 'd4ca08'],
+        startedAt: at('09:11:12'),
+        endedAt: at('09:11:44'),
+      },
+    ],
+  },
+  {
+    id: 'b23020',
+    parentId: 'd0fe2a',
+    partId: '59205b',
+    title: 'French word list',
+    stationId: 'translator',
+    station: 'Translator',
+    createdAt: at('09:09:22.356'),
+    endedAt: at('09:09:53.430'),
+    turns: [
+      { from: at('09:09:23.881'), to: at('09:09:50.925') },
+    ],
+    parts: [],
+  },
+  {
+    id: '9bb893',
+    parentId: 'd0fe2a',
+    partId: 'a61098',
+    title: 'Translate Introduction',
+    stationId: 'translator',
+    station: 'Translator',
+    createdAt: at('09:10:17.177'),
+    endedAt: at('09:11:06.886'),
+    turns: [
+      { from: at('09:10:19.903'), to: at('09:11:04.239') },
+    ],
+    parts: [],
+  },
+  {
+    id: '33c53a',
+    parentId: 'd0fe2a',
+    partId: '45e6f7',
+    title: 'Translate Lisbon chapter',
+    stationId: 'translator',
+    station: 'Translator',
+    createdAt: at('09:10:17.228'),
+    endedAt: at('09:11:12.867'),
+    turns: [
+      { from: at('09:10:19.772'), to: at('09:11:06.003') },
+    ],
+    parts: [],
+  },
+  {
+    id: 'bdc4c3',
+    parentId: 'd0fe2a',
+    partId: '9ab2a3',
+    title: 'Translate Kyoto chapter',
+    stationId: 'translator',
+    station: 'Translator',
+    createdAt: at('09:10:17.282'),
+    endedAt: at('09:11:06.918'),
+    turns: [
+      { from: at('09:10:18.916'), to: at('09:11:03.892') },
+    ],
+    parts: [],
+  },
+  {
+    id: '2dd08a',
+    parentId: 'd0fe2a',
+    partId: 'd4ca08',
+    title: 'Translate Oslo chapter',
+    stationId: 'translator',
+    station: 'Translator',
+    createdAt: at('09:10:17.363'),
+    endedAt: at('09:11:12.825'),
+    turns: [
+      { from: at('09:10:18.611'), to: at('09:11:05.333') },
+    ],
+    parts: [],
+  },
+]
+
+const ENDED = at('09:22:16.801')
+
+function partAt(part: TimelinePart, now: number): TimelinePart {
+  if (part.startedAt! > now) return { ...part, state: 'planned', startedAt: null, endedAt: null }
+  if (part.endedAt! > now) return { ...part, state: 'started', endedAt: null }
+  return part
 }
 
-interface WorkPart {
-  id: string
-  title: string
-  started: string
-  ended: string
-  after?: string[]
-  sent?: WorkItem[]
+function timelineAt(now: number): OrderTimelineProps {
+  if (now >= ENDED) return { now: null, items: weekend }
+  const items = weekend
+    .filter((item) => item.createdAt <= now)
+    .map((item) => ({
+      ...item,
+      endedAt: item.endedAt! <= now ? item.endedAt : null,
+      turns: item.turns.filter(({ from }) => from < now).map(({ from, to }) => ({ from, to: to! <= now ? to : null })),
+      parts: item.parts.map((part) => partAt(part, now)),
+    }))
+  return { now, items }
 }
 
-const weekend: WorkItem = {
-  id: '2124a6',
-  title: 'A weekend in three cities',
-  station: 'Editor',
-  created: '08:59:20.824672',
-  ended: '09:22:16.801835',
-  turns: [
-    ['08:59:22.131862', '08:59:32.167464'],
-    ['09:00:35.894463', '09:00:44.003896'],
-    ['09:01:04.630533', '09:01:07.586255'],
-    ['09:01:07.597168', '09:01:33.393021'],
-    ['09:01:33.40249', '09:01:45.307484'],
-    ['09:01:45.315', '09:01:48.227561'],
-    ['09:02:05.2792', '09:02:13.090176'],
-    ['09:02:13.096901', '09:02:34.379182'],
-    ['09:02:37.549398', '09:02:43.832029'],
-    ['09:02:43.837745', '09:02:49.645661'],
-    ['09:03:10.94043', '09:03:16.910633'],
-    ['09:03:16.916797', '09:03:19.360925'],
-    ['09:03:34.996312', '09:04:00.153284'],
-    ['09:04:00.15987', '09:04:02.556096'],
-    ['09:04:03.543892', '09:04:09.582715'],
-    ['09:04:29.465417', '09:04:35.694892'],
-    ['09:04:59.857285', '09:05:02.201978'],
-    ['09:05:19.11873', '09:06:06.247034'],
-    ['09:06:31.454184', '09:06:34.831218'],
-    ['09:06:37.505191', '09:06:39.803113'],
-    ['09:06:59.055123', '09:07:05.877626'],
-    ['09:07:08.700315', '09:07:14.384962'],
-    ['09:07:28.057718', '09:07:30.618252'],
-    ['09:07:32.825359', '09:07:57.410015'],
-    ['09:08:01.542678', '09:08:04.007514'],
-    ['09:08:05.003657', '09:08:10.013175'],
-    ['09:09:12.837872', '09:09:18.201981'],
-    ['09:11:45.028797', '09:12:51.34731'],
-  ],
-  parts: [
-    {
-      id: 'e08b5e',
-      title: 'Agree the outline with the customer',
-      started: '08:59:31',
-      ended: '09:00:42',
-    },
-    {
-      id: '778346',
-      title: 'Lisbon chapter',
-      started: '09:00:42',
-      ended: '09:03:40',
-      after: ['e08b5e'],
-      sent: [
-        {
-          id: '51f3fe',
-          title: 'Facts for Lisbon',
-          station: 'Researcher',
-          created: '09:00:42.9373',
-          ended: '09:01:43.965768',
-          turns: [
-            ['09:00:45.665523', '09:01:35.191799'],
-          ],
-        },
-        {
-          id: 'f36965',
-          title: 'Write the Lisbon chapter',
-          station: 'Writer',
-          created: '09:01:44.066744',
-          ended: '09:03:40.910825',
-          turns: [
-            ['09:01:45.307082', '09:02:38.868697'],
-          ],
-        },
-        {
-          id: '9ce35d',
-          title: 'Review the Lisbon chapter',
-          station: 'Critic',
-          created: '09:02:43.067183',
-          ended: '09:03:40.877901',
-          turns: [
-            ['09:02:45.477235', '09:03:36.608617'],
-          ],
-        },
-      ],
-    },
-    {
-      id: 'aaa158',
-      title: 'Kyoto chapter',
-      started: '09:00:42',
-      ended: '09:05:24',
-      after: ['e08b5e'],
-      sent: [
-        {
-          id: 'a8f3cf',
-          title: 'Facts for Kyoto',
-          station: 'Researcher',
-          created: '09:00:43.022711',
-          ended: '09:01:43.914734',
-          turns: [
-            ['09:00:44.646893', '09:01:34.961684'],
-          ],
-        },
-        {
-          id: '19a305',
-          title: 'Write the Kyoto chapter',
-          station: 'Writer',
-          created: '09:01:44.017721',
-          ended: '09:05:24.144312',
-          turns: [
-            ['09:01:45.202575', '09:02:43.798706'],
-            ['09:03:59.011301', '09:04:30.984425'],
-          ],
-        },
-        {
-          id: 'e277b7',
-          title: 'Review the Kyoto chapter',
-          station: 'Critic',
-          created: '09:02:48.954748',
-          ended: '09:22:16.801835',
-          turns: [
-            ['09:02:51.499234', '09:03:37.08964'],
-          ],
-        },
-        {
-          id: 'c1e77c',
-          title: 'Review the Kyoto chapter (reworked)',
-          station: 'Critic',
-          created: '09:04:34.767351',
-          ended: '09:05:24.109949',
-          turns: [
-            ['09:04:37.28868', '09:05:20.545368'],
-          ],
-        },
-      ],
-    },
-    {
-      id: '403dc3',
-      title: 'Oslo chapter',
-      started: '09:00:42',
-      ended: '09:04:08',
-      after: ['e08b5e'],
-      sent: [
-        {
-          id: '24f6ef',
-          title: 'Facts for Oslo',
-          station: 'Researcher',
-          created: '09:00:43.071916',
-          ended: '09:02:12.166576',
-          turns: [
-            ['09:00:45.488009', '09:01:10.523405'],
-            ['09:01:32.648514', '09:02:07.060929'],
-          ],
-        },
-        {
-          id: '02622a',
-          title: 'Write the Oslo chapter',
-          station: 'Writer',
-          created: '09:02:12.221599',
-          ended: '09:04:08.464285',
-          turns: [
-            ['09:02:13.388232', '09:03:12.188863'],
-          ],
-        },
-        {
-          id: '8bbe30',
-          title: 'Review the Oslo chapter',
-          station: 'Critic',
-          created: '09:03:16.212462',
-          ended: '09:04:08.43429',
-          turns: [
-            ['09:03:17.494464', '09:04:04.883845'],
-          ],
-        },
-      ],
-    },
-    {
-      id: '0224e7',
-      title: 'Fact check',
-      started: '09:06:05',
-      ended: '09:07:13',
-      after: ['778346', 'aaa158', '403dc3'],
-      sent: [
-        {
-          id: '17c4b3',
-          title: 'Check the facts of the three chapters',
-          station: 'Fact checker',
-          created: '09:06:05.180981',
-          ended: '09:07:13.564522',
-          turns: [
-            ['09:06:07.6118', '09:07:10.893576'],
-          ],
-        },
-      ],
-    },
-    {
-      id: '091c01',
-      title: 'Introduction',
-      started: '09:06:05',
-      ended: '09:07:37',
-      after: ['778346', 'aaa158', '403dc3'],
-      sent: [
-        {
-          id: 'd23a31',
-          title: 'Write the introduction',
-          station: 'Writer',
-          created: '09:06:05.218802',
-          ended: '09:07:37.248437',
-          turns: [
-            ['09:06:06.527635', '09:06:59.885797'],
-          ],
-        },
-        {
-          id: 'f01426',
-          title: 'Review the introduction',
-          station: 'Critic',
-          created: '09:07:05.12382',
-          ended: '09:07:37.21583',
-          turns: [
-            ['09:07:07.67048', '09:07:37.223254'],
-          ],
-        },
-      ],
-    },
-    {
-      id: '0b7117',
-      title: 'French edition',
-      started: '09:07:56',
-      ended: '09:11:49',
-      after: ['091c01'],
-      sent: [
-        {
-          id: 'd0fe2a',
-          title: 'French edition',
-          station: 'Translation lead',
-          created: '09:07:56.541838',
-          ended: '09:11:49.319584',
-          turns: [
-            ['09:07:59.100132', '09:08:05.828338'],
-            ['09:09:17.380592', '09:09:23.225552'],
-            ['09:09:30.01442', '09:09:32.467813'],
-            ['09:09:49.306363', '09:10:18.428186'],
-            ['09:10:40.472861', '09:10:42.881468'],
-            ['09:11:01.948428', '09:11:07.889881'],
-            ['09:11:07.897123', '09:11:47.616403'],
-          ],
-          parts: [
-            {
-              id: '59205b',
-              title: 'French word list',
-                      started: '09:09:22',
-              ended: '09:09:53',
-              sent: [
-                {
-                  id: 'b23020',
-                  title: 'French word list',
-                  station: 'Translator',
-                  created: '09:09:22.356224',
-                  ended: '09:09:53.430101',
-                  turns: [
-                    ['09:09:23.881764', '09:09:50.92578'],
-                  ],
-                },
-              ],
-            },
-            {
-              id: 'a61098',
-              title: 'Translate Introduction',
-                      started: '09:10:17',
-              ended: '09:11:06',
-              after: ['59205b'],
-              sent: [
-                {
-                  id: '9bb893',
-                  title: 'Translate Introduction',
-                  station: 'Translator',
-                  created: '09:10:17.177048',
-                  ended: '09:11:06.886623',
-                  turns: [
-                    ['09:10:19.903837', '09:11:04.239424'],
-                  ],
-                },
-              ],
-            },
-            {
-              id: '45e6f7',
-              title: 'Translate Lisbon chapter',
-                      started: '09:10:17',
-              ended: '09:11:12',
-              after: ['59205b'],
-              sent: [
-                {
-                  id: '33c53a',
-                  title: 'Translate Lisbon chapter',
-                  station: 'Translator',
-                  created: '09:10:17.22871',
-                  ended: '09:11:12.867333',
-                  turns: [
-                    ['09:10:19.772815', '09:11:06.003075'],
-                  ],
-                },
-              ],
-            },
-            {
-              id: '9ab2a3',
-              title: 'Translate Kyoto chapter',
-                      started: '09:10:17',
-              ended: '09:11:06',
-              after: ['59205b'],
-              sent: [
-                {
-                  id: 'bdc4c3',
-                  title: 'Translate Kyoto chapter',
-                  station: 'Translator',
-                  created: '09:10:17.282387',
-                  ended: '09:11:06.918566',
-                  turns: [
-                    ['09:10:18.916973', '09:11:03.892377'],
-                  ],
-                },
-              ],
-            },
-            {
-              id: 'd4ca08',
-              title: 'Translate Oslo chapter',
-                      started: '09:10:17',
-              ended: '09:11:12',
-              after: ['59205b'],
-              sent: [
-                {
-                  id: '2dd08a',
-                  title: 'Translate Oslo chapter',
-                  station: 'Translator',
-                  created: '09:10:17.363011',
-                  ended: '09:11:12.82558',
-                  turns: [
-                    ['09:10:18.611215', '09:11:05.333721'],
-                  ],
-                },
-              ],
-            },
-            {
-              id: 'df633c',
-              title: 'Read the French edition through',
-                      started: '09:11:12',
-              ended: '09:11:44',
-              after: ['a61098', '45e6f7', '9ab2a3', 'd4ca08'],
-            },
-          ],
-        },
-      ],
-    },
-    {
-      id: '527b59',
-      title: 'Assemble the booklet',
-      started: '09:11:49',
-      ended: '09:12:46',
-      after: ['0224e7', '0b7117'],
-    },
-  ],
-}
+const weekendAt = (now: number) => timelineChart(timelineAt(now), null)
 
-const ENDED = weekend.ended
-const at = (clock: string) => `2026-12-25T${clock}`
-
-function barAt(item: WorkItem, now: string): GanttBar {
-  const end = item.ended <= now ? item.ended : now
-  return {
-    id: item.id,
-    name: item.title,
-    start: at(item.created),
-    end: item.ended <= now ? at(item.ended) : undefined,
-    working: item.turns
-      .filter(([start]) => start < end)
-      .map(([start, stop]) => ({ start: at(start), end: at(stop < end ? stop : end) })),
-  }
-}
-
-function workersAt({ id, sent = [] }: WorkPart, now: string): GanttWorker[] {
-  const created = sent.filter((item) => item.created <= now)
-  return [...new Set(created.map((item) => item.station))].map((station) => {
-    const items = created.filter((item) => item.station === station)
-    return {
-      id: `${id}/${station}`,
-      name: station,
-      bars: items.map((item) => barAt(item, now)),
-      parts: items.flatMap((item) => partsAt(item, now)),
-    }
-  })
-}
-
-const partsAt = ({ parts = [] }: WorkItem, now: string): GanttPart[] =>
-  parts.map((part) => {
-    const shared = { id: part.id, title: part.title, after: part.after, workers: workersAt(part, now) }
-    if (part.started > now) return { ...shared, state: 'planned' }
-    if (part.ended > now) return { ...shared, state: 'started', start: at(part.started) }
-    return { ...shared, state: 'done', start: at(part.started), end: at(part.ended) }
-  })
-
-const weekendAt = (now: string) => ({
-  workers: [{ id: 'editor', name: weekend.station, bars: [barAt(weekend, now)], parts: partsAt(weekend, now) }],
-  now: now < ENDED ? at(now) : undefined,
-})
-
-export const weekendInRework = weekendAt('09:04:50')
-export const weekendInFrench = weekendAt('09:10:45')
+export const weekendInRework = weekendAt(at('09:04:50'))
+export const weekendInFrench = weekendAt(at('09:10:45'))
 export const weekendEnded = weekendAt(ENDED)

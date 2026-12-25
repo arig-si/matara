@@ -112,10 +112,14 @@ defmodule Matara.PlanningTest do
       assert %{started_at: ^started_at, ended_at: nil} = part
     end
 
-    test "leaves the start of a part that was never started empty", ctx do
-      part = %{"key" => "core", "title" => "Core", "state" => "cancelled"}
+    test "starts a part that ends without having been started at the moment it ends", ctx do
+      {:ok, _} = upsert(ctx, [part("core")])
+      ended = %{"key" => "docs", "title" => "Docs", "state" => "cancelled"}
 
-      assert {:ok, %{parts: [%{started_at: nil, ended_at: %DateTime{}}]}} = upsert(ctx, [part])
+      {:ok, %{parts: [core, docs]}} = upsert(ctx, [%{"key" => "core", "state" => "done"}, ended])
+
+      assert %{started_at: %DateTime{} = started_at, ended_at: started_at} = core
+      assert %{started_at: %DateTime{} = started_at, ended_at: started_at} = docs
     end
 
     test "keeps the Work Order of the Work Item", ctx do

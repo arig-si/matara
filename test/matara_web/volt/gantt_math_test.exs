@@ -38,7 +38,7 @@ defmodule MataraWeb.Volt.GanttMathTest do
       assert %{"workers" => [worker], "gaps" => [], "now" => now} =
                chart(ctx, [item("root", turns: [{1, 2}, {3, nil}])], 5)
 
-      assert %{"name" => "root", "detail" => "builder", "bars" => [bar]} = worker
+      assert %{"name" => "builder", "bars" => [bar]} = worker
       assert %{"start" => "2026-12-02T10:00:00.000", "link" => link} = bar
       assert %{"href" => "/orders/o1?item=root"} = link
       refute bar["end"]
@@ -65,17 +65,82 @@ defmodule MataraWeb.Volt.GanttMathTest do
       refute chart(ctx, [item("a", endedAt: at_ms(8))], nil)["now"]
     end
 
-    test "puts a Work Item under the one that created it", ctx do
+    test "puts a Work Item in a row of its Station under the one that created it", ctx do
       items = [
         item("root", []),
-        item("a", parentId: "root"),
-        item("b", parentId: "root"),
-        item("c", parentId: "a")
+        item("a", parentId: "root", station: "writer"),
+        item("b", parentId: "root", station: "critic"),
+        item("c", parentId: "a", station: "researcher")
       ]
 
-      assert [%{"id" => "root", "workers" => [a, b]}] = chart(ctx, items, 5)["workers"]
-      assert %{"id" => "a", "workers" => [%{"id" => "c", "workers" => []}]} = a
-      assert %{"id" => "b", "workers" => []} = b
+      assert [%{"name" => "builder", "workers" => [writer, critic]}] =
+               chart(ctx, items, 5)["workers"]
+
+      assert %{"name" => "writer", "workers" => [%{"name" => "researcher", "workers" => []}]} =
+               writer
+
+      assert %{"name" => "critic", "workers" => []} = critic
+    end
+
+    test "gives Work Items of one Station in one place one row, with what is under each", ctx do
+      items = [
+        item("root", []),
+        item("a", parentId: "root", station: "writer"),
+        item("b", parentId: "root", station: "writer"),
+        item("c", parentId: "a", station: "critic"),
+        item("d", parentId: "b", station: "critic", parts: [planned("d1")])
+      ]
+
+      assert [%{"workers" => [writer]}] = chart(ctx, items, 5)["workers"]
+      assert bar_ids(writer) == ["a", "b"]
+      assert [critic] = writer["workers"]
+      assert bar_ids(critic) == ["c", "d"]
+      assert [%{"id" => "d1"}] = critic["parts"]
+    end
+
+    test "puts a Work Item under the Work Part it contributes to", ctx do
+      items = [
+        item("root", parts: [planned("core"), planned("docs", dependsOn: ["core"])]),
+        item("a", parentId: "root", partId: "core", station: "writer"),
+        item("b", parentId: "root", partId: "docs", station: "writer"),
+        item("c", parentId: "root", partId: "core", station: "writer"),
+        item("d", parentId: "root", station: "writer"),
+        item("e", parentId: "a", station: "critic")
+      ]
+
+      assert [root] = chart(ctx, items, 5)["workers"]
+      assert [core, docs] = root["parts"]
+      assert %{"id" => "core", "after" => [], "workers" => [writer]} = core
+      assert bar_ids(writer) == ["a", "c"]
+      assert [%{"name" => "critic"}] = writer["workers"]
+      assert %{"id" => "docs", "after" => ["core"], "workers" => [other]} = docs
+      assert bar_ids(other) == ["b"]
+      assert [loose] = root["workers"]
+      assert bar_ids(loose) == ["d"]
+    end
+
+    test "draws each Work Part in its state, from its start to its end", ctx do
+      parts = [
+        planned("p"),
+        planned("s", state: "started", startedAt: at_ms(1)),
+        planned("d", state: "done", startedAt: at_ms(1), endedAt: at_ms(2)),
+        planned("c", state: "cancelled", startedAt: at_ms(3), endedAt: at_ms(3))
+      ]
+
+      assert [%{"parts" => [planned, started, done, cancelled]}] =
+               chart(ctx, [item("root", parts: parts)], 5)["workers"]
+
+      assert %{"state" => "planned"} = planned
+      refute planned["start"]
+      assert %{"state" => "started", "start" => "2026-12-02T10:01:00.000"} = started
+      refute started["end"]
+      assert %{"state" => "done", "end" => "2026-12-02T10:02:00.000"} = done
+
+      assert %{
+               "state" => "cancelled",
+               "start" => "2026-12-02T10:03:00.000",
+               "end" => "2026-12-02T10:03:00.000"
+             } = cancelled
     end
 
     test "folds a stretch of 10 minutes without a Turn and no shorter one", ctx do
@@ -245,6 +310,21 @@ defmodule MataraWeb.Volt.GanttMathTest do
       assert %{"x" => 103, "line" => %{"width" => 94}} = started
     end
 
+    test "that are cancelled are folded once their work ended, and say so", ctx do
+      parts = [part("c", cancelled: {0, 5}, workers: [worker("w", [bar("w", 0, 5)])])]
+
+      assert %{"rows" => [_, cancelled]} =
+               layout(ctx, [worker("root", [], parts: parts)], now: 10)
+
+      assert %{
+               "open" => false,
+               "folds" => true,
+               "note" => "cancelled",
+               "x" => 3,
+               "line" => %{"width" => 94}
+             } = cancelled
+    end
+
     test "wait at now while planned, and say for what", ctx do
       parts = [
         part("a", started: 0),
@@ -257,7 +337,7 @@ defmodule MataraWeb.Volt.GanttMathTest do
                layout(ctx, [worker("root", [], parts: parts)], now: 10)
 
       assert [{201, nil, "planned"}, {201, nil, "after a"}, {201, nil, "after 2 parts"}] =
-               Enum.map(planned, &{&1["x"], &1["line"], &1["waitsFor"]})
+               Enum.map(planned, &{&1["x"], &1["line"], &1["note"]})
     end
 
     test "have an arrow to each part that came after them", ctx do
@@ -294,19 +374,42 @@ defmodule MataraWeb.Volt.GanttMathTest do
   defp item(id, attrs) do
     {turns, attrs} = Keyword.pop(attrs, :turns, [])
 
+    attrs = Map.new(attrs)
+    station = Map.get(attrs, :station, "builder")
+
     Map.merge(
       %{
         id: id,
         parentId: nil,
+        partId: nil,
         title: id,
-        station: "builder",
+        stationId: station,
+        station: station,
         createdAt: @start,
         endedAt: nil,
-        turns: for({from, to} <- turns, do: %{from: at_ms(from), to: to && at_ms(to)})
+        turns: for({from, to} <- turns, do: %{from: at_ms(from), to: to && at_ms(to)}),
+        parts: []
+      },
+      attrs
+    )
+  end
+
+  defp planned(id, attrs \\ []) do
+    Map.merge(
+      %{
+        id: id,
+        key: id,
+        title: id,
+        state: "planned",
+        dependsOn: [],
+        startedAt: nil,
+        endedAt: nil
       },
       Map.new(attrs)
     )
   end
+
+  defp bar_ids(worker), do: Enum.map(worker["bars"], & &1["id"])
 
   defp chart(ctx, items, now), do: call(ctx, "chart", [%{now: now && at_ms(now), items: items}])
 
@@ -320,13 +423,14 @@ defmodule MataraWeb.Volt.GanttMathTest do
   end
 
   defp part(id, attrs) do
-    {time, attrs} = Keyword.split(attrs, [:started, :done])
+    {time, attrs} = Keyword.split(attrs, [:started, :done, :cancelled])
 
     time =
       case time do
         [] -> %{state: "planned"}
         [started: from] -> %{state: "started", start: iso(from)}
         [done: span] -> Map.put(span(span), :state, "done")
+        [cancelled: span] -> Map.put(span(span), :state, "cancelled")
       end
 
     %{id: id, title: id} |> Map.merge(time) |> Map.merge(Map.new(attrs))

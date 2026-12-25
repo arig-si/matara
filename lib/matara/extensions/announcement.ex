@@ -11,6 +11,7 @@ defmodule Matara.Extensions.Announcement do
     field :hooks, {:array, :string}
     field :events, {:array, :string}, default: []
     field :depends_on, {:array, :string}, default: []
+    field :media_models, :boolean, default: false
 
     embeds_one :ui, Ui, primary_key: false do
       field :settings, :string
@@ -20,23 +21,18 @@ defmodule Matara.Extensions.Announcement do
       field :path, :string
       field :public, :boolean, default: false
     end
-
-    embeds_many :models, Model, primary_key: false do
-      field :name, :string
-      field :output, :string
-      field :parameters, {:map, {:array, :string}}, default: %{}
-    end
   end
 
   def parse(result, identifier) do
     {depends_on, result} = Map.pop(result, "dependsOn", [])
+    {media_models, result} = Map.pop(result, "mediaModels", false)
+    result = Map.merge(result, %{"depends_on" => depends_on, "media_models" => media_models})
 
     %__MODULE__{identifier: identifier}
-    |> cast(Map.put(result, "depends_on", depends_on), [:hooks, :events, :depends_on])
+    |> cast(result, [:hooks, :events, :depends_on, :media_models])
     |> cast_embed(:ui, with: &cast(&1, &2, [:settings]))
     |> cast_embed(:routes, with: &route_changeset/2)
-    |> cast_embed(:models, with: &model_changeset/2)
-    |> validate_required([:hooks, :events, :depends_on])
+    |> validate_required([:hooks, :events, :depends_on, :media_models])
     |> apply_action(:initialize)
     |> case do
       {:ok, said} ->
@@ -62,11 +58,5 @@ defmodule Matara.Extensions.Announcement do
     |> cast(attrs, [:path, :public])
     |> validate_required([:path, :public])
     |> validate_format(:path, ~r{\A/[^*]*\*?\z})
-  end
-
-  defp model_changeset(model, attrs) do
-    model
-    |> cast(attrs, [:name, :output, :parameters])
-    |> validate_required([:name, :output, :parameters])
   end
 end
