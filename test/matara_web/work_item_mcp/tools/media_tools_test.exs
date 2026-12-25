@@ -37,11 +37,11 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
     Map.put(ctx, :workbench_id, to_string(workbench_id))
   end
 
-  defp connect_extension do
+  defp connect_extension(identifier \\ @identifier) do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     url = ScriptedExtension.start!()
     attrs = %{"title" => "Painter", "websocket_url" => url}
-    {:ok, _extension} = Extensions.register(owner, @identifier, attrs)
+    {:ok, _extension} = Extensions.register(owner, identifier, attrs)
 
     assert_receive {:from_matara, socket, %{"method" => "initialize"} = request}, 2_000
     assert_receive {:extension_faults, [_unavailable]}, 2_000
@@ -80,14 +80,65 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
 
   test "list the models of a kind under the Extension's identifier", ctx do
     connect_extension()
-    call = start_call(ctx, ListMediaModels, %{"kind" => "image"})
-    model = %{"name" => "paint/v1", "kind" => "image", "description" => "Paintings."}
+    call = start_call(ctx, ListMediaModels, %{"kind" => "3d", "query" => "stone"})
+    model = %{"name" => "paint/v1", "kind" => "3d", "description" => "Statues."}
 
     assert answer("mediaModel/list", %{"result" => %{"models" => [model]}}) ==
-             %{"kind" => "image"}
+             %{"kind" => "3d", "query" => "stone"}
 
-    assert {:ok, %{"models" => [listed], "errors" => []}} = Task.await(call)
-    assert listed == %{"model" => @model, "kind" => "image", "description" => "Paintings."}
+    assert {:ok, %{"models" => [listed]} = page} = Task.await(call)
+    assert listed == %{"model" => @model, "kind" => "3d", "description" => "Statues."}
+    refute is_map_key(page, "next_cursor")
+  end
+
+  test "list takes from every Extension in turn and goes on where it stopped", ctx do
+    many = connect_extension("com.example.many")
+    few = connect_extension("com.example.few")
+
+    models = fn range ->
+      for n <- range, do: %{"name" => "m#{n}", "kind" => "image", "description" => "Model."}
+    end
+
+    pages = %{
+      {many, nil} => %{"models" => models.(1..30), "nextCursor" => "p2"},
+      {many, "p2"} => %{"models" => models.(31..32)},
+      {few, nil} => %{"models" => models.(1..2)}
+    }
+
+    list = fn args, asked ->
+      call = start_call(ctx, ListMediaModels, args)
+
+      for _request <- 1..asked do
+        assert_receive {:from_matara, socket,
+                        %{"method" => "mediaModel/list", "id" => id} = request},
+                       2_000
+
+        result = pages[{socket, request["params"]["cursor"]}]
+        ScriptedExtension.push(socket, %{"jsonrpc" => "2.0", "id" => id, "result" => result})
+      end
+
+      {:ok, page} = Task.await(call)
+      {Enum.map(page["models"], & &1["model"]), page["next_cursor"]}
+    end
+
+    {first, cursor} = list.(%{}, 2)
+    assert length(first) == 25
+
+    assert Enum.take(first, 5) ==
+             ~w(com.example.few/m1 com.example.many/m1 com.example.few/m2 com.example.many/m2 com.example.many/m3)
+
+    {second, cursor} = list.(%{"cursor" => cursor}, 1)
+    assert second == Enum.map(24..30, &"com.example.many/m#{&1}")
+
+    assert {["com.example.many/m31", "com.example.many/m32"], nil} =
+             list.(%{"cursor" => cursor}, 1)
+  end
+
+  test "list refuses a cursor it did not give", ctx do
+    connect_extension()
+
+    assert {:error, %{"message" => "The cursor is not one list_media_models gave"}} =
+             call_tool(ListMediaModels, ctx.supplier, %{"cursor" => "2"})
   end
 
   test "list says why an Extension's models are missing", ctx do

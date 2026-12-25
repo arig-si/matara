@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Media do
-  @moduledoc "The images, videos and audio Extensions generate for the agent of a Work Item."
+  @moduledoc "The images, videos, audio and 3D models Extensions generate for the agent of a Work Item."
 
   alias JSONRPC.Error
   alias Matara.Execution.Workbenches
@@ -7,32 +7,86 @@ defmodule Matara.Execution.Media do
 
   @lookup_timeout_ms to_timeout(second: 30)
   @generate_timeout_ms to_timeout(minute: 10)
+  @page_size 25
 
-  def list_models(kind) do
-    params = if kind, do: %{kind: kind}, else: %{}
+  @doc "A page of the Media Models of every Extension, taking one from each in turn, the best first."
+  def list_models(request) do
+    with {:ok, positions} <- positions(request[:cursor]) do
+      params = Map.take(request, [:kind, :query])
+      {pages, failures} = positions |> Enum.map(&page(&1, params)) |> Enum.split_with(&is_map/1)
+      {models, positions} = take_in_turn(pages)
 
-    {models, errors} =
-      Extensions.media_model_extensions()
-      |> Enum.map(&list_models(&1, params))
-      |> Enum.split_with(&match?({:ok, _models}, &1))
+      answer =
+        [
+          errors: Enum.map(failures, fn {:error, {:failed, message}} -> message end),
+          next_cursor: cursor(positions)
+        ]
+        |> Enum.reject(fn {_key, value} -> value in [nil, []] end)
+        |> Map.new()
 
-    {:ok,
-     %{
-       models: Enum.flat_map(models, fn {:ok, models} -> models end),
-       errors: Enum.map(errors, fn {:error, {:failed, message}} -> message end)
-     }}
+      {:ok, Map.put(answer, :models, models)}
+    end
   end
 
-  defp list_models(identifier, params) do
+  defp positions(nil), do: {:ok, Enum.map(Extensions.media_model_extensions(), &[&1, nil, 0])}
+
+  defp positions(cursor) do
+    with {:ok, json} <- Base.url_decode64(cursor, padding: false),
+         {:ok, [_ | _] = positions} <- JSON.decode(json) do
+      {:ok, positions}
+    else
+      _unreadable -> {:error, {:rule, "The cursor is not one list_media_models gave"}}
+    end
+  end
+
+  defp cursor([]), do: nil
+  defp cursor(positions), do: positions |> JSON.encode!() |> Base.url_encode64(padding: false)
+
+  defp page([identifier, cursor, shown], params) do
+    params = if cursor, do: Map.put(params, :cursor, cursor), else: params
+
     case Extensions.request(identifier, "mediaModel/list", params, @lookup_timeout_ms) do
-      {:ok, %{"models" => models}} when is_list(models) ->
-        {:ok,
-         for %{"name" => name, "kind" => kind, "description" => description} <- models do
-           %{model: "#{identifier}/#{name}", kind: kind, description: description}
-         end}
+      {:ok, %{"models" => models} = result} when is_list(models) ->
+        models =
+          for %{"name" => name, "kind" => kind, "description" => description} <- models do
+            %{model: "#{identifier}/#{name}", kind: kind, description: description}
+          end
+
+        %{
+          identifier: identifier,
+          cursor: cursor,
+          shown: shown,
+          models: Enum.drop(models, shown),
+          next_cursor: result["nextCursor"]
+        }
 
       other ->
         failed(other, identifier)
+    end
+  end
+
+  defp take_in_turn(pages) do
+    ranked =
+      for {page, order} <- Enum.with_index(pages),
+          {model, rank} <- Enum.with_index(page.models),
+          do: {rank, order, model}
+
+    taken = ranked |> Enum.sort() |> Enum.take(@page_size)
+    counts = Enum.frequencies_by(taken, fn {_rank, order, _model} -> order end)
+
+    positions =
+      for {page, order} <- Enum.with_index(pages),
+          position = position(page, Map.get(counts, order, 0)),
+          do: position
+
+    {Enum.map(taken, fn {_rank, _order, model} -> model end), positions}
+  end
+
+  defp position(page, taken) do
+    cond do
+      taken < length(page.models) -> [page.identifier, page.cursor, page.shown + taken]
+      page.next_cursor -> [page.identifier, page.next_cursor, 0]
+      true -> nil
     end
   end
 

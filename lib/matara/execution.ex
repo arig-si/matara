@@ -25,9 +25,9 @@ defmodule Matara.Execution do
          do: Workbenches.fetch_for_work_item(work_item_id)
   end
 
-  def list_media_models(scope, kind) do
+  def list_media_models(scope, request) do
     with :ok <- Bodyguard.permit(__MODULE__, :read_media_models, scope),
-         do: Media.list_models(kind)
+         do: Media.list_models(request)
   end
 
   def get_media_model(scope, model) do
