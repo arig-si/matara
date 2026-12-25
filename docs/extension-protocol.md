@@ -479,10 +479,10 @@ An Extension MAY serve HTTP next to its WebSocket, at the host and port of its `
 A signed-in user's browser reaches it through Matara, so the Extension needs no published port of its own.
 Only a signed-in user reaches a route, unless the Extension declares it [public](#public-routes).
 
-A `GET` or `HEAD` request for `/ext/<identifier>/<rest>` is sent to `<rest>`, and the query string, as a [path](#paths).
+A `GET`, `HEAD` or `POST` request for `/ext/<identifier>/<rest>` is sent to `<rest>`, and the query string, as a [path](#paths).
 A `HEAD` request is sent as `GET`.
-The Extension Routes are `GET` and `HEAD` only for now.
-Matara passes the status, headers and body of the answer back to the browser.
+Matara passes the body of a `POST` on, and the status, headers and body of the answer back, as they arrive and without reading them.
+Neither has a limit on its size or on the time it takes; Matara gives up after 5 minutes without a byte.
 It does not follow redirects; the browser gets them as they are.
 
 ### Public routes
@@ -535,6 +535,12 @@ Rules:
   On a [public route](#public-routes) a request without it comes from a visitor who is not signed in.
 - The Extension MUST NOT read the `Matara-*` headers under other spellings, such as with `_` for `-`.
 
+### Posts from another site
+
+Matara passes a signed-in user's `POST` on only when its `Origin` header names Matara's own address, so that no other site can send one in the user's name.
+A form on an Extension's page needs nothing for this, but the page MUST NOT set `Referrer-Policy: no-referrer`, with which a browser hides the origin.
+A `POST` from a visitor who is not signed in reaches [public routes](#public-routes) from anywhere; the Extension MUST check itself who sends it.
+
 ### Answers
 
 Matara removes `Set-Cookie` and hop-by-hop headers.
@@ -544,11 +550,12 @@ Matara answers itself:
 | Case | Answer |
 | --- | --- |
 | The user is not signed in, and the route is not public | Redirect to log-in |
-| Any other method than `GET` and `HEAD` | `405` |
+| Any other method than `GET`, `HEAD` and `POST` | `405` |
+| A signed-in user's `POST` that does not come from a page of this Matara | `403` |
 | No such Extension, or it is disabled | `404` |
 | The path has a `.` or `..` segment | `404` |
 | The Extension is not connected, or the request to it fails | `502` |
-| The Extension does not answer within 30 seconds | `504` |
+| The Extension sends nothing for 5 minutes before its answer starts | `504` |
 
 ## Keeping the connection open
 
