@@ -161,7 +161,7 @@ Rules for `dependsOn`:
 
 #### Media Models
 
-A Media Model makes images, videos or audio for agents, and each has an input of its own.
+A Media Model makes images, videos, audio or 3D models for agents, and each has an input of its own.
 While an Extension with `"mediaModels":true` is connected, every agent has three tools:
 
 | Tool | What Matara asks the Extension |
@@ -277,7 +277,7 @@ Rules:
 | | |
 | --- | --- |
 | Direction | Matara to Extension |
-| Params | `kind`: `image`, `video` or `audio`, optional |
+| Params | `kind`: `image`, `video`, `audio` or `3d`, optional |
 | Result | `models`: list of objects |
 | Errors | Any; its `message` is shown to the agent |
 

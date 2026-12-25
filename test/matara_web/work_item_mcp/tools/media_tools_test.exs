@@ -80,14 +80,14 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
 
   test "list the models of a kind under the Extension's identifier", ctx do
     connect_extension()
-    call = start_call(ctx, ListMediaModels, %{"kind" => "image"})
-    model = %{"name" => "paint/v1", "kind" => "image", "description" => "Paintings."}
+    call = start_call(ctx, ListMediaModels, %{"kind" => "3d"})
+    model = %{"name" => "paint/v1", "kind" => "3d", "description" => "Statues."}
 
     assert answer("mediaModel/list", %{"result" => %{"models" => [model]}}) ==
-             %{"kind" => "image"}
+             %{"kind" => "3d"}
 
     assert {:ok, %{"models" => [listed], "errors" => []}} = Task.await(call)
-    assert listed == %{"model" => @model, "kind" => "image", "description" => "Paintings."}
+    assert listed == %{"model" => @model, "kind" => "3d", "description" => "Statues."}
   end
 
   test "list says why an Extension's models are missing", ctx do

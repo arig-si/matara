@@ -1,5 +1,5 @@
 defmodule MataraWeb.WorkItemMcp.Tools.ListMediaModels do
-  @moduledoc "List the models you can generate images, videos and audio with: what each makes and what it is for. These are not language models. Then read what a model takes with get_media_model and run it with generate_media. `errors` says which models could not be listed and why."
+  @moduledoc "List the media models you can generate images, videos, audio and 3D models with: what each makes and what it is for. These are not language models. Then read what a model takes with get_media_model and run it with generate_media. `errors` says which models could not be listed and why."
 
   use Anubis.Server.Component, type: :tool
 
@@ -8,7 +8,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.ListMediaModels do
   alias Matara.Execution
 
   schema do
-    field :kind, {:enum, ~w(image video audio), type: :string},
+    field :kind, {:enum, ~w(image video audio 3d), type: :string},
       description: "Only the models that make this. Defaults to all."
   end
 

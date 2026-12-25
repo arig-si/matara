@@ -1,5 +1,5 @@
 defmodule MataraWeb.WorkItemMcp.Tools.GenerateMedia do
-  @moduledoc "Generate images, videos or audio with a media model and save them in your Workbench. Waits until they are there. Returns the path and media type of each file, and in data what else the provider gave, such as an id to use in a later input."
+  @moduledoc "Generate images, videos, audio or 3D models with a media model and save them in your Workbench. Waits until they are there. Returns the path and media type of each file, and in data what else the provider gave, such as an id to use in a later input."
 
   use Anubis.Server.Component, type: :tool
 

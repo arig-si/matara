@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Media do
-  @moduledoc "The images, videos and audio Extensions generate for the agent of a Work Item."
+  @moduledoc "The images, videos, audio and 3D models Extensions generate for the agent of a Work Item."
 
   alias JSONRPC.Error
   alias Matara.Execution.Workbenches
