@@ -41,7 +41,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
-- Let agents generate images with an Extension's model (#PR)
+- Let agents generate images with an Extension's model (#494)
 - Let an Extension put a file from a URL into a Workbench (#492)
 - Let an Extension declare routes that need no sign-in (#489)
 - Let a Work Item mark a Work Part and its Customer read its Work Plan (#482)
