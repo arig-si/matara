@@ -54,8 +54,6 @@ if url = System.get_env("WALGIT_URL") do
 end
 
 if config_env() == :dev do
-  config :matara, MataraWeb.Endpoint, url: [host: System.get_env("PHX_HOST", "localhost")]
-
   # Reload browser tabs when matching files change.
   config :matara, MataraWeb.Endpoint,
     live_reload: [
@@ -70,6 +68,8 @@ if config_env() == :dev do
         ~r"lib/matara_web/(controllers|live|components)/.*\.(ex|heex)$"E
       ]
     ]
+
+  config :matara, MataraWeb.Endpoint, url: [host: System.get_env("PHX_HOST", "localhost")]
 end
 
 if config_env() == :prod do
