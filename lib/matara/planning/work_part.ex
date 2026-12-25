@@ -49,6 +49,8 @@ defmodule Matara.Planning.WorkPart do
     |> unique_constraint([:work_plan_id, :key], error_key: :key, message: "is given twice")
   end
 
+  def ended_states, do: @ended_states
+
   def ended?(work_part), do: work_part.state in @ended_states
 
   defp put_times(changeset, now) do

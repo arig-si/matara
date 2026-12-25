@@ -378,6 +378,31 @@ defmodule Matara.PlanningTest do
     end
   end
 
+  test "cancel_open_work_parts/2 cancels the planned and started parts and tells who follows",
+       ctx do
+    {:ok, %{parts: [_, _, done]} = before} =
+      upsert(ctx, [
+        %{"key" => "core", "title" => "Core", "state" => "started"},
+        %{"key" => "build", "title" => "Build"},
+        %{"key" => "docs", "title" => "Docs", "state" => "done"}
+      ])
+
+    :ok = Planning.subscribe_work_plans(ctx.member, order(ctx))
+
+    assert Planning.cancel_open_work_parts(ctx.member, [work_item(ctx)]) == :ok
+
+    assert [
+             %{state: :cancelled, started_at: %DateTime{}, ended_at: %DateTime{}},
+             %{state: :cancelled, started_at: %DateTime{} = at, ended_at: at},
+             ^done
+           ] = parts(ctx)
+
+    assert heard().lock_version > before.lock_version
+
+    assert Planning.cancel_open_work_parts(ctx.member, [work_item(ctx)]) == :ok
+    refute_received {:updated, _}
+  end
+
   describe "check_all_work_parts_ended/2" do
     test "names the parts that are planned or started", ctx do
       assert check(ctx.supplier, ctx) == :ok

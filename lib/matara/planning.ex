@@ -6,6 +6,7 @@ defmodule Matara.Planning do
   alias Matara.Access.Principal
   alias Matara.Access.Scope
   alias Matara.Planning.Events
+  alias Matara.Planning.WorkPart
   alias Matara.Planning.WorkPlan
   alias Matara.Repo
   alias Matara.Work
@@ -75,6 +76,38 @@ defmodule Matara.Planning do
       :ok = Events.publish(work_plan)
       {:ok, Repo.preload(work_plan, :parts, force: true)}
     end
+  end
+
+  def cancel_open_work_parts(%Scope{}, work_items) do
+    now = DateTime.utc_now(:second)
+    work_item_ids = Enum.map(work_items, & &1.id)
+    open_parts = where(WorkPart, [part], part.state not in ^WorkPart.ended_states())
+
+    {:ok, work_plans} =
+      Repo.transact(fn ->
+        {_count, work_plans} =
+          WorkPlan
+          |> where([plan], plan.work_item_id in ^work_item_ids)
+          |> where([plan], plan.id in subquery(select(open_parts, [part], part.work_plan_id)))
+          |> select([plan], plan)
+          |> Repo.update_all(set: [updated_at: now], inc: [lock_version: 1])
+
+        open_parts
+        |> where([part], part.work_plan_id in ^Enum.map(work_plans, & &1.id))
+        |> update([part],
+          set: [
+            state: :cancelled,
+            started_at: coalesce(part.started_at, ^now),
+            ended_at: ^now,
+            updated_at: ^now
+          ]
+        )
+        |> Repo.update_all([])
+
+        {:ok, work_plans}
+      end)
+
+    Enum.each(work_plans, &Events.publish/1)
   end
 
   def check_all_work_parts_ended(scope, work_item) do
