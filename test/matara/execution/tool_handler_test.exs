@@ -30,7 +30,10 @@ defmodule Matara.Execution.ToolHandlerTest do
                "method" => "tools/list"
              })
 
-    expected = Enum.map(MataraWeb.WorkItemMcp.Server.__components__(:tool), & &1.name)
+    expected =
+      Enum.map(MataraWeb.WorkItemMcp.Server.__components__(:tool), & &1.name) --
+        ["generate_image"]
+
     assert Enum.sort(Enum.map(tools, & &1["name"])) == Enum.sort(expected)
     assert length(tools) == 21
     assert Enum.all?(tools, &(is_map(&1["inputSchema"]) and is_binary(&1["description"])))
