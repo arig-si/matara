@@ -97,8 +97,8 @@ defmodule Matara.WorkbenchProviders do
   def write_file(%Scope{}, id, workbench_id, %FileWrite{} = file_write),
     do: Calls.start(id, {:write_file, workbench_id, file_write})
 
-  def start_agent(%Scope{}, id, workbench_id, harness),
-    do: Calls.start(id, {:start_agent, workbench_id, harness})
+  def start_agent(%Scope{}, id, workbench_id, harness, inference \\ nil),
+    do: Calls.start(id, {:start_agent, workbench_id, harness, inference})
 
   def stop_agent(%Scope{}, id, workbench_id), do: Calls.start(id, {:stop_agent, workbench_id})
 

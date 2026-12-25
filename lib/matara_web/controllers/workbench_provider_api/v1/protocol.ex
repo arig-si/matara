@@ -65,10 +65,17 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
     end
   end
 
-  def request({:start_agent, workbench_id, harness}) do
-    if text?(workbench_id) and text?(harness),
-      do: {:ok, {"agent/start", %{workbenchId: workbench_id, harness: harness}}},
-      else: :error
+  def request({:start_agent, workbench_id, harness, inference}) do
+    if text?(workbench_id) and text?(harness) do
+      params = %{workbenchId: workbench_id, harness: harness}
+
+      params =
+        if inference, do: Map.put(params, :inference, Map.from_struct(inference)), else: params
+
+      {:ok, {"agent/start", params}}
+    else
+      :error
+    end
   end
 
   def request({:stop_agent, workbench_id}) do

@@ -463,4 +463,77 @@ defmodule Matara.Execution.ExtensionHooksTest do
     refute Map.has_key?(notification, "id")
     refute_receive {:from_matara, ^beta, %{"method" => "workbench/destroyed"}}, 100
   end
+
+  describe "inference from an Extension" do
+    defp place_with_inference(ctx) do
+      harness = %{"model" => "gpt-6-luna", "inference" => @alpha}
+      id = work_item(ctx.provider, %{}, harness, [])
+      {_agent, provider} = start_agent(ctx, [])
+      Execution.ensure_work_item(id, ctx.options)
+      make_ready(provider)
+      id
+    end
+
+    defp inference_asked_of(socket) do
+      assert_receive {:from_matara, ^socket, %{"method" => "inference/get"} = request}, 3_000
+      request
+    end
+
+    defp blocker(id) do
+      assert_receive {:from_matara, "workbench/destroy", _params}, 3_000
+      eventually_blocked(id, 100)
+    end
+
+    defp eventually_blocked(id, tries) do
+      case blockers(id) do
+        [] when tries > 0 ->
+          Process.sleep(20)
+          eventually_blocked(id, tries - 1)
+
+        found ->
+          found
+      end
+    end
+
+    test "is asked for before the agent starts, and handed to its provider", ctx do
+      socket = extension(@alpha, %{"hooks" => []})
+      healthy(ctx, 1)
+      id = place_with_inference(ctx)
+
+      request = inference_asked_of(socket)
+      assert request["params"] == %{"workItemId" => id, "model" => "gpt-6-luna"}
+
+      result = %{
+        "path" => "/v1",
+        "api" => "responses",
+        "key" => "k",
+        "model" => %{"id" => "gpt-6-luna", "input" => 0.1, "contextWindow" => 272_000}
+      }
+
+      ScriptedExtension.push(socket, %{
+        "jsonrpc" => "2.0",
+        "id" => request["id"],
+        "result" => result
+      })
+
+      assert_receive {:from_matara, "agent/start", %{"inference" => inference}}, 3_000
+      assert inference == %{result | "path" => "/ext/#{@alpha}/v1"}
+    end
+
+    test "that is refused is a Blocker with the Extension's words", ctx do
+      socket = extension(@alpha, %{"hooks" => []})
+      healthy(ctx, 1)
+      id = place_with_inference(ctx)
+      fail(socket, inference_asked_of(socket), "Nobody is signed in.")
+
+      assert [%{detail: detail}] = blocker(id)
+      assert detail =~ "Nobody is signed in."
+    end
+
+    test "of an Extension that is not registered is a Blocker", ctx do
+      id = place_with_inference(ctx)
+      assert [%{detail: detail}] = blocker(id)
+      assert detail =~ "it is not registered"
+    end
+  end
 end

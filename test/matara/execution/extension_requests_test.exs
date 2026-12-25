@@ -106,6 +106,30 @@ defmodule Matara.Execution.ExtensionRequestsTest do
     end
   end
 
+  describe "workItem/get" do
+    defp get(work_item_id) do
+      params = %{"workItemId" => work_item_id}
+      ExtensionRequests.handle_request("com.example.a", "workItem/get", params)
+    end
+
+    test "says whether the Work Item has ended", ctx do
+      id = work_item(ctx.provider, %{}, %{}, [])
+      assert get(id) == {:ok, %{ended: false}}
+
+      member = Matara.Accounts.scope_for_user(Matara.AcceptanceFixtures.user(:member))
+      Matara.WorkFixtures.cancel_work_item(member, id, %{})
+      Matara.WorkSubscribers.run(Matara.WorkSubscribers.all())
+      assert get(id) == {:ok, %{ended: true}}
+    end
+
+    test "does not know a Work Item that does not exist" do
+      unknown = {:error, -32_014, "Unknown Work Item"}
+      assert get(to_string(Ids.new_work_item_id())) == unknown
+      assert get("nonsense") == unknown
+      assert get(nil) == {:error, -32_602, "Invalid params"}
+    end
+  end
+
   describe "file/write" do
     @from "https://files.example/cat.png?signature=abc"
 

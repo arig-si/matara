@@ -42,7 +42,8 @@ defmodule Matara.Application do
   defp extensions do
     handlers = %{
       "workbench/exec" => ExtensionRequests,
-      "file/write" => ExtensionRequests
+      "file/write" => ExtensionRequests,
+      "workItem/get" => ExtensionRequests
     }
 
     if Environment.sandbox?(), do: [], else: [{Matara.Extensions.Supervisor, handlers: handlers}]
