@@ -7,8 +7,8 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
   alias Matara.Extensions.Storage
 
   @identifier "com.example.tickets"
-  @update_attrs %{"websocket_url" => "wss://tickets.example:4000/matara"}
-  @invalid_attrs %{"websocket_url" => nil}
+  @update_attrs %{"title" => "Tickets", "websocket_url" => "wss://tickets.example:4000/matara"}
+  @invalid_attrs %{"title" => nil, "websocket_url" => nil}
 
   setup :register_and_authorize_owner
 
@@ -17,7 +17,10 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
 
     test "lists all extensions without their keys", %{conn: conn} do
       conn = get(conn, ~p"/rest/v1/extensions")
-      assert [%{"identifier" => @identifier} = extension] = json_response(conn, 200)["data"]
+
+      assert [%{"identifier" => @identifier, "title" => "Tickets"} = extension] =
+               json_response(conn, 200)["data"]
+
       refute Map.has_key?(extension, "key")
       assert_operation_response(conn, "list_extensions")
     end
@@ -29,6 +32,7 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
 
       assert %{
                "identifier" => @identifier,
+               "title" => "Tickets",
                "websocket_url" => "wss://tickets.example:4000/matara",
                "key" => _
              } =

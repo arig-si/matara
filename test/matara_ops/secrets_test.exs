@@ -36,7 +36,10 @@ defmodule MataraOps.SecretsTest do
     original: original
   } do
     key =
-      resource(token, :put, "/extensions/com.example.keyed", %{"websocket_url" => "ws://x.test"})[
+      resource(token, :put, "/extensions/com.example.keyed", %{
+        "title" => "Keyed",
+        "websocket_url" => "ws://x.test"
+      })[
         "key"
       ]
 

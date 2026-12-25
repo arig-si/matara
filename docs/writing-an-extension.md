@@ -7,18 +7,19 @@ connection are in the [Extension protocol](extension-protocol.md).
 ## Registering
 
 An Owner registers the Extension under an identifier such as
-`com.example.tickets`, with the address Matara connects to:
+`com.example.tickets`, with the title Matara shows for it and the address Matara
+connects to:
 
 ```sh
 curl -fsS -X PUT "$MATARA_URL/rest/v1/extensions/com.example.tickets" \
   -H "Authorization: Bearer $OWNER_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"websocket_url":"wss://tickets.example/matara"}'
+  -d '{"title":"Tickets","websocket_url":"wss://tickets.example/matara"}'
 ```
 
 Registration returns a 43-character key once. Store that key securely in the
 Extension's configuration. Registering the same identifier again replaces the
-key and the address. Matara stores the key encrypted with
+key, the title and the address. Matara stores the key encrypted with
 `MATARA_SECRETS_KEY`, the same key that encrypts Floor secrets; rotating
 `SECRET_KEY_BASE` does not affect it.
 
@@ -34,7 +35,8 @@ found" to requests you do not know and answer Pings with Pongs, which most
 WebSocket libraries do.
 
 While a registered Extension is not connected, no Work Item of the instance
-starts, so keep it running or delete its registration.
+starts, so keep it running, turn it off on the Settings page or delete its
+registration.
 
 ## Keeping state
 

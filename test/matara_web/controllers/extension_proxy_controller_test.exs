@@ -18,7 +18,9 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
 
     url = ScriptedExtension.start!(http: &answer/1)
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
-    {:ok, %{key: key}} = Extensions.register(owner, @identifier, %{"websocket_url" => url})
+
+    {:ok, %{key: key}} =
+      Extensions.register(owner, @identifier, %{"title" => "Clone", "websocket_url" => url})
 
     assert_receive {:from_matara, socket, %{"method" => "initialize"} = request}, 2_000
 
@@ -186,7 +188,11 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     url = ScriptedExtension.start!(status: 401)
 
     capture_log(fn ->
-      {:ok, _} = Extensions.register(ctx.owner, "com.example.gone", %{"websocket_url" => url})
+      {:ok, _} =
+        Extensions.register(ctx.owner, "com.example.gone", %{
+          "title" => "Clone",
+          "websocket_url" => url
+        })
 
       assert ctx.conn |> get("/ext/com.example.gone/a") |> response(502)
     end)

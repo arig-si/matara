@@ -34,7 +34,8 @@ defmodule Matara.Extensions.Supervisor do
       faults: [Health.unread()],
       connected: [],
       healthy_connected: :unhealthy,
-      connections: %{}
+      connections: %{},
+      statuses: %{}
     )
 
     parts = [

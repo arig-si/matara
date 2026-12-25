@@ -6,6 +6,7 @@ defmodule Matara.Extensions.Extension do
   import Ecto.Query, only: [where: 2]
   import Matara.Access.Scope, only: [is_owner: 1]
 
+  alias Matara.Text
   alias OpenApiSpex.Schema
 
   @identifier_pattern ~S"^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
@@ -17,6 +18,7 @@ defmodule Matara.Extensions.Extension do
   @primary_key false
   schema "extensions" do
     field :identifier, :string, primary_key: true
+    field :title, :string
     field :websocket_url, :string
     field :enabled, :boolean, default: true
     field :ciphertext, :binary, redact: true
@@ -28,6 +30,8 @@ defmodule Matara.Extensions.Extension do
     key: :identifier,
     schema: %Schema{type: :string, minLength: 1, maxLength: 253, pattern: @identifier_pattern}
   )
+
+  open_api_property(key: :title, schema: required_text(200))
 
   open_api_property(
     key: :websocket_url,
@@ -60,7 +64,7 @@ defmodule Matara.Extensions.Extension do
     }
   )
 
-  @fields [:identifier, :websocket_url, :enabled, :registered_at]
+  @fields [:identifier, :title, :websocket_url, :enabled, :registered_at]
 
   open_api_schema(
     title: "Extension",
@@ -81,7 +85,7 @@ defmodule Matara.Extensions.Extension do
 
   def changeset(extension, attrs) do
     extension
-    |> cast(attrs, [:identifier, :websocket_url, :enabled],
+    |> cast(attrs, [:identifier, :title, :websocket_url, :enabled],
       message: fn
         :websocket_url, _meta -> @invalid_websocket_url
         :enabled, _meta -> @invalid_enabled
@@ -89,8 +93,10 @@ defmodule Matara.Extensions.Extension do
       end
     )
     |> validate_required([:identifier], message: "is invalid")
+    |> validate_required([:title])
     |> validate_required([:enabled], message: @invalid_enabled)
     |> validate_required([:websocket_url], message: @invalid_websocket_url)
+    |> Text.validate(:title, 200)
     |> validate_format(:identifier, @identifier_regex, message: "is invalid")
     |> validate_change(:websocket_url, fn :websocket_url, url ->
       if websocket_url?(url), do: [], else: [websocket_url: @invalid_websocket_url]

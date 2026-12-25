@@ -107,7 +107,10 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
         200,
         response,
         Operations.request_body(
-          Schemas.object(request_fields([:websocket_url, :enabled]), [:websocket_url])
+          Schemas.object(request_fields([:title, :websocket_url, :enabled]), [
+            :title,
+            :websocket_url
+          ])
         )
       )
 
@@ -131,7 +134,7 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
     %{
       operation
       | description:
-          "Owner only. Turns the Extension on or off. Its key and websocket_url stay as they are."
+          "Owner only. Turns the Extension on or off. Its key, title and websocket_url stay as they are."
     }
   end
 

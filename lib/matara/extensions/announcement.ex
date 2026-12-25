@@ -11,7 +11,6 @@ defmodule Matara.Extensions.Announcement do
     field :hooks, {:array, :string}
     field :events, {:array, :string}, default: []
     field :depends_on, {:array, :string}, default: []
-    field :title, :string
 
     embeds_one :ui, Ui, primary_key: false do
       field :settings, :string
@@ -27,14 +26,14 @@ defmodule Matara.Extensions.Announcement do
     {depends_on, result} = Map.pop(result, "dependsOn", [])
 
     %__MODULE__{identifier: identifier}
-    |> cast(Map.put(result, "depends_on", depends_on), [:hooks, :events, :depends_on, :title])
+    |> cast(Map.put(result, "depends_on", depends_on), [:hooks, :events, :depends_on])
     |> cast_embed(:ui, with: &cast(&1, &2, [:settings]))
     |> cast_embed(:routes, with: &route_changeset/2)
     |> validate_required([:hooks, :events, :depends_on])
     |> apply_action(:initialize)
     |> case do
       {:ok, said} ->
-        {:ok, %{said | title: said.title || identifier, ui: said.ui || %__MODULE__.Ui{}}}
+        {:ok, %{said | ui: said.ui || %__MODULE__.Ui{}}}
 
       {:error, _changeset} ->
         {:error, :malformed}

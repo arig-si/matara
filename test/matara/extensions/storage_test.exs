@@ -9,7 +9,7 @@ defmodule Matara.Extensions.StorageTest do
 
   @identifier "com.example.storage"
   @other "com.example.storage-other"
-  @registration %{"websocket_url" => "ws://storage.example/matara"}
+  @registration %{"title" => "Storage", "websocket_url" => "ws://storage.example/matara"}
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))

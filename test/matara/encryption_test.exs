@@ -35,6 +35,7 @@ defmodule Matara.EncryptionTest do
   test "reads an Extension key stored before Matara.Encryption" do
     Repo.insert!(%Extension{
       identifier: "com.example.stored",
+      title: "Keyed",
       websocket_url: "ws://x.test",
       ciphertext: @extension_ciphertext,
       registered_at: DateTime.utc_now(:microsecond)

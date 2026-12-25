@@ -47,7 +47,11 @@ defmodule Matara.Execution.DispatcherTest do
     Extensions.subscribe_to_faults(ctx.options.extensions)
     url = ScriptedExtension.start!()
 
-    {:ok, _} = Extensions.register(owner, "com.example.clone", %{"websocket_url" => url})
+    {:ok, _} =
+      Extensions.register(owner, "com.example.clone", %{
+        "title" => "Clone",
+        "websocket_url" => url
+      })
 
     assert_receive {:from_matara, socket, %{"method" => "initialize"} = request}, 2_000
     id = work_item(ctx.provider)

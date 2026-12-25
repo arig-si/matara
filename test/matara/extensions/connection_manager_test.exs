@@ -77,7 +77,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
 
   defp register(ctx, identifier \\ @identifier) do
     {:ok, %{key: key}} =
-      Extensions.register(ctx.owner, identifier, %{"websocket_url" => ctx.url})
+      Extensions.register(ctx.owner, identifier, %{"title" => "Clone", "websocket_url" => ctx.url})
 
     key
   end
@@ -121,30 +121,28 @@ defmodule Matara.Extensions.ConnectionManagerTest do
                hooks: ["workbench/prepare"],
                events: ["workbench/destroyed"],
                depends_on: [],
-               title: @identifier,
                ui: %Announcement.Ui{settings: nil},
                routes: []
              }
            ]
   end
 
-  test "keeps the title and the Settings path an Extension announces", ctx do
+  test "keeps the Settings path an Extension announces", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
 
-    healthy(ctx, %{"title" => "Clone", "ui" => %{"settings" => "/settings"}})
+    healthy(ctx, %{"ui" => %{"settings" => "/settings"}})
 
-    assert [%{title: "Clone", ui: %{settings: "/settings"}}] =
+    assert [%{ui: %{settings: "/settings"}}] =
              Extensions.connected(ctx.connection_manager)
   end
 
-  test "closes a connection whose title, ui or routes do not fit", ctx do
+  test "closes a connection whose ui or routes do not fit", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
 
     capture_log(fn ->
       for result <- [
-            %{"title" => 1},
             %{"ui" => "/x"},
             %{"ui" => %{"settings" => 1}},
             %{"routes" => [%{"public" => true}]},
@@ -343,6 +341,24 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     end)
   end
 
+  test "tells when an Extension connects, answers and cannot be reached", ctx do
+    ctx = with_connection_manager(ctx)
+    Extensions.subscribe_to_statuses(ctx.connection_manager)
+    register(ctx)
+    assert_receive {:extension_statuses, %{@identifier => :connecting}}, 2_000
+
+    ctx = healthy(ctx)
+    assert_receive {:extension_statuses, %{@identifier => {:up, %Announcement{}}}}, 2_000
+
+    set_enabled(ctx, false)
+    assert_receive {:extension_statuses, statuses} when statuses == %{}, 2_000
+
+    capture_log(fn ->
+      register(%{ctx | url: "ws://127.0.0.1:1"})
+      assert_receive {:extension_statuses, %{@identifier => :down}}, 2_000
+    end)
+  end
+
   test "closes and retries when initialize is refused", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
@@ -365,6 +381,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
   test "an Extension registered before the upgrade does not count for health" do
     Repo.insert!(%Extension{
       identifier: @identifier,
+      title: "Clone",
       websocket_url: "",
       enabled: false,
       ciphertext: Matara.Encryption.encrypt(String.duplicate("A", 43), "extension-key:v1"),

@@ -191,7 +191,8 @@ defmodule Matara.Extensions.ConnectionManager do
   defp missing_status(_target), do: :connecting
 
   defp publish(name, faults, statuses, current) do
-    [faults: before] = :ets.lookup(name, :faults)
+    [faults: faults_before] = :ets.lookup(name, :faults)
+    [statuses: statuses_before] = :ets.lookup(name, :statuses)
 
     connections =
       for {identifier, {pid, {:up, _}}} <- current, into: %{}, do: {identifier, pid}
@@ -202,9 +203,11 @@ defmodule Matara.Extensions.ConnectionManager do
       faults: faults,
       connected: connected,
       healthy_connected: if(faults == [], do: connected, else: :unhealthy),
-      connections: connections
+      connections: connections,
+      statuses: statuses
     )
 
-    if faults != before, do: Extensions.publish_faults(name, faults)
+    if faults != faults_before, do: Extensions.publish_faults(name, faults)
+    if statuses != statuses_before, do: Extensions.publish_statuses(name, statuses)
   end
 end

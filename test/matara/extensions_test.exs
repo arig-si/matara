@@ -8,6 +8,7 @@ defmodule Matara.ExtensionsTest do
 
   @identifier "com.example.tickets"
   @url "wss://tickets.example:4000/matara"
+  @attrs %{"title" => "Tickets", "websocket_url" => @url}
 
   setup do
     %{owner: Accounts.scope_for_user(AcceptanceFixtures.user(:owner))}
@@ -25,7 +26,7 @@ defmodule Matara.ExtensionsTest do
             Enum.join(List.duplicate(String.duplicate("a", 63), 4), ".")
           ] do
         assert {:error, changeset} =
-                 Extensions.register(owner, identifier, %{"websocket_url" => @url})
+                 Extensions.register(owner, identifier, @attrs)
 
         assert %{identifier: [_]} = errors_on(changeset)
       end
@@ -44,7 +45,7 @@ defmodule Matara.ExtensionsTest do
             "ws://tickets.example/a b"
           ] do
         assert {:error, changeset} =
-                 Extensions.register(owner, @identifier, %{"websocket_url" => url})
+                 Extensions.register(owner, @identifier, %{@attrs | "websocket_url" => url})
 
         assert %{websocket_url: ["must be a ws:// or wss:// URL with a host"]} =
                  errors_on(changeset)
@@ -58,19 +59,32 @@ defmodule Matara.ExtensionsTest do
                errors_on(changeset)
     end
 
+    test "without a title returns an error", %{owner: owner} do
+      for attrs <- [%{"websocket_url" => @url}, %{@attrs | "title" => " "}] do
+        assert {:error, changeset} = Extensions.register(owner, @identifier, attrs)
+        assert %{title: ["can't be blank"]} = errors_on(changeset)
+      end
+    end
+
+    test "replaces the title on each registration", %{owner: owner} do
+      {:ok, _first} = Extensions.register(owner, @identifier, @attrs)
+      {:ok, _second} = Extensions.register(owner, @identifier, %{@attrs | "title" => "Desk"})
+      assert %{title: "Desk"} = Extensions.get_extension!(owner, @identifier)
+    end
+
     test "replaces the key on each registration", %{owner: owner} do
       assert {:ok, %{key: first}} =
-               Extensions.register(owner, @identifier, %{"websocket_url" => @url})
+               Extensions.register(owner, @identifier, @attrs)
 
       assert {:ok, %{key: second}} =
-               Extensions.register(owner, @identifier, %{"websocket_url" => @url})
+               Extensions.register(owner, @identifier, @attrs)
 
       assert first != second
       assert {:ok, <<_::256>>} = Base.url_decode64(second, padding: false)
     end
 
     test "stores the key encrypted and keeps the ciphertext out of inspect", %{owner: owner} do
-      {:ok, %{key: key}} = Extensions.register(owner, @identifier, %{"websocket_url" => @url})
+      {:ok, %{key: key}} = Extensions.register(owner, @identifier, @attrs)
 
       stored = Repo.get!(Extension, @identifier)
       refute stored.ciphertext =~ key
@@ -80,7 +94,7 @@ defmodule Matara.ExtensionsTest do
 
   describe "set_enabled/3" do
     setup %{owner: owner} do
-      {:ok, response} = Extensions.register(owner, @identifier, %{"websocket_url" => @url})
+      {:ok, response} = Extensions.register(owner, @identifier, @attrs)
       %{extension: Extensions.get_extension!(owner, @identifier), response: response}
     end
 
@@ -124,15 +138,29 @@ defmodule Matara.ExtensionsTest do
       assert %{enabled: [_]} = errors_on(changeset)
 
       assert {:ok, %{enabled: true}} =
-               Extensions.register(ctx.owner, @identifier, %{"websocket_url" => @url})
+               Extensions.register(ctx.owner, @identifier, @attrs)
     end
 
     test "registers a disabled Extension when asked to", %{owner: owner} do
       assert {:ok, %{enabled: false}} =
                Extensions.register(owner, @identifier, %{
+                 "title" => "Tickets",
                  "websocket_url" => @url,
                  "enabled" => false
                })
+    end
+  end
+
+  describe "list_titles/1" do
+    test "gives every user the titles, and no address", %{owner: owner} do
+      {:ok, _} = Extensions.register(owner, @identifier, Map.put(@attrs, "enabled", false))
+      {:ok, _} = Extensions.register(owner, "com.example.clone", %{@attrs | "title" => "Clone"})
+      viewer = Accounts.scope_for_user(AcceptanceFixtures.user(:viewer))
+
+      assert Extensions.list_titles(viewer) == [
+               %{identifier: "com.example.clone", title: "Clone", enabled: true},
+               %{identifier: @identifier, title: "Tickets", enabled: false}
+             ]
     end
   end
 

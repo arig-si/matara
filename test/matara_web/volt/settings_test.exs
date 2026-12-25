@@ -3,16 +3,18 @@ defmodule MataraWeb.Volt.SettingsTest do
 
   alias MataraWeb.Volt.SSR
 
-  defp text(cards) do
-    SSR.render("Settings", %{cards: cards, failed: false}, %{})["html"]
+  defp text(state, card) do
+    row = %{identifier: "com.example.github", title: "GitHub", state: state, card: card}
+
+    SSR.render("Settings", %{extensions: [row], editable: true}, %{})["html"]
     |> LazyHTML.from_fragment()
     |> LazyHTML.text()
   end
 
-  test "heads each card with its title and says so when its content could not be shown" do
-    card = %{identifier: "com.example.github", title: "GitHub", content: nil}
-
-    assert text([card]) =~ "GitHub"
-    assert text([card]) =~ "This Extension's settings could not be shown"
+  test "heads each row with its title and says what is wrong" do
+    assert text("off", nil) =~ "GitHub"
+    refute text("off", nil) =~ "Not connected"
+    assert text("not_connected", nil) =~ "Not connected"
+    assert text("on", %{content: nil}) =~ "This Extension's settings could not be shown"
   end
 end
