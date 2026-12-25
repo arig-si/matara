@@ -339,18 +339,34 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       %{
         id: id,
         parentId: parent_id,
+        partId: nil,
         title: title,
+        stationId: station,
         station: station,
         createdAt: start,
         endedAt: nil,
-        turns: turns
+        turns: turns,
+        parts: []
       }
     end
+
+    part = %{
+      id: "p1",
+      key: "old",
+      title: "Try the old way",
+      state: "cancelled",
+      dependsOn: [],
+      startedAt: start,
+      endedAt: minute.(5)
+    }
 
     timeline = %{
       now: minute.(65),
       items: [
-        item.("root", nil, "Ship it", "builder", [%{from: start, to: minute.(5)}]),
+        %{
+          item.("root", nil, "Ship it", "builder", [%{from: start, to: minute.(5)}])
+          | parts: [part]
+        },
         item.("child", "root", "Check it", "tester", []),
         item.("late", "child", "Retry it", "tester", [%{from: minute.(60), to: nil}])
       ]
@@ -456,6 +472,8 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ ~s(data-phx-link-state="replace")
     assert html =~ "builder"
     assert html =~ "Check it, tester"
+    assert html =~ "Try the old way"
+    assert html =~ "cancelled"
     assert html =~ "55 min"
     assert html =~ "Now 11:05"
 
