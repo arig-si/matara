@@ -105,6 +105,7 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
       |> put_req_header("authorization", "Bearer browser")
       |> put_req_header("matara-user-role", "owner")
       |> put_req_header("matara-other", "x")
+      |> put_req_header("matara-forwarded-authorization", "Bearer forged")
       |> put_req_header("x-kept", "kept")
       |> get("#{@root}/a%20b/c/?q=1&q=%202|{}")
 
@@ -113,6 +114,7 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     %{headers: headers} = request = received()
     assert %{method: "GET", path: "/a%20b/c/", query: "q=1&q=%202%7C%7B%7D"} = request
     assert values(headers, "authorization") == ["Bearer " <> ctx.key]
+    assert values(headers, "matara-forwarded-authorization") == ["Bearer browser"]
     assert values(headers, "matara-user-id") == [to_string(ctx.user.id)]
     assert values(headers, "matara-user-role") == ["member"]
     assert values(headers, "matara-base-url") == ["#{MataraWeb.Endpoint.url()}#{@root}/"]

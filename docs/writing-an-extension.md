@@ -56,5 +56,8 @@ A Station's `extensions.<identifier>` value is configuration for that Extension:
       may: { read: true, close: false }
 ```
 
+An Extension that offers models is named in the settings of the Station's Harness
+instead, and answers [`inference/get`](extension-protocol.md#inferenceget).
+
 A Work Order can be submitted only when every Extension declared by its Revision
 is registered.

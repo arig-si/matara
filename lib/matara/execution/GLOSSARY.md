@@ -10,6 +10,9 @@ One running instance of a *Harness*, which Matara talks to in ACP.
 **Harness**:
 The software an agent runs, such as Ducktory, Claude Code or Codex.
 
+**Inference**:
+What an *Extension* gives one *Work Item*'s agent to use a model with: the model, where to reach it and the key.
+
 **LLM Worker**:
 A *Worker* that does its work through an agent.
 

@@ -14,6 +14,7 @@ defmodule Matara.Execution.ProviderReplies do
           {:next, atom(), changes()}
           | {:retry, changes()}
           | {:ask_again, changes()}
+          | {:start_agent, struct()}
           | :step_done
           | :start_over
           | {:retry_destroy, term()}
@@ -59,6 +60,12 @@ defmodule Matara.Execution.ProviderReplies do
 
   def reply(:setting_up, :prepare, {:error, reason}, %{step: step}),
     do: {:close, Blockers.setup_failed(step, extension_reason(reason))}
+
+  def reply(:starting_agent, :inference, {:ok, inference}, _ctx), do: {:start_agent, inference}
+  def reply(:starting_agent, :inference, {:error, :not_connected}, _ctx), do: {:retry, []}
+
+  def reply(:starting_agent, :inference, {:error, reason}, _ctx),
+    do: {:close, Blockers.no_inference(extension_reason(reason))}
 
   def reply(:starting_agent, :start_agent, :ok, _ctx),
     do: {:next, :attaching, mode: :fresh, attempts: 0}
@@ -129,6 +136,9 @@ defmodule Matara.Execution.ProviderReplies do
     do: "the command could not be sent to the Workbench Provider"
 
   defp extension_reason(:timeout), do: "no answer within 60 minutes"
+  defp extension_reason(:unregistered), do: "it is not registered"
+  defp extension_reason(:disabled), do: "it is disabled"
+  defp extension_reason(:invalid_answer), do: "its answer was not valid"
   defp extension_reason(:too_large), do: "the request to the Extension is too large"
 
   defp extension_reason({:refused, _code, message}) when is_binary(message),

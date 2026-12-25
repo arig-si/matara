@@ -96,7 +96,11 @@ Version 1 defines these methods:
 | [`workbench/prepare`](#workbenchprepare) | request, an Extension Hook | Matara |
 | [`workbench/exec`](#workbenchexec) | request | Extension |
 | [`file/write`](#filewrite) | request | Extension |
-| [`image/generate`](#imagegenerate) | request | Matara |
+| [`mediaModel/list`](#mediamodellist) | request | Matara |
+| [`mediaModel/get`](#mediamodelget) | request | Matara |
+| [`media/generate`](#mediagenerate) | request | Matara |
+| [`inference/get`](#inferenceget) | request | Matara |
+| [`workItem/get`](#workitemget) | request | Extension |
 | [`workbench/destroyed`](#workbenchdestroyed) | notification, an Extension Event | Matara |
 | [`timer/create`](#timercreate) | request | Extension |
 | [`timer/fired`](#timerfired) | request | Matara |
@@ -112,7 +116,7 @@ Version 1 defines these methods:
 | --- | --- |
 | Direction | Matara to Extension, first message on the connection |
 | Params | `protocolVersion`: integer; `extension.identifier`: string |
-| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui`, `routes` and `models` |
+| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui`, `routes` and `mediaModels` |
 | Errors | "Unsupported protocol version" |
 
 Matara sends `initialize` on every connection.
@@ -137,7 +141,7 @@ The Extension says what it wants in its answer:
 | `events` | The Extension Events this Extension wants to be told. May be empty or left out. |
 | `dependsOn` | Identifiers of Extensions whose answer to an Extension Hook must come before this one is called. May be empty or left out. |
 | `routes` | What Matara should know about some of the [Extension Routes](#extension-routes), see [Public routes](#public-routes). May be empty or left out. |
-| `models` | The [models](#models) this Extension offers to agents. May be empty or left out. |
+| `mediaModels` | `true` when this Extension offers [Media Models](#media-models) to agents. `false` when left out. |
 | `ui.settings` | The [path](#paths) from which Matara fetches the Extension's Settings card. There is no card when left out. |
 
 The Extension Hook Matara knows is [`workbench/prepare`](#workbenchprepare) and the Extension Event is [`workbench/destroyed`](#workbenchdestroyed).
@@ -155,24 +159,19 @@ Rules for `dependsOn`:
 - Extensions with no dependency between them are ordered by their identifiers.
 - A dependency that is not registered on the instance, one that is disabled, or one that closes a cycle, is a fault. Matara keeps the connection.
 
-#### Models
+#### Media Models
 
-A model makes something for agents. An Extension declares each one it offers in `initialize`:
+A Media Model makes images, videos or audio for agents, and each has an input of its own.
+While an Extension with `"mediaModels":true` is connected, every agent has three tools:
 
-```json
-"models":[
-  {"name":"grok-imagine-image-2.0","output":"image",
-   "parameters":{"aspectRatio":["1:1","16:9","9:16"],"resolution":["1K","2K"]}}]
-```
-
-| Field | Meaning |
+| Tool | What Matara asks the Extension |
 | --- | --- |
-| `name` | The name an agent asks for it by. |
-| `output` | What it makes: `image`. Matara ignores a model with another `output`. |
-| `parameters` | The values it takes for each option of [`image/generate`](#imagegenerate), each a list of strings. An option it does not take is left out. May be left out. |
+| `list_media_models` | [`mediaModel/list`](#mediamodellist), of every such Extension |
+| `get_media_model` | [`mediaModel/get`](#mediamodelget) |
+| `generate_media` | [`media/generate`](#mediagenerate) |
 
-While a connected Extension declares an image model, every agent has the tool `generate_image`, whose description lists the image models and their `parameters`.
-When an agent names no model, Matara takes the first.
+Agents name a model by the Extension's identifier and the model's name, such as `com.example.studio/kling-video/v3/pro`.
+The Extension is sent only the name.
 
 ### `workbench/prepare`
 
@@ -273,40 +272,158 @@ Rules:
 - The rules of [`workbench/exec`](#workbenchexec) for which Workbenches it is allowed hold here too.
 - "Transfer failed" carries a string in `data` that says why.
 
-### `image/generate`
+### `mediaModel/list`
 
 | | |
 | --- | --- |
 | Direction | Matara to Extension |
-| Params | `workbenchId`, `model`, `prompt`, `path`: string; `aspectRatio`, `resolution`: string, optional |
-| Result | `path`, `mediaType`: string; `warnings`: list of strings |
+| Params | `kind`: `image`, `video` or `audio`, optional |
+| Result | `models`: list of objects |
 | Errors | Any; its `message` is shown to the agent |
 
-An agent asks for an image.
-Matara sends it to the Extension that declared the [model](#models) and waits.
-The Extension makes the image, puts it into the Workbench with [`file/write`](#filewrite) and answers once it is there.
+The Extension names the models it offers that make this kind, the best first, or all of them when `kind` is left out:
 
 ```json
-{"jsonrpc":"2.0","id":41,"method":"image/generate","params":{
-  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
-  "model":"grok-imagine-image-2.0",
-  "prompt":"A cat asleep on a windowsill",
-  "aspectRatio":"16:9",
-  "resolution":"1K",
-  "path":"images/cat"}}
-{"jsonrpc":"2.0","id":41,"result":{
-  "path":"images/cat.png","mediaType":"image/png","warnings":[]}}
+{"jsonrpc":"2.0","id":41,"method":"mediaModel/list","params":{"kind":"video"}}
+{"jsonrpc":"2.0","id":41,"result":{"models":[
+  {"name":"kling-video/v3/pro","kind":"video",
+   "description":"Video from a start picture, with several shots and sound."}]}}
+```
+
+Each model has a `name`, the `kind` it makes and a `description` of what it is for.
+
+Matara waits up to 30 seconds.
+
+### `mediaModel/get`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `model`: string |
+| Result | `inputSchema`: object; `returns`: string |
+| Errors | Any; its `message` is shown to the agent |
+
+```json
+{"jsonrpc":"2.0","id":42,"method":"mediaModel/get","params":{"model":"kling-video/v3/pro"}}
+{"jsonrpc":"2.0","id":42,"result":{
+  "inputSchema":{
+    "type":"object",
+    "required":["start_image_url"],
+    "additionalProperties":false,
+    "properties":{
+      "start_image_url":{"type":"string"},
+      "prompt":{"type":"string"},
+      "generate_audio":{"type":"boolean"}}},
+  "returns":"One MP4 file."}}
 ```
 
 | Field | Meaning |
 | --- | --- |
-| `aspectRatio`, `resolution` | What the agent asked for, passed on as written. It may be a value the model did not declare. Left out when the agent did not ask. |
-| `path` in the params | Where the image goes, without a file extension. |
-| `path` in the result | Where the image is: the requested path with the file extension of the image's format. |
-| `mediaType` | The image's media type. |
-| `warnings` | The options the model ignored. |
+| `inputSchema` | The [JSON Schema](https://json-schema.org) of the model's input, the provider's own where it publishes one. With `"additionalProperties":false`, an agent that misspells a name is told so. |
+| `returns` | What the model gives back. |
+
+Matara waits up to 30 seconds.
+
+### `media/generate`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `workbenchId`, `model`, `folder`: string; `input`: object |
+| Result | `files`: list of objects; `data`: object |
+| Errors | Any; its `message` is shown to the agent |
+
+The Extension runs the model, puts the files into the Workbench with [`file/write`](#filewrite) and answers once they are there:
+
+```json
+{"jsonrpc":"2.0","id":43,"method":"media/generate","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "model":"kling-video/v3/pro",
+  "input":{"start_image_url":"https://example.com/hero.png","generate_audio":true},
+  "folder":"generated/7k2m"}}
+{"jsonrpc":"2.0","id":43,"result":{
+  "files":[{"path":"generated/7k2m/video.mp4","mediaType":"video/mp4"}],
+  "data":{"seed":42}}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `input` | The input as the agent wrote it. Matara does not check it against the model's `inputSchema`. |
+| `folder` | The folder in the Workbench the files go in. |
+| `files` | The `path` and `mediaType` of each file. |
+| `data` | What else the provider said that is worth keeping, such as an id the agent uses in a later `input`. May be empty. |
 
 Matara waits up to 10 minutes.
+
+### `inference/get`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `workItemId`: string; `model`: string or `null` |
+| Result | `path`, `api`, `key`: string; `model`: object |
+| Errors | Any; its `message` is shown to the user |
+
+An Extension can give agents their model.
+A Station names the Extension in its Harness's settings:
+
+```yaml
+harness:
+  ducktory: { model: gpt-6-luna, inference: com.example.models }
+```
+
+Before it starts an agent of that Station, Matara asks the Extension where the agent finds its model:
+
+```json
+{"jsonrpc":"2.0","id":42,"method":"inference/get","params":{
+  "workItemId":"wi_01mah05gpkee09sd7rv8rt9rg5",
+  "model":"gpt-6-luna"}}
+{"jsonrpc":"2.0","id":42,"result":{
+  "path":"/v1",
+  "api":"responses",
+  "key":"wi_01mah05gpkee09sd7rv8rt9rg5.5f2b9c",
+  "model":{"id":"gpt-6-luna","input":0.1,"output":0.5,"cachedRead":0.01,"cachedWrite":0.125,"contextWindow":272000}}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `model` in the params | The Station's `model`, or `null` when it names none. The Extension then chooses. |
+| `path` | The base [path](#paths) of the model API, starting with `/`. The agent calls below it, such as `/v1/responses`. |
+| `api` | The API spoken there, one the [Workbench Provider protocol](workbench-provider-protocol.md#agentstart) names. |
+| `key` | What the agent sends as `Authorization: Bearer <key>`. |
+| `model.id` | The model the agent asks for. |
+| `model.input`, `output`, `cachedRead`, `cachedWrite` | Prices in USD per million tokens. Left out when not known. |
+| `model.contextWindow` | The most tokens the model takes. Left out when not known. |
+
+The agent's calls reach the Extension through Matara, as requests to an [Extension Route](#extension-routes) with the key in `Matara-Forwarded-Authorization`.
+An agent has no Matara log-in, so the Extension declares the route [public](#public-routes) and MUST check the key itself:
+
+```http
+POST /v1/responses HTTP/1.1
+Authorization: Bearer <the Extension's key>
+Matara-Forwarded-Authorization: Bearer wi_01mah05gpkee09sd7rv8rt9rg5.5f2b9c
+```
+
+Rules:
+
+- The key is for this Work Item's agent only, and the Extension MUST refuse it once the Work Item has ended, which [`workItem/get`](#workitemget) tells.
+- Matara asks each time it starts an agent, so more than once for a Work Item. An earlier key MUST keep working.
+- An error answer gives the Work Item an `agent_start_failed` Blocker with its `message`. So does an Extension that is not registered or is disabled.
+- When the Extension is not connected, or does not answer within a minute, Matara asks again.
+
+### `workItem/get`
+
+| | |
+| --- | --- |
+| Direction | Extension to Matara |
+| Params | `workItemId`: string |
+| Result | `ended`: boolean, whether the Work Item was accepted or cancelled |
+| Errors | "Unknown Work Item", "Invalid params" |
+
+```json
+{"jsonrpc":"2.0","id":14,"method":"workItem/get","params":{"workItemId":"wi_01mah05gpkee09sd7rv8rt9rg5"}}
+{"jsonrpc":"2.0","id":14,"result":{"ended":false}}
+```
 
 ### `workbench/destroyed`
 
@@ -605,11 +722,12 @@ Matara adds these headers:
 | Header | Value |
 | --- | --- |
 | `Authorization` | `Bearer <key>`, the Extension's key |
+| `Matara-Forwarded-Authorization` | The `Authorization` header the caller sent. Left out when there was none |
 | `Matara-User-Id` | The user's ID. Left out for a visitor who is not signed in |
 | `Matara-User-Role` | `owner`, `admin`, `member` or `viewer`. Left out for a visitor who is not signed in |
 | `Matara-Base-Url` | The public address of the Extension Routes, such as `https://matara.example.com/ext/com.example.clone/` |
 
-Matara removes the browser's `Cookie`, `Authorization` and `Matara-*` headers, and hop-by-hop headers.
+Matara removes the caller's `Cookie`, `Authorization` and `Matara-*` headers, and hop-by-hop headers.
 
 Rules:
 
@@ -673,6 +791,7 @@ It ignores any other reply to a request it did not send.
 | `-32008` | Transfer failed | The file could not be fetched or written in time. `data` says why. |
 | `-32012` | Workbench unavailable | The Workbench is not ready, or its provider is not connected. |
 | `-32013` | Unknown timer | See `timer/cancel`. |
+| `-32014` | Unknown Work Item | The Work Item does not exist. |
 
 ## Closing
 

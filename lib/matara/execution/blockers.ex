@@ -32,6 +32,9 @@ defmodule Matara.Execution.Blockers do
         "Setup failed at the Station's setup script: the Work Item's Station or Floor could not be read"
       )
 
+  def no_inference(why),
+    do: blocker("agent_start_failed", "The Extension gave the agent no model: #{why}")
+
   def agent_exited(code),
     do: blocker("agent_exited", "The agent exited#{if code, do: " with code #{code}"}.")
 

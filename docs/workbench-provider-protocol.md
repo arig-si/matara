@@ -311,9 +311,9 @@ A Workbench has one agent.
 | | |
 | --- | --- |
 | Direction | server to provider |
-| Params | `workbenchId`: string; `harness`: string, the Harness's name |
+| Params | `workbenchId`: string; `harness`: string, the Harness's name; `inference`: object, optional |
 | Result | `{}` |
-| Errors | "Unsupported Harness", "Unknown Workbench" |
+| Errors | "Unsupported Harness", "Unknown Workbench", "Invalid params" |
 
 The server asks the provider to provide an agent of a Harness for a Workbench:
 
@@ -322,10 +322,32 @@ The server asks the provider to provide an agent of a Harness for a Workbench:
 {"jsonrpc":"2.0","id":8,"result":{}}
 ```
 
+With `inference` the server says where the agent finds its model, when an Extension gives it one:
+
+```json
+{"jsonrpc":"2.0","id":9,"method":"agent/start","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "harness":"ducktory",
+  "inference":{
+    "path":"/ext/com.example.models/v1",
+    "api":"responses",
+    "key":"wi_01mah05gpkee09sd7rv8rt9rg5.5f2b9c",
+    "model":{"id":"gpt-6-luna","input":0.1,"output":0.5,"cachedRead":0.01,"cachedWrite":0.125,"contextWindow":272000}}}}
+{"jsonrpc":"2.0","id":9,"result":{}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `path` | The base path of the model API at the server the provider is connected to. |
+| `api` | The API spoken there: `responses` or `chat`, for the Responses and the Chat Completions API of OpenAI. |
+| `key` | The agent sends it as `Authorization: Bearer <key>`. It is a secret. |
+| `model` | The one model the agent uses: its `id`, prices in USD per million tokens (`input`, `output`, `cachedRead`, `cachedWrite`) and `contextWindow` in tokens. All but `id` may be left out. |
+
 Rules:
 
 - Whether the agent is a process inside the Workbench or something the provider runs itself is the provider's business.
 - A provider that can't supply the Harness answers with an error.
+- `inference` takes the place of a model the provider has configured. A provider that can't give it to the Harness answers "Unsupported Harness".
 - A second `agent/start` for a Workbench whose agent is still running succeeds and starts nothing.
 - An `agent/start` for a Workbench whose agent has exited starts a new agent.
 
