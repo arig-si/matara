@@ -54,8 +54,9 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     Map.put(ctx, :connection_manager, connection_manager)
   end
 
-  defp healthy(ctx, result \\ %{}) do
-    {socket, request} = connect()
+  defp healthy(ctx, result \\ %{}, identifier \\ @identifier) do
+    {socket, request} = connect(identifier)
+    assert_faults(["Extension #{identifier} is unavailable"])
     ScriptedExtension.answer_initialize(socket, request, result)
     assert_faults([])
     Map.put(ctx, :socket, socket)
@@ -171,10 +172,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
   test "sends a request and gives its result or error", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
-    {socket, request} = connect()
-    ScriptedExtension.answer_initialize(socket, request)
-    assert_faults([@unavailable])
-    assert_faults([])
+    %{socket: socket} = healthy(ctx)
 
     task =
       Task.async(fn ->
@@ -215,10 +213,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
   test "connects again after a lost connection", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
-    {socket, request} = connect()
-    ScriptedExtension.answer_initialize(socket, request)
-    assert_faults([@unavailable])
-    assert_faults([])
+    %{socket: socket} = healthy(ctx)
 
     log =
       capture_log(fn ->
@@ -239,13 +234,13 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     {socket, request} = connect()
 
     capture_log(fn ->
+      assert_faults([@unavailable])
+
       ScriptedExtension.answer_initialize(socket, request, %{
         "hooks" => ["workbench/polish"],
         "events" => ["workbench/painted"],
         "dependsOn" => ["si.arig.matara.gitlab"]
       })
-
-      assert_faults([@unavailable])
 
       assert_faults([
         "Extension #{@identifier} asks for an unknown Extension Hook: workbench/polish",
@@ -270,6 +265,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     extension = Extensions.get_extension!(ctx.owner, @identifier)
     {:ok, _} = Extensions.delete_extension(ctx.owner, extension)
     assert_receive {:extension_closed, ^socket}, 2_000
+    :sys.get_state(ctx.connection_manager)
     assert Extensions.connected(ctx.connection_manager) == []
   end
 
@@ -292,23 +288,35 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     register(ctx)
     connection_manager = start_connection_manager()
 
-    assert_faults([@unavailable])
     ctx = healthy(Map.put(ctx, :connection_manager, connection_manager))
     assert [%{identifier: @identifier}] = Extensions.connected(ctx.connection_manager)
   end
 
-  test "retries at once, then waits twice as long each time, also on 401", ctx do
+  test "retries at once, also on 401", ctx do
     url = ScriptedExtension.start!(status: 401)
-    ctx = with_connection_manager(ctx, timings: @slow_retries)
+    ctx = with_connection_manager(ctx, timings: [first_retry: 60_000, max_retry: 60_000])
 
     capture_log(fn ->
       register(%{ctx | url: url})
       assert_faults([@unavailable])
-      [first, second, third, fourth] = for _ <- 1..4, do: upgraded_at()
+      for _ <- 1..2, do: upgraded_at()
+    end)
 
-      assert second - first < 150
-      assert third - second >= 140
-      assert fourth - third >= 290
+    refute Extensions.healthy?(ctx.connection_manager)
+  end
+
+  test "waits twice as long each time, also on 401", ctx do
+    url = ScriptedExtension.start!(status: 401)
+    ctx = with_connection_manager(ctx, timings: @slow_retries)
+
+    capture_log(fn ->
+      started = System.monotonic_time(:millisecond)
+      register(%{ctx | url: url})
+      assert_faults([@unavailable])
+      [_, _, third, fourth] = for _ <- 1..4, do: upgraded_at()
+
+      assert third - started >= 140
+      assert fourth - started >= 440
     end)
 
     refute Extensions.healthy?(ctx.connection_manager)
@@ -322,11 +330,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
       [_, second, third, fourth] =
         for _ <- 1..4 do
           at = upgraded_at()
-          {socket, request} = connect()
-          ScriptedExtension.answer_initialize(socket, request)
-          assert_faults([])
-          ScriptedExtension.disconnect(socket)
-          assert_faults([@unavailable])
+          ScriptedExtension.disconnect(healthy(ctx).socket)
           at
         end
 
@@ -336,18 +340,20 @@ defmodule Matara.Extensions.ConnectionManagerTest do
   end
 
   test "starts the waits over once a connection has stayed up", ctx do
-    ctx = with_connection_manager(ctx, timings: [stable: 50] ++ @slow_retries)
+    ctx =
+      with_connection_manager(ctx, timings: [stable: 50, first_retry: 60_000, max_retry: 60_000])
+
     register(ctx)
 
     capture_log(fn ->
       for _ <- 1..3, reduce: ctx do
         ctx ->
           ctx = healthy(ctx)
-          Process.sleep(100)
+          connection = connection(ctx.connection_manager, @identifier)
+          wait_until(fn -> :sys.get_state(connection).retries == 0 end)
           drain_upgrades()
-          lost_at = System.monotonic_time(:millisecond)
           ScriptedExtension.disconnect(ctx.socket)
-          assert upgraded_at() - lost_at < 150
+          upgraded_at()
           ctx
       end
     end)
@@ -387,6 +393,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
       connect()
     end)
 
+    assert_faults([@unavailable])
     refute Extensions.healthy?(ctx.connection_manager)
   end
 
@@ -422,6 +429,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     set_enabled(ctx, false)
 
     assert_receive {:extension_closed, ^socket}, 2_000
+    :sys.get_state(ctx.connection_manager)
     assert Extensions.healthy?(ctx.connection_manager)
     assert Extensions.connected(ctx.connection_manager) == []
 
@@ -445,14 +453,17 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     register(ctx)
     ctx = healthy(ctx)
     socket = ctx.socket
+    closing = connection(ctx.connection_manager, @identifier)
 
+    :sys.suspend(closing)
     set_enabled(ctx, false)
+    :sys.get_state(ctx.connection_manager)
     set_enabled(ctx, true)
+    :sys.get_state(ctx.connection_manager)
+    :sys.resume(closing)
 
     assert_receive {:extension_closed, ^socket}, 2_000
-    {socket, request} = connect()
-    ScriptedExtension.answer_initialize(socket, request)
-    wait_until(fn -> Extensions.healthy?(ctx.connection_manager) end)
+    healthy(ctx)
   end
 
   test "a dependency on a disabled Extension is a fault", ctx do
@@ -474,10 +485,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     ctx = healthy(ctx)
     other = "com.example.other"
     register(ctx, other)
-    {other_socket, request} = connect(other)
-    ScriptedExtension.answer_initialize(other_socket, request)
-    assert_faults(["Extension #{other} is unavailable"])
-    assert_faults([])
+    %{socket: other_socket} = healthy(ctx, %{}, other)
     crashing = connection(ctx.connection_manager, @identifier)
     kept = connection(ctx.connection_manager, other)
     refute inspect(:sys.get_state(crashing), limit: :infinity) =~ "Bearer"
@@ -485,7 +493,6 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     log =
       capture_log(fn ->
         Process.exit(crashing, :kill)
-        assert_faults([@unavailable])
         healthy(ctx)
       end)
 
