@@ -67,7 +67,7 @@ defmodule Matara.Execution.EventsTest do
 
   test "only a user may subscribe to a Work Item", ctx do
     id = work_item(ctx.provider)
-    assert {:error, :forbidden} = Execution.subscribe_work_item(%Scope{kind: :runtime}, id)
+    assert {:error, :forbidden} = Execution.subscribe_work_item(%Scope{kind: :worker}, id)
     assert :ok = Execution.subscribe_work_item(%Scope{kind: :user, role: :owner}, id)
     assert :ok = Execution.unsubscribe_work_item(id)
   end

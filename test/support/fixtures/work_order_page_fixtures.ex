@@ -58,23 +58,23 @@ defmodule Matara.WorkOrderPageFixtures do
 
   def settle(%{subscribers: subscribers}), do: WorkSubscribers.run(subscribers)
 
-  def runner(_ctx, item_id), do: worker_scope(item_id)
+  def worker(_ctx, item_id), do: worker_scope(item_id)
 
-  def commit(runner, item_id) do
-    {:ok, _item} = act(runner, item_id, "commit", %{"understanding" => "Ready"})
+  def commit(worker, item_id) do
+    {:ok, _item} = act(worker, item_id, "commit", %{"understanding" => "Ready"})
     :ok
   end
 
-  def work(_ctx, _runner, item_id) do
+  def work(_ctx, _worker, item_id) do
     current_run_fixture(item_id, %{
       session: %{"status" => "working", "since" => DateTime.utc_now(), "run" => 1}
     })
   end
 
-  def child(runner, parent_id, attrs \\ %{}) do
+  def child(worker, parent_id, attrs \\ %{}) do
     {:ok, child} =
       create_child(
-        runner,
+        worker,
         parent_id,
         Map.merge(
           %{
@@ -90,15 +90,15 @@ defmodule Matara.WorkOrderPageFixtures do
     %{id: to_string(child.id)}
   end
 
-  def spend(runner, item_id, nano) do
+  def spend(worker, item_id, nano) do
     {:ok, _, _version} =
-      report_spend(runner, item_id, %{"amount_nano" => nano, "model" => "qa"})
+      report_spend(worker, item_id, %{"amount_nano" => nano, "model" => "qa"})
 
     :ok
   end
 
-  def deliver(runner, item_id, result \\ "# Done\n\nIt works.") do
-    {:ok, _item} = act(runner, item_id, "return", %{"result" => result})
+  def deliver(worker, item_id, result \\ "# Done\n\nIt works.") do
+    {:ok, _item} = act(worker, item_id, "return", %{"result" => result})
     :ok
   end
 end

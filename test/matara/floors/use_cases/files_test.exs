@@ -46,7 +46,7 @@ defmodule Matara.Floors.UseCases.FilesTest do
       admin: admin,
       member: member,
       viewer: viewer,
-      runner: worker_scope(to_string(item)),
+      worker: worker_scope(to_string(item)),
       system: Scope.system(),
       floor: floor.id,
       dir: dir
@@ -58,12 +58,12 @@ defmodule Matara.Floors.UseCases.FilesTest do
       assert {:ok, _} = Floors.put_file(ctx.member, ctx.floor, upload(ctx.dir, "member"))
       assert {:ok, _} = Floors.put_file(ctx.system, ctx.floor, upload(ctx.dir, "system"))
       assert {:error, :forbidden} = Floors.put_file(ctx.viewer, ctx.floor, upload(ctx.dir, "v"))
-      assert {:error, :forbidden} = Floors.put_file(ctx.runner, ctx.floor, upload(ctx.dir, "r"))
+      assert {:error, :forbidden} = Floors.put_file(ctx.worker, ctx.floor, upload(ctx.dir, "r"))
     end
 
-    test "users and runners read files", ctx do
+    test "users and workers read files", ctx do
       assert {:ok, %{data: _}} = list_files(ctx.viewer, ctx.floor)
-      assert {:ok, %{data: _}} = list_files(ctx.runner, ctx.floor)
+      assert {:ok, %{data: _}} = list_files(ctx.worker, ctx.floor)
     end
 
     test "the system does not read files", ctx do

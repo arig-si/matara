@@ -20,7 +20,7 @@ defmodule Matara.Floors.Policy do
 
   def authorize(action, scope, _params) when action in @floor_writes and is_admin(scope), do: true
 
-  def authorize(:read_file, %Scope{kind: kind}, _params) when kind in [:user, :runner], do: true
+  def authorize(:read_file, %Scope{kind: kind}, _params) when kind in [:user, :worker], do: true
   def authorize(:write_file, scope, _params) when is_member(scope), do: true
 
   def authorize(:list_secrets, %Scope{kind: :user}, _params), do: true
