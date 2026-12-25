@@ -27,6 +27,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
     socket =
       assign(socket,
         work_order: nil,
+        source: nil,
         timesheets: nil,
         item_id: nil,
         dialog: nil,
@@ -102,7 +103,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
       timesheets =
         Map.put(timesheets, timesheet.work_item_id, Timesheets.preload(timesheet))
 
-      {:noreply, socket |> assign(timesheets: timesheets) |> assign_timeline()}
+      {:noreply, socket |> assign(timesheets: timesheets) |> assign_from_timesheets()}
     end
   end
 
@@ -168,27 +169,28 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   defp assign_read(socket, work_order) do
     scope = socket.assigns.current_scope
     source = Source.load(scope, work_order, socket.assigns.item_id)
-    summary = Summary.build(source)
 
     socket =
       socket
-      |> assign(
-        work_order: work_order,
-        summary: summary,
-        order: props(summary, hd(source.events).at, work_order.id),
-        station_names: source.station_names,
-        item: item(WorkItem.build(source)),
-        page_title: summary.title
-      )
+      |> assign(work_order: work_order, source: source)
       |> assign(outcome: outcome(Outcome.build(source)), request: request(Request.build(source)))
-      |> assign_timeline()
+      |> assign_from_timesheets()
 
-    if actionable?(summary), do: socket, else: close_dialog(socket)
+    if actionable?(socket.assigns.summary), do: socket, else: close_dialog(socket)
   end
 
-  defp assign_timeline(socket) do
-    %{work_order: work_order, timesheets: timesheets, station_names: names} = socket.assigns
-    assign(socket, timeline: Gantt.build(work_order, timesheets, names))
+  defp assign_from_timesheets(socket) do
+    %{work_order: work_order, timesheets: timesheets, source: source} = socket.assigns
+    source = Source.put_timesheets(source, Map.values(timesheets))
+    summary = Summary.build(source)
+
+    assign(socket,
+      summary: summary,
+      order: props(summary, hd(source.events).at, work_order.id),
+      item: item(WorkItem.build(source)),
+      timeline: Gantt.build(work_order, timesheets, source.station_names),
+      page_title: summary.title
+    )
   end
 
   defp refresh(socket) do
@@ -316,7 +318,9 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
       blocker: blocker(item.blocker, now),
       took: Format.duration(item.took_seconds),
       worked: Format.duration(item.worked_seconds),
+      turns: item.turns,
       waitedToStart: Format.duration(item.waited_to_start_seconds),
+      waitedForWorkbench: Format.duration(item.waited_for_workbench_seconds),
       waitedForReview: Format.duration(item.waited_for_review_seconds),
       spent: Money.format(item.spent_nano),
       budget: Money.format(item.budget_nano),
@@ -350,6 +354,12 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   defp heading(%{kind: :answered, by: by}), do: "#{by || "Someone"} answered"
   defp heading(%{kind: :closed, by: by}), do: "#{by || "Someone"} closed the Ask unanswered"
   defp heading(%{kind: :send_back, by: by}), do: "#{by || "Someone"} sent it back"
+
+  defp heading(%{kind: :workbench_wait, open?: true, seconds: seconds}),
+    do: "Waiting for a Workbench for #{Format.duration(seconds)}"
+
+  defp heading(%{kind: :workbench_wait, seconds: seconds}),
+    do: "Waited #{Format.duration(seconds)} for a Workbench"
 
   defp submission(summary) do
     [

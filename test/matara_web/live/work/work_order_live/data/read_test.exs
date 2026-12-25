@@ -93,7 +93,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       assert %{state: "paused", detail: "Out of budget", next: "In work"} =
                slices.summary.phase
 
-      assert %{now: []} = slices.summary.items
+      assert %{now: ["Ship the page"]} = slices.summary.items
 
       assert slices.summary.paused_at
     end

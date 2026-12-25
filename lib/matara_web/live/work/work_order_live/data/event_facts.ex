@@ -146,7 +146,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
 
     %{
       states: Enum.reverse(acc.states),
-      working: [],
       ended_at: acc.ended_at,
       ended_as: acc.ended_as
     }

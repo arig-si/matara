@@ -2,7 +2,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ItemCounts do
   @moduledoc false
 
   alias Matara.Work
-  alias MataraWeb.Work.WorkOrderLive.Data.Blocked
 
   def build(%{items: items} = source) do
     %{
@@ -29,7 +28,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ItemCounts do
   end
 
   defp working?(item, source) do
-    item.state == "in_work" and not Blocked.blocked?(item) and
-      match?([_ | _], get_in(source.stretches, [item.id, :working]) || [])
+    not Work.work_item_ended?(item) and
+      Enum.any?(Map.get(source.lines, item.id, []), &(&1.kind == :turn and is_nil(&1.ended_at)))
   end
 end

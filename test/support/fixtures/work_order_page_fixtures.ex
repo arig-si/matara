@@ -2,14 +2,17 @@ defmodule Matara.WorkOrderPageFixtures do
   @moduledoc false
 
   import Matara.FloorsFixtures, only: [unique_floor_name: 1]
-  import Matara.RuntimeFixtures, only: [current_run_fixture: 2]
   import Matara.WorkFixtures, only: [act: 4, create_child: 3, report_spend: 3, worker_scope: 1]
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.Repo
   alias Matara.Revisions
+  alias Matara.Timesheets
+  alias Matara.Work.Views.WorkItem
   alias Matara.WorkSubscribers
 
   def floor_with_stations do
@@ -65,10 +68,11 @@ defmodule Matara.WorkOrderPageFixtures do
     :ok
   end
 
-  def work(_ctx, _worker, item_id) do
-    current_run_fixture(item_id, %{
-      session: %{"status" => "working", "since" => DateTime.utc_now(), "run" => 1}
-    })
+  def work(ctx, _worker, item_id) do
+    settle(ctx)
+    item = Repo.get!(WorkItem, item_id)
+    {:ok, timesheet} = Timesheets.create_timesheet(Scope.system(), item)
+    :ok = Timesheets.turn_started(Scope.system(), timesheet, DateTime.utc_now())
   end
 
   def child(worker, parent_id, attrs \\ %{}) do
