@@ -1,7 +1,8 @@
 <script lang="ts">
-  import Settings, { type ExtensionCard } from './Settings.svelte'
+  import type { Live } from 'live_svelte'
+  import Settings, { type ExtensionRow } from './Settings.svelte'
 
-  let { cards, failed }: { cards: ExtensionCard[] | false | null; failed: boolean } = $props()
+  let { extensions, editable, live }: { extensions: ExtensionRow[]; editable: boolean; live?: Live } = $props()
 </script>
 
-<Settings {cards} {failed} />
+<Settings {extensions} {editable} onSetEnabled={(identifier, enabled) => live?.pushEvent('set_enabled', { identifier, enabled })} />

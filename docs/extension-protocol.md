@@ -12,28 +12,29 @@ The words MUST, SHOULD and MAY say what a conforming implementation does.
 An Owner registers an Extension with `PUT /rest/v1/extensions/:identifier`:
 
 ```json
-{"websocket_url":"wss://github-extension.internal:4000/matara","enabled":true}
+{"title":"GitHub","websocket_url":"wss://github-extension.internal:4000/matara","enabled":true}
 ```
 
+`title` is the name Matara shows for the Extension, at most 200 characters.
 `websocket_url` is the address Matara connects to, `ws://` or `wss://` with a host.
 `enabled` is a boolean and `true` when left out.
 The response carries a key, returned only this once.
 The key is a secret.
 
-Registering the same identifier again replaces the key, the `websocket_url` and `enabled`.
+Registering the same identifier again replaces the key, the `title`, the `websocket_url` and `enabled`.
 Matara then closes the open connection and connects anew.
 Deleting an Extension closes its connection and deletes its [timers](#timers) and [storage](#storage).
 Registering it again and disabling it keep both.
 
 ### Disabling an Extension
 
-An Owner turns an Extension off and on with `PATCH /rest/v1/extensions/:identifier`:
+An Owner turns an Extension off and on with its switch on the [Settings page](#settings-page), or with `PATCH /rest/v1/extensions/:identifier`:
 
 ```json
 {"enabled":false}
 ```
 
-It changes nothing else: the key and the `websocket_url` stay.
+It changes nothing else: the key, the `title` and the `websocket_url` stay.
 
 While an Extension is disabled:
 
@@ -109,7 +110,7 @@ Version 1 defines these methods:
 | --- | --- |
 | Direction | Matara to Extension, first message on the connection |
 | Params | `protocolVersion`: integer; `extension.identifier`: string |
-| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `title` and `ui` |
+| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn` and `ui` |
 | Errors | "Unsupported protocol version" |
 
 Matara sends `initialize` on every connection.
@@ -124,7 +125,6 @@ The Extension says what it wants in its answer:
   "hooks":["workbench/prepare"],
   "events":["workbench/destroyed"],
   "dependsOn":["si.arig.matara.github"],
-  "title":"Clone",
   "ui":{"settings":"/settings"}}}
 ```
 
@@ -134,7 +134,6 @@ The Extension says what it wants in its answer:
 | `hooks` | The Extension Hooks this Extension wants to be called for. May be empty. |
 | `events` | The Extension Events this Extension wants to be told. May be empty or left out. |
 | `dependsOn` | Identifiers of Extensions whose answer to an Extension Hook must come before this one is called. May be empty or left out. |
-| `title` | The name Matara shows for this Extension. The identifier when left out. |
 | `ui.settings` | The [path](#paths) from which Matara fetches the Extension's Settings card. There is no card when left out. |
 
 The Extension Hook Matara knows is [`workbench/prepare`](#workbenchprepare) and the Extension Event is [`workbench/destroyed`](#workbenchdestroyed).
@@ -250,19 +249,19 @@ An Extension shows something in Matara's UI without a frontend of its own.
 It answers a UI fragment, markup built only from the tags below.
 Matara checks it and draws it with its own components.
 
-### Settings card
+### Settings page
 
-The Settings page of a Matara instance, `/settings`, has a card for each connected Extension that declares `ui.settings`.
-Every signed-in user can open the page.
-The card is headed by the Extension's `title`, or its identifier when it has none.
+The Settings page of a Matara instance, `/settings`, has a row for each registered Extension, with its `title` and a switch that says whether it is enabled.
+Every signed-in user can open the page. Only an Owner can move a switch.
+The row of an enabled Extension that Matara cannot reach says `Not connected`.
 
-When the page opens, Matara sends `GET <ui.settings path>` to the Extension for the user looking at it.
-It does not ask again while the page stays open.
+The row of a connected Extension that declares `ui.settings` opens into its card.
+Matara sends `GET <ui.settings path>` to the Extension for the user looking at the page, when the page opens and each time the Extension connects while it is open.
 
 | Answer | What the user sees |
 | --- | --- |
 | `200` with `Content-Type: application/vnd.matara.ui+xml` and a fragment that fits the rules | The card with the fragment |
-| `403` or `404` | No card |
+| `403` or `404` | The row without a card |
 | Anything else, or no answer | The card saying `This Extension's settings could not be shown` |
 
 Matara logs why a card could not be shown, never the fragment's contents.

@@ -293,7 +293,7 @@ paths:
     patch:
       callbacks: {}
       deprecated: false
-      description: Owner only. Turns the Extension on or off. Its key and websocket_url stay as they are.
+      description: Owner only. Turns the Extension on or off. Its key, title and websocket_url stay as they are.
       operationId: set_extension_enabled
       parameters:
         - description: Extension identifier
@@ -409,11 +409,16 @@ paths:
                   default: true
                   description: Whether Matara connects to the Extension and calls it.
                   type: boolean
+                title:
+                  maxLength: 200
+                  minLength: 1
+                  type: string
                 websocket_url:
                   description: "The address Matara connects to: a ws:// or wss:// URL with a host."
                   format: uri
                   type: string
               required:
+                - title
                 - websocket_url
               type: object
         description: Request attributes
@@ -6623,6 +6628,7 @@ components:
         enabled: false
         identifier: a
         registered_at: "2020-04-20T16:20:00Z"
+        title: a
         websocket_url: ""
       properties:
         enabled:
@@ -6637,6 +6643,10 @@ components:
         registered_at:
           format: date-time
           type: string
+        title:
+          maxLength: 200
+          minLength: 1
+          type: string
         websocket_url:
           description: "The address Matara connects to: a ws:// or wss:// URL with a host."
           format: uri
@@ -6644,6 +6654,7 @@ components:
       readOnly: true
       required:
         - identifier
+        - title
         - websocket_url
         - enabled
         - registered_at
@@ -6651,6 +6662,7 @@ components:
       type: object
       x-order:
         - identifier
+        - title
         - websocket_url
         - enabled
         - registered_at
@@ -6690,6 +6702,7 @@ components:
         identifier: a
         key: exampleexampleexampleexampleexampleexamplee
         registered_at: "2020-04-20T16:20:00Z"
+        title: a
         websocket_url: ""
       properties:
         enabled:
@@ -6710,6 +6723,10 @@ components:
         registered_at:
           format: date-time
           type: string
+        title:
+          maxLength: 200
+          minLength: 1
+          type: string
         websocket_url:
           description: "The address Matara connects to: a ws:// or wss:// URL with a host."
           format: uri
@@ -6717,6 +6734,7 @@ components:
       readOnly: true
       required:
         - identifier
+        - title
         - websocket_url
         - enabled
         - registered_at
@@ -6725,6 +6743,7 @@ components:
       type: object
       x-order:
         - identifier
+        - title
         - websocket_url
         - enabled
         - registered_at

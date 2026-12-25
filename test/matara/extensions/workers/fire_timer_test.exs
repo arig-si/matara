@@ -19,7 +19,8 @@ defmodule Matara.Extensions.Workers.FireTimerTest do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
 
     for identifier <- [@first, @second] do
-      {:ok, _registered} = Extensions.register(owner, identifier, %{"websocket_url" => url})
+      {:ok, _registered} =
+        Extensions.register(owner, identifier, %{"title" => "Timers", "websocket_url" => url})
     end
 
     Extensions.subscribe_to_faults()
@@ -207,7 +208,7 @@ defmodule Matara.Extensions.Workers.FireTimerTest do
 
   test "fails at once when the Extension is not connected" do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
-    attrs = %{"websocket_url" => "ws://127.0.0.1:1/matara"}
+    attrs = %{"title" => "Timers", "websocket_url" => "ws://127.0.0.1:1/matara"}
     {:ok, _registered} = Extensions.register(owner, "com.example.away", attrs)
 
     assert perform_job(FireTimer, timer_args("com.example.away")) == {:error, :not_connected}

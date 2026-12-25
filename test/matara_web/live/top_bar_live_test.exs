@@ -81,7 +81,10 @@ defmodule MataraWeb.TopBarLiveExtensionsTest do
     Extensions.subscribe_to_faults()
 
     {:ok, _} =
-      Extensions.register(scope, "com.example.clone", %{"websocket_url" => "ws://127.0.0.1:1"})
+      Extensions.register(scope, "com.example.clone", %{
+        "title" => "Clone",
+        "websocket_url" => "ws://127.0.0.1:1"
+      })
 
     assert_receive {:extension_faults, [@unavailable]}, 2_000
   end

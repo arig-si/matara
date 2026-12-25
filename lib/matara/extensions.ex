@@ -18,7 +18,7 @@ defmodule Matara.Extensions do
   defdelegate authorize(action, scope, params), to: Matara.Extensions.Policy
 
   @salt "extension-key:v1"
-  @metadata [:identifier, :websocket_url, :enabled, :registered_at]
+  @metadata [:identifier, :title, :websocket_url, :enabled, :registered_at]
   @private_query [log: false, telemetry_event: nil]
   @registrations_topic "extensions:registrations"
 
@@ -61,6 +61,15 @@ defmodule Matara.Extensions do
     end
   end
 
+  @doc "What every user may know of the registered Extensions."
+  def list_titles(_scope) do
+    Repo.all(
+      from extension in Extension,
+        order_by: [extension.title, extension.identifier],
+        select: map(extension, [:identifier, :title, :enabled])
+    )
+  end
+
   def register(scope, identifier, attrs) do
     with :ok <- Bodyguard.permit(__MODULE__, :register, scope) do
       key = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
@@ -75,7 +84,7 @@ defmodule Matara.Extensions do
 
       options = [
         conflict_target: :identifier,
-        on_conflict: {:replace, [:websocket_url, :enabled, :ciphertext, :registered_at]}
+        on_conflict: {:replace, [:title, :websocket_url, :enabled, :ciphertext, :registered_at]}
       ]
 
       with {:ok, saved} <- Repo.insert(changeset, options ++ @private_query) do
@@ -168,6 +177,21 @@ defmodule Matara.Extensions do
         {:extension_faults, faults}
       )
 
+  def subscribe_to_statuses(connection_manager \\ ConnectionManager),
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, statuses_topic(connection_manager))
+
+  def publish_statuses(connection_manager, statuses),
+    do:
+      Phoenix.PubSub.broadcast(
+        Matara.PubSub,
+        statuses_topic(connection_manager),
+        {:extension_statuses, statuses}
+      )
+
+  @doc "Each enabled Extension's connection: `:connecting`, `:down` or `{:up, announcement}`."
+  def statuses(connection_manager \\ ConnectionManager),
+    do: read_health(connection_manager, :statuses, %{})
+
   def healthy?(connection_manager \\ ConnectionManager), do: faults(connection_manager) == []
 
   def faults(connection_manager \\ ConnectionManager),
@@ -232,6 +256,9 @@ defmodule Matara.Extensions do
     do: Phoenix.PubSub.broadcast(Matara.PubSub, @registrations_topic, :extension_registrations)
 
   defp faults_topic(connection_manager), do: "extensions:faults:#{inspect(connection_manager)}"
+
+  defp statuses_topic(connection_manager),
+    do: "extensions:statuses:#{inspect(connection_manager)}"
 
   defp decrypt_key(ciphertext) do
     case Encryption.decrypt(ciphertext, @salt) do
