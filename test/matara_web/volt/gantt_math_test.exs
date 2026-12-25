@@ -197,7 +197,6 @@ defmodule MataraWeb.Volt.GanttMathTest do
       segments = [
         segment("working", 0, 5),
         segment("working", 5 + 1 / 30, 10),
-        segment("on-hold", 10, 11),
         segment("working", 11, 15)
       ]
 
