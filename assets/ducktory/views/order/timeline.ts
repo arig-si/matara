@@ -20,7 +20,7 @@ type Span = [from: number, to: number]
 
 const MINUTE = 60_000
 const SHORTEST_GAP = 10 * MINUTE
-const SLOT_MINUTES = [1, 5]
+const SLOT_MINUTES = [1, 2, 5]
 const SLOTS_IN_CARD = 4.5
 
 const at = (ms: number) => new Date(ms).toISOString().slice(0, -1)
