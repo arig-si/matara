@@ -8,7 +8,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
 
   alias Matara.CrossContext
   alias Matara.Money
+  alias Matara.Planning
+  alias Matara.Planning.WorkPlan
   alias Matara.Timesheets
+  alias Matara.Timesheets.Timesheet
   alias Matara.Work
   alias MataraWeb.Markdown
   alias MataraWeb.Moment
@@ -29,6 +32,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
         work_order: nil,
         source: nil,
         timesheets: nil,
+        work_plans: nil,
         item_id: nil,
         dialog: nil,
         error: nil,
@@ -43,7 +47,9 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
     work_order = Work.get_work_order!(socket.assigns.current_scope, id)
     socket = assign(socket, item_id: params["item"])
 
-    {:noreply, socket |> follow_timesheets(work_order) |> assign_read(work_order) |> follow()}
+    socket = socket |> follow_timesheets(work_order) |> follow_work_plans(work_order)
+
+    {:noreply, socket |> assign_read(work_order) |> follow()}
   end
 
   @impl true
@@ -93,7 +99,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   @impl true
   def handle_info({:work_order_history, _order_id}, socket), do: {:noreply, refresh(socket)}
 
-  def handle_info({:updated, timesheet}, socket) do
+  def handle_info({:updated, %Timesheet{} = timesheet}, socket) do
     %{timesheets: timesheets} = socket.assigns
     held = timesheets[timesheet.work_item_id]
 
@@ -104,6 +110,19 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
         Map.put(timesheets, timesheet.work_item_id, Timesheets.preload(timesheet))
 
       {:noreply, socket |> assign(timesheets: timesheets) |> assign_from_timesheets()}
+    end
+  end
+
+  def handle_info({:updated, %WorkPlan{} = work_plan}, socket) do
+    %{work_plans: work_plans} = socket.assigns
+    held = work_plans[work_plan.work_item_id]
+
+    if held && held.lock_version >= work_plan.lock_version do
+      {:noreply, socket}
+    else
+      work_plans = Map.put(work_plans, work_plan.work_item_id, Planning.preload(work_plan))
+
+      {:noreply, socket |> assign(work_plans: work_plans) |> assign_timeline()}
     end
   end
 
@@ -184,12 +203,22 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
     source = Source.put_timesheets(source, Map.values(timesheets))
     summary = Summary.build(source)
 
-    assign(socket,
+    socket
+    |> assign(
       summary: summary,
       order: props(summary, hd(source.events).at, work_order.id),
       item: item(WorkItem.build(source)),
-      timeline: Gantt.build(work_order, timesheets, source.station_names),
       page_title: summary.title
+    )
+    |> assign_timeline()
+  end
+
+  defp assign_timeline(socket) do
+    %{work_order: work_order, timesheets: timesheets, work_plans: work_plans, source: source} =
+      socket.assigns
+
+    assign(socket,
+      timeline: Gantt.build(work_order, timesheets, work_plans, source.station_names)
     )
   end
 
@@ -213,6 +242,16 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   end
 
   defp follow_timesheets(socket, _work_order), do: socket
+
+  defp follow_work_plans(%{assigns: %{work_plans: nil}} = socket, work_order) do
+    scope = socket.assigns.current_scope
+    if connected?(socket), do: :ok = Planning.subscribe_work_plans(scope, work_order)
+    work_plans = Planning.list_work_plans(scope, work_order)
+
+    assign(socket, work_plans: Map.new(work_plans, &{&1.work_item_id, &1}))
+  end
+
+  defp follow_work_plans(socket, _work_order), do: socket
 
   defp follow(%{assigns: %{following?: true}} = socket), do: socket
 

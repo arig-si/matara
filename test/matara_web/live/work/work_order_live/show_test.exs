@@ -7,6 +7,8 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.CrossContext
+  alias Matara.Planning
   alias Matara.Repo
   alias Matara.Timesheets
   alias Matara.Work
@@ -101,6 +103,36 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
                timeline(view)
 
       assert is_integer(root) and is_integer(child)
+    end
+
+    test "shows the Work Parts, what contributes to them, and follows them live", ctx do
+      root_id = ctx.order.root_item_id
+      commit(ctx.worker, root_id)
+      plan(ctx, [%{"key" => "core", "title" => "Prove the core"}])
+      view = open(ctx)
+
+      assert [%{"partId" => nil, "parts" => [%{"id" => part_id, "state" => "planned"}]}] =
+               timeline(view)["items"]
+
+      {:ok, _} =
+        CrossContext.create_child_work_item(ctx.worker, root_id, %{
+          "supplier" => "tester",
+          "title" => "Check it",
+          "request" => "Check the page.",
+          "budget_nano" => 100_000_000,
+          "work_part" => "core"
+        })
+
+      settle(ctx)
+
+      assert [_root, %{"partId" => ^part_id, "parts" => []}] = timeline(view)["items"]
+
+      plan(ctx, [%{"key" => "core", "state" => "cancelled"}])
+
+      assert [%{"parts" => [%{"state" => "cancelled", "startedAt" => at, "endedAt" => at}]}, _] =
+               timeline(view)["items"]
+
+      assert is_integer(at)
     end
 
     test "follows the Timesheets live", ctx do
@@ -598,6 +630,11 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   defp order(view), do: props(view)["order"]
 
   defp timeline(view), do: props(view)["timeline"]
+
+  defp plan(ctx, parts) do
+    settle(ctx)
+    {:ok, _} = Planning.upsert_work_plan(ctx.worker, root(ctx), %{"parts" => parts})
+  end
 
   defp turns(view) do
     assert %{"items" => [%{"turns" => turns}]} = timeline(view)

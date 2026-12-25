@@ -453,6 +453,7 @@
         :work_app,
         :planning_domain,
         :planning_app,
+        :timesheets_domain,
         :timesheets_app,
         :execution_app,
         :cross_context,

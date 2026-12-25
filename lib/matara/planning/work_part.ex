@@ -54,7 +54,7 @@ defmodule Matara.Planning.WorkPart do
   defp put_times(changeset, now) do
     case get_field(changeset, :state) do
       :started -> changeset |> put_started_at(now) |> put_change(:ended_at, nil)
-      state when state in @ended_states -> put_ended_at(changeset, now)
+      state when state in @ended_states -> changeset |> put_started_at(now) |> put_ended_at(now)
       _planned -> put_change(changeset, :ended_at, nil)
     end
   end
