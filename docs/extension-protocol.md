@@ -277,20 +277,32 @@ Rules:
 | | |
 | --- | --- |
 | Direction | Matara to Extension |
-| Params | `kind`: `image`, `video`, `audio` or `3d`, optional |
-| Result | `models`: list of objects |
+| Params | `kind`: `image`, `video`, `audio` or `3d`, optional; `query`, `cursor`: string, optional |
+| Result | `models`: list of objects; `nextCursor`: string, optional |
 | Errors | Any; its `message` is shown to the agent |
 
-The Extension names the models it offers that make this kind, the best first, or all of them when `kind` is left out:
+An agent looks for a Media Model:
 
 ```json
-{"jsonrpc":"2.0","id":41,"method":"mediaModel/list","params":{"kind":"video"}}
-{"jsonrpc":"2.0","id":41,"result":{"models":[
-  {"name":"kling-video/v3/pro","kind":"video",
-   "description":"Video from a start picture, with several shots and sound."}]}}
+{"jsonrpc":"2.0","id":41,"method":"mediaModel/list","params":{
+  "kind":"video","query":"several shots with sound"}}
+{"jsonrpc":"2.0","id":41,"result":{
+  "models":[
+    {"name":"kling-video/v3/pro","kind":"video",
+     "description":"Video from a start picture, with several shots and sound."}],
+  "nextCursor":"p2"}}
 ```
 
-Each model has a `name`, the `kind` it makes and a `description` of what it is for.
+| Field | Meaning |
+| --- | --- |
+| `kind` | Only models that make this. All when left out. |
+| `query` | What the agent is looking for, in its own words. The best matches come first, or the best models when left out. |
+| `cursor` | The `nextCursor` of the page before. The first page when left out. |
+| `models` | Each model's `name`, the `kind` it makes and a `description` of what it is for. The Extension chooses how many are in a page. |
+| `nextCursor` | A string of the Extension's own that finds the next page. Left out on the last one. |
+
+The agent sees 25 models at a time, one from each Extension in turn.
+Matara asks for the same page again when it has shown only part of it.
 
 Matara waits up to 30 seconds.
 

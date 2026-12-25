@@ -1,5 +1,5 @@
 defmodule MataraWeb.WorkItemMcp.Tools.ListMediaModels do
-  @moduledoc "List the media models you can generate images, videos, audio and 3D models with: what each makes and what it is for. These are not language models. Then read what a model takes with get_media_model and run it with generate_media. `errors` says which models could not be listed and why."
+  @moduledoc "Find a media model to generate images, videos, audio or 3D models with. Returns what each model makes and what it is for, 25 at a time; there may be hundreds, so search with query. These are not language models. nextCursor is there when there are more. Then read what a model takes with get_media_model and run it with generate_media. `errors` says which models could not be listed and why."
 
   use Anubis.Server.Component, type: :tool
 
@@ -10,8 +10,14 @@ defmodule MataraWeb.WorkItemMcp.Tools.ListMediaModels do
   schema do
     field :kind, {:enum, ~w(image video audio 3d), type: :string},
       description: "Only the models that make this. Defaults to all."
+
+    field :query, :string,
+      description: "What you are looking for, in your own words. The best matches come first."
+
+    field :cursor, :string,
+      description: "The nextCursor of the page before, given with the same kind and query."
   end
 
   @impl true
-  def execute(params, frame), do: reply(frame, &Execution.list_media_models(&1, params[:kind]))
+  def execute(params, frame), do: reply(frame, &Execution.list_media_models(&1, params))
 end
