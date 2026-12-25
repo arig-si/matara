@@ -25,6 +25,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Send browsers on 127.0.0.1 to Matara's own address (#488)
 - Draw the Work Order page's Gantt in its new look (#487)
 - Show a Work Item's Timesheet in its details (#485)
 - Draw the Work Order page's Gantt from Timesheets (#480)

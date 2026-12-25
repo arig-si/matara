@@ -4,12 +4,14 @@ defmodule MataraWeb.Router do
   import MataraWeb.UserAuth
 
   alias MataraWeb.Plugs.ApiAuth
+  alias MataraWeb.Plugs.CanonicalHost
   alias MataraWeb.Rest.Errors
   alias MataraWeb.Rest.V1
   alias OpenApiSpex.Plug.PutApiSpec
   alias OpenApiSpex.Plug.RenderSpec
 
   pipeline :browser do
+    plug CanonicalHost
     plug :accepts, ["html"]
     plug :fetch_session
     plug :fetch_live_flash
@@ -20,6 +22,7 @@ defmodule MataraWeb.Router do
   end
 
   pipeline :extension_proxy do
+    plug CanonicalHost
     plug :fetch_session
     plug :fetch_live_flash
     plug :fetch_current_scope_for_user
