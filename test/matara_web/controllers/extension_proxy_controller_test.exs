@@ -13,8 +13,9 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
   @root "/ext/#{@identifier}"
 
   setup %{conn: conn} do
-    start_supervised!({Matara.Extensions.Supervisor, callers: [self()]})
     Extensions.subscribe_to_faults()
+    start_supervised!({Matara.Extensions.Supervisor, callers: [self()]})
+    assert_receive {:extension_faults, []}, 2_000
 
     url = ScriptedExtension.start!(http: &answer/1)
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -23,6 +24,7 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
       Extensions.register(owner, @identifier, %{"title" => "Clone", "websocket_url" => url})
 
     assert_receive {:from_matara, socket, %{"method" => "initialize"} = request}, 2_000
+    assert_receive {:extension_faults, [_unavailable]}, 2_000
 
     routes = [
       %{"path" => "/return", "public" => true},
