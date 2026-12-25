@@ -7,6 +7,7 @@ defmodule Matara.Execution.ExtensionRequests do
   alias Matara.Ids
   alias Matara.WorkbenchProviders
   alias Matara.WorkbenchProviders.Command
+  alias Matara.WorkbenchProviders.FileWrite
   alias Matara.WorkbenchProviders.ProviderError
 
   @default_timeout_ms 120_000
@@ -16,6 +17,7 @@ defmodule Matara.Execution.ExtensionRequests do
   @invalid_params {:error, -32_602, "Invalid params"}
   @unknown_workbench {:error, -32_004, "Unknown Workbench"}
   @timed_out {:error, -32_007, "Command timed out"}
+  @no_answer {:error, -32_008, "Transfer failed", "the Workbench Provider did not answer"}
   @unavailable {:error, -32_012, "Workbench unavailable"}
   @internal_error {:error, -32_603, "Internal error"}
 
@@ -23,7 +25,26 @@ defmodule Matara.Execution.ExtensionRequests do
   def handle_request(_identifier, "workbench/exec", params) do
     with {:ok, workbench_id, command} <- parse(params),
          {:ok, workbench} <- ready(workbench_id) do
-      run(workbench, command)
+      Scope.system()
+      |> WorkbenchProviders.exec_workbench(
+        workbench.provider_id,
+        to_string(workbench.id),
+        command
+      )
+      |> outcome(command.timeout_ms, @timed_out)
+    end
+  end
+
+  def handle_request(_identifier, "file/write", params) do
+    with {:ok, workbench_id, file_write} <- parse_file_write(params),
+         {:ok, workbench} <- ready(workbench_id) do
+      Scope.system()
+      |> WorkbenchProviders.write_file(
+        workbench.provider_id,
+        to_string(workbench.id),
+        file_write
+      )
+      |> outcome(file_write.timeout_ms, @no_answer)
     end
   end
 
@@ -45,6 +66,20 @@ defmodule Matara.Execution.ExtensionRequests do
 
   defp parse(_params), do: @invalid_params
 
+  defp parse_file_write(%{"workbenchId" => workbench_id, "path" => path, "from" => from} = params)
+       when is_binary(workbench_id) and is_binary(path) and path != "" and is_binary(from) do
+    timeout_ms = params["timeoutMs"] || @default_timeout_ms
+
+    with true <- is_integer(timeout_ms) and timeout_ms in 1..@max_timeout_ms,
+         {:ok, %URI{scheme: "https", host: host}} when host not in [nil, ""] <- URI.new(from) do
+      {:ok, workbench_id, %FileWrite{path: path, from: from, timeout_ms: timeout_ms}}
+    else
+      _unfit -> @invalid_params
+    end
+  end
+
+  defp parse_file_write(_params), do: @invalid_params
+
   defp ready(workbench_id) do
     with {:ok, id} <- Ids.parse_workbench_id(workbench_id),
          {:ok, workbench} <- Workbenches.fetch(id) do
@@ -54,20 +89,7 @@ defmodule Matara.Execution.ExtensionRequests do
     end
   end
 
-  defp run(workbench, command) do
-    case WorkbenchProviders.exec_workbench(
-           Scope.system(),
-           workbench.provider_id,
-           to_string(workbench.id),
-           command
-         ) do
-      {:ok, ref} -> await(ref, command.timeout_ms + @answer_grace_ms)
-      {:error, :invalid_request} -> @invalid_params
-      {:error, _not_connected} -> @unavailable
-    end
-  end
-
-  defp await(ref, timeout) do
+  defp outcome({:ok, ref}, timeout_ms, no_answer) do
     receive do
       {^ref, reply} ->
         Process.demonitor(ref, [:flush])
@@ -76,11 +98,16 @@ defmodule Matara.Execution.ExtensionRequests do
       {:DOWN, ^ref, _, _, _} ->
         @unavailable
     after
-      timeout ->
+      timeout_ms + @answer_grace_ms ->
         Process.demonitor(ref, [:flush])
-        @timed_out
+        no_answer
     end
   end
+
+  defp outcome({:error, :invalid_request}, _timeout_ms, _no_answer), do: @invalid_params
+  defp outcome({:error, _not_connected}, _timeout_ms, _no_answer), do: @unavailable
+
+  defp answer(:ok), do: {:ok, %{}}
 
   defp answer({:ok, result}),
     do:
@@ -94,6 +121,9 @@ defmodule Matara.Execution.ExtensionRequests do
 
   defp answer({:error, %ProviderError{code: -32_004}}), do: @unknown_workbench
   defp answer({:error, %ProviderError{code: -32_007}}), do: @timed_out
+
+  defp answer({:error, %ProviderError{code: -32_008, data: reason}}),
+    do: {:error, -32_008, "Transfer failed", reason}
 
   defp answer({:error, %ProviderError{code: code, message: message}}) when is_binary(message),
     do: {:error, code, message}

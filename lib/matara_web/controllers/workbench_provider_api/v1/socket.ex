@@ -170,8 +170,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
   defp push({[], state}), do: {:ok, state}
   defp push({frames, state}), do: {:push, frames, state}
 
-  defp abandon_ms({:exec_workbench, _workbench_id, %{timeout_ms: timeout_ms}}),
-    do: timeout_ms + @abandon_ms
+  defp abandon_ms({_call, _workbench_id, %{timeout_ms: timeout_ms}}), do: timeout_ms + @abandon_ms
 
   defp abandon_ms(_command), do: @abandon_ms
 

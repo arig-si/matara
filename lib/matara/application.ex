@@ -6,6 +6,7 @@ defmodule Matara.Application do
   use Application
 
   alias Matara.Environment
+  alias Matara.Execution.ExtensionRequests
 
   @impl true
   def start(_type, _args) do
@@ -39,7 +40,10 @@ defmodule Matara.Application do
   end
 
   defp extensions do
-    handlers = %{"workbench/exec" => Matara.Execution.ExtensionRequests}
+    handlers = %{
+      "workbench/exec" => ExtensionRequests,
+      "file/write" => ExtensionRequests
+    }
 
     if Environment.sandbox?(), do: [], else: [{Matara.Extensions.Supervisor, handlers: handlers}]
   end

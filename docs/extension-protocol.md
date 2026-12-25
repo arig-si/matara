@@ -95,6 +95,7 @@ Version 1 defines these methods:
 | [`initialize`](#initialize) | request | Matara |
 | [`workbench/prepare`](#workbenchprepare) | request, an Extension Hook | Matara |
 | [`workbench/exec`](#workbenchexec) | request | Extension |
+| [`file/write`](#filewrite) | request | Extension |
 | [`workbench/destroyed`](#workbenchdestroyed) | notification, an Extension Event | Matara |
 | [`timer/create`](#timercreate) | request | Extension |
 | [`timer/fired`](#timerfired) | request | Matara |
@@ -224,6 +225,32 @@ Rules:
 - A Workbench that was destroyed, or never existed, gets "Unknown Workbench". An Extension that comes back to a Workbench later MUST expect this.
 - A Workbench that is not ready, or whose provider is not connected, gets "Workbench unavailable".
 - A non-zero `exitCode` is a result, not an error.
+
+### `file/write`
+
+| | |
+| --- | --- |
+| Direction | Extension to Matara |
+| Params | `workbenchId`: string; `path`: string; `from`: string, an `https` URL; `timeoutMs`: integer, 1 to 3,600,000, optional, 120,000 when left out |
+| Result | `{}`, once the file is written |
+| Errors | "Unknown Workbench", "Workbench unavailable", "Transfer failed", "Invalid params", "Internal error" |
+
+Puts a file into a Workbench.
+Matara passes the request to the Workbench's provider, which fetches `from` itself. The params mean what they do in the [Workbench Provider protocol](workbench-provider-protocol.md#filewrite).
+
+```json
+{"jsonrpc":"2.0","id":13,"method":"file/write","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "path":"images/cat.png",
+  "from":"https://files.example/cat.png?signature=5f2b"}}
+{"jsonrpc":"2.0","id":13,"result":{}}
+```
+
+Rules:
+
+- `from` must be reachable from the machine the provider runs on.
+- The rules of [`workbench/exec`](#workbenchexec) for which Workbenches it is allowed hold here too.
+- "Transfer failed" carries a string in `data` that says why.
 
 ### `workbench/destroyed`
 
@@ -587,6 +614,7 @@ It ignores any other reply to a request it did not send.
 | `-32000` | Unsupported protocol version | See `initialize`. |
 | `-32004` | Unknown Workbench | The Workbench was destroyed, or never existed. |
 | `-32007` | Command timed out | The command ran longer than its `timeoutMs`. |
+| `-32008` | Transfer failed | The file could not be fetched or written in time. `data` says why. |
 | `-32012` | Workbench unavailable | The Workbench is not ready, or its provider is not connected. |
 | `-32013` | Unknown timer | See `timer/cancel`. |
 

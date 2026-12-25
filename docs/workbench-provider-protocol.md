@@ -57,6 +57,7 @@ Version 1 defines these methods:
 | [`workbench/list`](#workbenchlist) | request | server |
 | [`workbench/destroy`](#workbenchdestroy) | request | server |
 | [`workbench/exec`](#workbenchexec) | request | server |
+| [`file/write`](#filewrite) | request | server |
 | [`agent/start`](#agentstart) | request | server |
 | [`agent/attach`](#agentattach) | request | server |
 | [`agent/stop`](#agentstop) | request | server |
@@ -268,6 +269,38 @@ Rules:
 - If the connection closes before the answer, the answer is lost: the server cannot tell whether the command finished.
 - A provider MUST NOT log `stdin` or `env`.
 
+### `file/write`
+
+| | |
+| --- | --- |
+| Direction | server to provider |
+| Params | `workbenchId`: string; `path`: string; `from`: string, an `https` URL; `timeoutMs`: integer, 1 to 3,600,000 |
+| Result | `{}`, once the file is written |
+| Errors | "Unknown Workbench", "Transfer failed", "Invalid params", "Internal error" |
+
+The server asks the provider to put a file into a ready Workbench.
+The provider sends a `GET` request to `from` itself and writes the body of the answer to `path`:
+
+```json
+{"jsonrpc":"2.0","id":13,"method":"file/write","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "path":"images/cat.png",
+  "from":"https://files.example/cat.png?signature=5f2b",
+  "timeoutMs":600000}}
+{"jsonrpc":"2.0","id":13,"result":{}}
+```
+
+Rules:
+
+- A Workbench that is not ready gets "Internal error".
+- `path` is absolute, or relative to the folder the agent works in. The provider creates missing parent folders and replaces an existing file.
+- The file belongs to the user the agent runs as.
+- The file appears at `path` whole or not at all.
+- When the file cannot be fetched or written, or `timeoutMs` has passed, the provider answers "Transfer failed". Its `data` is a string that says why, without the URL.
+- If the connection closes before the answer, the answer is lost. The server MAY send the request again.
+- A provider MUST NOT send its token to `from`.
+- A provider MUST NOT log `from`: the URL may be a secret.
+
 ## Agents
 
 An agent is one running instance of a Harness.
@@ -423,7 +456,7 @@ After connecting and `initialize` again, the server sends:
 ## Not in the protocol
 
 - Harnesses in offers
-- Reading or writing files in a Workbench
+- Reading a file out of a Workbench
 - Model credentials
 
 ## Errors
@@ -439,10 +472,11 @@ After connecting and `initialize` again, the server sends:
 | `-32001` | Unknown offer | `workbench/create` named an offer the provider does not have. |
 | `-32002` | No capacity | `workbench/create` named an offer with no capacity left. |
 | `-32003` | Unsupported Harness | `agent/start` named a Harness the provider cannot supply. |
-| `-32004` | Unknown Workbench | `workbench/exec`, `agent/start`, `agent/stop` or `agent/attach` named a Workbench the provider does not know. |
+| `-32004` | Unknown Workbench | `workbench/exec`, `file/write`, `agent/start`, `agent/stop` or `agent/attach` named a Workbench the provider does not know. |
 | `-32005` | Unknown agent | `agent/attach` named a Workbench whose agent no longer exists. |
 | `-32006` | Messages gone | `agent/attach` needs a message the provider no longer keeps. |
 | `-32007` | Command timed out | The command of a `workbench/exec` ran longer than its `timeoutMs`. |
+| `-32008` | Transfer failed | The file of a `file/write` could not be fetched or written in time. `data` says why. |
 
 An error does not close the connection, except "Unsupported protocol version".
 

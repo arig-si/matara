@@ -3,6 +3,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
 
   alias Matara.WorkbenchProviders.Command
   alias Matara.WorkbenchProviders.CommandResult
+  alias Matara.WorkbenchProviders.FileWrite
   alias Matara.WorkbenchProviders.Offer
   alias Matara.WorkbenchProviders.ProviderError
   alias Matara.WorkbenchProviders.Workbench
@@ -44,6 +45,21 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
 
       params = if command.stdin, do: Map.put(params, :stdin, command.stdin), else: params
       {:ok, {"workbench/exec", params}}
+    else
+      :error
+    end
+  end
+
+  def request({:write_file, workbench_id, %FileWrite{} = file_write}) do
+    if text?(workbench_id) do
+      params = %{
+        workbenchId: workbench_id,
+        path: file_write.path,
+        from: file_write.from,
+        timeoutMs: file_write.timeout_ms
+      }
+
+      {:ok, {"file/write", params}}
     else
       :error
     end
