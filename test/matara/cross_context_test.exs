@@ -272,7 +272,7 @@ defmodule Matara.CrossContextTest do
                CrossContext.list_repositories(stranger, missing_work_order_id(), %{})
     end
 
-    test "users and runners fetch, and only runners push", ctx do
+    test "users and workers fetch, and only workers push", ctx do
       id = to_string(ctx.work_order.id)
 
       assert {:ok, %{name: "app"}} =
@@ -291,7 +291,7 @@ defmodule Matara.CrossContextTest do
                CrossContext.access_repository(ctx.member, id, "absent", "upload-pack")
     end
 
-    test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
+    test "refuses a worker of another Work Order, and is not found for a missing one", ctx do
       id = to_string(ctx.work_order.id)
       stranger = stranger_scope(Ids.new_work_item_id())
 
@@ -484,7 +484,7 @@ defmodule Matara.CrossContextTest do
       })
 
     root = to_string(submitted.root_work_item_id)
-    supplier = history_runner(root)
+    supplier = history_worker(root)
 
     {:ok, work_order, _version} =
       create_child_work_item(supplier, root, %{
@@ -512,11 +512,11 @@ defmodule Matara.CrossContextTest do
       root: root,
       child: child,
       supplier: supplier,
-      packer: history_runner(child)
+      packer: history_worker(child)
     }
   end
 
-  defp history_runner(work_item_id), do: worker_scope(work_item_id)
+  defp history_worker(work_item_id), do: worker_scope(work_item_id)
 
   defp settle(ctx) do
     for stream <- [ctx.work_order_id, ctx.root, ctx.child],
@@ -671,7 +671,7 @@ defmodule Matara.CrossContextTest do
                Work.list_history(ctx.member, ctx.work_order_id, %{"kind" => "nope"})
     end
 
-    test "refuses a runner, and is not found for a missing one", ctx do
+    test "refuses a worker, and is not found for a missing one", ctx do
       stranger = stranger_scope(missing_work_item_id())
 
       assert {:error, :not_found} = Work.list_history(stranger, ctx.work_order_id, %{})
@@ -905,9 +905,9 @@ defmodule Matara.CrossContextTest do
     end
 
     test "refuses everyone but a user", ctx do
-      runner = worker_scope(to_string(ctx.orders.b.root))
+      worker = worker_scope(to_string(ctx.orders.b.root))
 
-      assert {:error, :forbidden} = CrossContext.list_screen_orders(runner, 10)
+      assert {:error, :forbidden} = CrossContext.list_screen_orders(worker, 10)
     end
   end
 
@@ -1130,14 +1130,14 @@ defmodule Matara.CrossContextTest do
     end
   end
 
-  defp runner_floors_tree(_ctx) do
+  defp worker_floors_tree(_ctx) do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
-    own = runner_floor(owner, "Own")
-    other = runner_floor(owner, "Other")
-    %{runner: worker_scope(own.item), own: own, other: other}
+    own = worker_floor(owner, "Own")
+    other = worker_floor(owner, "Other")
+    %{worker: worker_scope(own.item), own: own, other: other}
   end
 
-  defp runner_floor(owner, name) do
+  defp worker_floor(owner, name) do
     floor = floor(owner, name)
     add_station(owner, floor.default_revision_id, "lead")
 
@@ -1152,20 +1152,20 @@ defmodule Matara.CrossContextTest do
     %{floor: floor.id, item: to_string(item)}
   end
 
-  describe "update_floor/3 and delete_floor/2 by a runner" do
+  describe "update_floor/3 and delete_floor/2 by a worker" do
     @describetag :tmp_dir
-    setup :runner_floors_tree
+    setup :worker_floors_tree
 
-    test "a runner may not change another Floor", %{runner: runner, other: other} = ctx do
-      assert_raise Ecto.NoResultsError, fn -> Floors.get_floor!(runner, other.floor) end
+    test "a worker may not change another Floor", %{worker: worker, other: other} = ctx do
+      assert_raise Ecto.NoResultsError, fn -> Floors.get_floor!(worker, other.floor) end
       floor = Floors.get_floor!(Scope.system(), other.floor)
-      assert {:error, :forbidden} = CrossContext.update_floor(runner, floor, %{"name" => "Taken"})
-      assert {:error, :forbidden} = CrossContext.delete_floor(runner, floor)
+      assert {:error, :forbidden} = CrossContext.update_floor(worker, floor, %{"name" => "Taken"})
+      assert {:error, :forbidden} = CrossContext.delete_floor(worker, floor)
 
       path = Path.join(ctx.tmp_dir, "upload.txt")
       File.write!(path, "upload")
       upload = %Plug.Upload{path: path, content_type: "text/plain", filename: "upload.txt"}
-      assert {:error, :forbidden} = Floors.put_file(runner, other.floor, upload)
+      assert {:error, :forbidden} = Floors.put_file(worker, other.floor, upload)
     end
   end
 

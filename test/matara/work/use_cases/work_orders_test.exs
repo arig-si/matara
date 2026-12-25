@@ -180,18 +180,18 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
       assert %Views.WorkOrder{id: ^id} = Work.get_work_order!(ctx.viewer, id)
     end
 
-    test "lets a runner see the Work Order of its own Work Item only", ctx do
+    test "lets a worker see the Work Order of its own Work Item only", ctx do
       {:ok, submitted, _version} = submit_work_order(ctx.member, ctx.attrs)
       {:ok, other, _version} = submit_work_order(ctx.member, ctx.attrs)
-      runner = worker_scope(submitted.root_work_item_id)
+      worker = worker_scope(submitted.root_work_item_id)
 
-      assert %Views.WorkOrder{} = Work.get_work_order!(runner, submitted.id)
+      assert %Views.WorkOrder{} = Work.get_work_order!(worker, submitted.id)
 
       for id <- [other.id, missing_work_order_id()] do
-        assert_raise Ecto.NoResultsError, fn -> Work.get_work_order!(runner, id) end
+        assert_raise Ecto.NoResultsError, fn -> Work.get_work_order!(worker, id) end
       end
 
-      assert {:error, :not_found} = Work.list_history(runner, other.id, %{})
+      assert {:error, :not_found} = Work.list_history(worker, other.id, %{})
     end
 
     test "is not found for an unknown Work Order id and raises a cast error for a malformed one",
@@ -269,11 +269,11 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
                Work.list_work_orders(ctx.owner, %{"after" => Ecto.UUID.generate()})
     end
 
-    test "refuses a runner", ctx do
-      runner = worker_scope(ctx.first.root_work_item_id)
+    test "refuses a worker", ctx do
+      worker = worker_scope(ctx.first.root_work_item_id)
 
       assert {:error, {:forbidden, "Only a user can list Work Orders."}} =
-               Work.list_work_orders(runner, %{})
+               Work.list_work_orders(worker, %{})
     end
   end
 

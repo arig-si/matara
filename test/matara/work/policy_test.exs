@@ -11,7 +11,7 @@ defmodule Matara.Work.PolicyTest do
     %{
       root: %WorkItem{id: Ids.new_work_item_id(), station_id: Ecto.UUID.generate()},
       member: %Scope{kind: :user, role: :member, subject_id: Ecto.UUID.generate()},
-      runner: %Scope{kind: :runner, principal: %Principal{kind: "runner", id: "wi_x/1"}}
+      worker: %Scope{kind: :worker, principal: %Principal{kind: "worker", id: "wi_x/1"}}
     }
   end
 
@@ -22,7 +22,7 @@ defmodule Matara.Work.PolicyTest do
     end
 
     test "is no one else on a root Work Item", ctx do
-      for scope <- [%{ctx.member | role: :viewer}, ctx.runner, nil],
+      for scope <- [%{ctx.member | role: :viewer}, ctx.worker, nil],
           do: refute(Policy.customer?(ctx.root, scope))
     end
   end

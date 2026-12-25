@@ -300,13 +300,13 @@ defmodule Matara.Revisions.UseCases.StationsTest do
   end
 
   describe "get_station!/2" do
-    test "refuses a Runner", ctx do
+    test "refuses a Worker", ctx do
       {:ok, station} = Revisions.create_station(ctx.owner, ctx.attrs)
-      runner = stranger_scope(Ids.new_work_item_id())
+      worker = stranger_scope(Ids.new_work_item_id())
 
       error =
         assert_raise Bodyguard.NotAuthorizedError, fn ->
-          Revisions.get_station!(runner, station.id)
+          Revisions.get_station!(worker, station.id)
         end
 
       assert error.reason == {:error, {:forbidden, "Only a user can read a Station."}}

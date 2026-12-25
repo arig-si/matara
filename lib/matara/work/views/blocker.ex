@@ -23,7 +23,12 @@ defmodule Matara.Work.Views.Blocker do
   open_api_property(key: :work_item_id, schema: id("wi"))
   open_api_property(key: :reason, schema: required_text(100))
   open_api_property(key: :detail, schema: nullable(text(20_000)))
-  open_api_property(key: :raised_by, schema: text())
+
+  open_api_property(
+    key: :raised_by,
+    schema: %{text() | description: "The Worker that raised it, as `worker:<work item id>`."}
+  )
+
   open_api_property(key: :raised_at, schema: timestamp())
   open_api_property(key: :cleared_at, schema: nullable(timestamp()))
 

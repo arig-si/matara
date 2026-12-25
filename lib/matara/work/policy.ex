@@ -54,7 +54,7 @@ defmodule Matara.Work.Policy do
   def authorize(:list_work_orders, _scope, _params),
     do: forbidden("Only a user can list Work Orders.")
 
-  def authorize(:assign_worker, %Scope{kind: :runtime}, _item), do: true
+  def authorize(:assign_worker, %Scope{kind: :system}, _item), do: true
 
   def authorize(:raise_blocker, %Scope{kind: :system}, _item), do: true
 
@@ -93,7 +93,7 @@ defmodule Matara.Work.Policy do
       )
   end
 
-  def authorize(:push_repository, %Scope{kind: :runner}, _order), do: true
+  def authorize(:push_repository, %Scope{kind: :worker}, _order), do: true
 
   def authorize(:push_repository, _scope, order),
     do:
@@ -136,7 +136,7 @@ defmodule Matara.Work.Policy do
   def worker?(_item, _scope), do: false
 
   def worker_of?(nil, _scope), do: false
-  def worker_of?(work_item_id, scope), do: principal(scope) == "runner:#{work_item_id}"
+  def worker_of?(work_item_id, scope), do: principal(scope) == "worker:#{work_item_id}"
 
   def ask_addressed_to?(%{asked_to_kind: :user}, %Scope{kind: :user, role: :owner}), do: true
 
