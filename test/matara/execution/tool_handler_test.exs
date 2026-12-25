@@ -32,7 +32,7 @@ defmodule Matara.Execution.ToolHandlerTest do
 
     expected = Enum.map(MataraWeb.WorkItemMcp.Server.__components__(:tool), & &1.name)
     assert Enum.sort(Enum.map(tools, & &1["name"])) == Enum.sort(expected)
-    assert length(tools) == 19
+    assert length(tools) == 21
     assert Enum.all?(tools, &(is_map(&1["inputSchema"]) and is_binary(&1["description"])))
   end
 

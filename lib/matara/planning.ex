@@ -1,0 +1,72 @@
+defmodule Matara.Planning do
+  @moduledoc false
+
+  import Ecto.Changeset, only: [optimistic_lock: 2, unique_constraint: 3]
+  import Ecto.Query
+
+  alias Matara.Access.Scope
+  alias Matara.Planning.WorkPlan
+  alias Matara.Repo
+  alias Matara.Work
+
+  @upsert_states ~w(in_handoff pushed_back in_work)
+  @changed "Another call changed your Work Plan at the same time, so nothing of this one was " <>
+             "saved. Call upsert_work_plan again."
+
+  def get_work_plan(%Scope{}, work_item),
+    do: WorkPlan |> preload(:parts) |> Repo.get_by(work_item_id: work_item.id)
+
+  def get_work_plan!(%Scope{}, work_item),
+    do: WorkPlan |> preload(:parts) |> Repo.get_by!(work_item_id: work_item.id)
+
+  def upsert_work_plan(%Scope{} = scope, work_item, attrs) do
+    with :ok <- authorize(scope, work_item),
+         :ok <- check_state(work_item) do
+      work_plan = get_work_plan(scope, work_item) || new_work_plan(work_item)
+
+      work_plan |> WorkPlan.changeset(attrs, DateTime.utc_now(:second)) |> save()
+    end
+  end
+
+  def check_all_work_parts_ended(scope, work_item) do
+    case get_work_plan(scope, work_item) do
+      nil -> :ok
+      work_plan -> WorkPlan.check_all_work_parts_ended(work_plan)
+    end
+  end
+
+  defp authorize(scope, work_item) do
+    if Work.worker?(work_item, scope),
+      do: :ok,
+      else:
+        {:error,
+         {:forbidden, "Only the Worker of Work Item #{work_item.id} can change its Work Plan."}}
+  end
+
+  defp check_state(%{state: state}) when state in @upsert_states, do: :ok
+
+  defp check_state(work_item) do
+    {:error,
+     {:rule,
+      "Work Item #{work_item.id} is #{work_item.state}. You can only upsert_work_plan while it is " <>
+        "#{Enum.join(@upsert_states, " or ")}."}}
+  end
+
+  defp new_work_plan(work_item) do
+    %WorkPlan{work_order_id: work_item.work_order_id, work_item_id: work_item.id, parts: []}
+  end
+
+  defp save(changeset) do
+    changeset =
+      changeset
+      |> unique_constraint(:work_item_id, error_key: :parts, message: @changed)
+      |> optimistic_lock(:lock_version)
+
+    with {:ok, work_plan} <-
+           Repo.insert_or_update(changeset,
+             stale_error_field: :parts,
+             stale_error_message: @changed
+           ),
+         do: {:ok, %{work_plan | parts: Enum.sort_by(work_plan.parts, & &1.position)}}
+  end
+end

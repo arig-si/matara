@@ -33,6 +33,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Let a Worker keep a Work Plan for its Work Item (#477)
 - Show Extension settings cards on a new Settings page (#469)
 - Reach an Extension's HTTP routes through Matara (#467)
 - Give each Extension a key-value storage (#466)
