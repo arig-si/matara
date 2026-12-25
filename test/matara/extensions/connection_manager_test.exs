@@ -122,7 +122,8 @@ defmodule Matara.Extensions.ConnectionManagerTest do
                events: ["workbench/destroyed"],
                depends_on: [],
                title: @identifier,
-               ui: %Announcement.Ui{settings: nil}
+               ui: %Announcement.Ui{settings: nil},
+               routes: []
              }
            ]
   end
@@ -137,12 +138,19 @@ defmodule Matara.Extensions.ConnectionManagerTest do
              Extensions.connected(ctx.connection_manager)
   end
 
-  test "closes a connection whose title or ui does not fit", ctx do
+  test "closes a connection whose title, ui or routes do not fit", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
 
     capture_log(fn ->
-      for result <- [%{"title" => 1}, %{"ui" => "/x"}, %{"ui" => %{"settings" => 1}}] do
+      for result <- [
+            %{"title" => 1},
+            %{"ui" => "/x"},
+            %{"ui" => %{"settings" => 1}},
+            %{"routes" => [%{"public" => true}]},
+            %{"routes" => [%{"path" => "return"}]},
+            %{"routes" => [%{"path" => "/*/return"}]}
+          ] do
         {socket, request} = connect()
         ScriptedExtension.answer_initialize(socket, request, result)
         assert_receive {:extension_closed, ^socket}, 2_000

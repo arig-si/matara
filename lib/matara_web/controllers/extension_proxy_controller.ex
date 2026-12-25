@@ -1,6 +1,9 @@
 defmodule MataraWeb.ExtensionProxyController do
   use MataraWeb, :controller
 
+  import MataraWeb.UserAuth, only: [require_authenticated_user: 2]
+
+  alias Matara.Extensions
   alias MataraWeb.ExtensionRequest
   alias MataraWeb.HttpRelay
 
@@ -11,16 +14,17 @@ defmodule MataraWeb.ExtensionProxyController do
     timeout: {504, "The Extension did not answer in time."}
   }
 
+  plug :require_sign_in
+
   def forward(%{method: "GET"} = conn, _params) do
-    %{"identifier" => identifier, "rest" => rest} = conn.path_params
-    path = Enum.map_join(rest, "/", &URI.encode(&1, fn char -> URI.char_unreserved?(char) end))
+    path = path(conn)
 
     if HttpRelay.dot_segment?(path) do
       answer(conn, 404, "Not found.")
     else
+      %{path_params: %{"identifier" => identifier}, assigns: %{current_scope: scope}} = conn
       url = target(conn, path)
-      scope = conn.assigns.current_scope
-      pass_back(conn, ExtensionRequest.send_for_user(scope, identifier, url, conn.req_headers))
+      pass_back(conn, ExtensionRequest.send(scope, identifier, url, conn.req_headers))
     end
   end
 
@@ -28,10 +32,20 @@ defmodule MataraWeb.ExtensionProxyController do
     conn |> put_resp_header("allow", "GET, HEAD") |> answer(405, "The method is not allowed.")
   end
 
+  defp require_sign_in(conn, _opts) do
+    if Extensions.public_route?(conn.path_params["identifier"], "/" <> path(conn)),
+      do: conn,
+      else: require_authenticated_user(conn, [])
+  end
+
+  defp path(%{path_params: %{"rest" => rest}} = conn) do
+    path = Enum.map_join(rest, "/", &URI.encode(&1, fn char -> URI.char_unreserved?(char) end))
+    if path != "" and String.ends_with?(conn.request_path, "/"), do: path <> "/", else: path
+  end
+
   defp target(conn, path) do
-    slash = if path != "" and String.ends_with?(conn.request_path, "/"), do: "/", else: ""
     query = URI.encode(conn.query_string, &(URI.char_unescaped?(&1) or &1 == ?%))
-    "./" <> path <> slash <> if(query == "", do: "", else: "?" <> query)
+    "./" <> path <> if(query == "", do: "", else: "?" <> query)
   end
 
   defp pass_back(conn, {:ok, response}) do

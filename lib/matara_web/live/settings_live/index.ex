@@ -45,7 +45,7 @@ defmodule MataraWeb.SettingsLive.Index do
     card = %{identifier: identifier, title: extension.title, content: nil}
 
     case content(
-           ExtensionRequest.send_for_user(scope, identifier, extension.ui.settings),
+           ExtensionRequest.send(scope, identifier, extension.ui.settings),
            identifier
          ) do
       {:ok, tree} ->

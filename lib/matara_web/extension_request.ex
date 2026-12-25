@@ -1,12 +1,12 @@
 defmodule MataraWeb.ExtensionRequest do
-  @moduledoc "One `GET` Matara sends to an Extension on behalf of a user."
+  @moduledoc "One `GET` Matara sends to an Extension for a user, or for a visitor who is not signed in."
 
   alias Matara.Extensions
   alias MataraWeb.HttpRelay
 
   @options [redirect: false, retry: false, raw: true, compressed: false]
 
-  def send_for_user(scope, identifier, path, headers \\ []) do
+  def send(scope, identifier, path, headers \\ []) do
     with {:ok, target} <- Extensions.route_target(scope, identifier),
          {:ok, url} <- resolve(target.websocket_url, path) do
       timeout = Application.get_env(:matara, :extension_request_timeout, 30_000)
@@ -43,9 +43,16 @@ defmodule MataraWeb.ExtensionRequest do
 
     [
       {"authorization", "Bearer " <> key.()},
-      {"matara-user-id", to_string(scope.user.id)},
-      {"matara-user-role", to_string(scope.role)},
       {"matara-base-url", "#{MataraWeb.Endpoint.url()}/ext/#{identifier}/"}
-    ] ++ kept
+    ] ++ user_headers(scope) ++ kept
+  end
+
+  defp user_headers(nil), do: []
+
+  defp user_headers(scope) do
+    [
+      {"matara-user-id", to_string(scope.user.id)},
+      {"matara-user-role", to_string(scope.role)}
+    ]
   end
 end

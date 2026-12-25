@@ -23,7 +23,6 @@ defmodule MataraWeb.Router do
     plug :fetch_session
     plug :fetch_live_flash
     plug :fetch_current_scope_for_user
-    plug :require_authenticated_user
   end
 
   pipeline :api do

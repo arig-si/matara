@@ -21,7 +21,14 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     {:ok, %{key: key}} = Extensions.register(owner, @identifier, %{"websocket_url" => url})
 
     assert_receive {:from_matara, socket, %{"method" => "initialize"} = request}, 2_000
-    ScriptedExtension.answer_initialize(socket, request)
+
+    routes = [
+      %{"path" => "/return", "public" => true},
+      %{"path" => "/hooks/*", "public" => true},
+      %{"path" => "/members"}
+    ]
+
+    ScriptedExtension.answer_initialize(socket, request, %{"routes" => routes})
     assert_receive {:extension_faults, []}, 2_000
 
     user = AcceptanceFixtures.user(:member)
@@ -118,6 +125,31 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     refute_received {:extension_request, _request}
   end
 
+  test "lets a visitor who is not signed in through to a public route", ctx do
+    for path <- ["/return", "/hooks/a/b"] do
+      conn = build_conn() |> put_req_header("matara-user-role", "owner") |> get(@root <> path)
+
+      assert response(conn, 200) == "ok"
+      assert %{path: ^path, headers: headers} = received()
+      assert values(headers, "matara-user-id") == []
+      assert values(headers, "matara-user-role") == []
+      assert values(headers, "matara-base-url") == ["#{MataraWeb.Endpoint.url()}#{@root}/"]
+    end
+
+    assert ctx.conn |> get("#{@root}/return") |> response(200)
+    assert values(received().headers, "matara-user-id") == [to_string(ctx.user.id)]
+    assert build_conn() |> post("#{@root}/return") |> response(405)
+  end
+
+  test "keeps every other route behind the log-in" do
+    for path <- ["/return/", "/return/a", "/hooks", "/hooks%2Fa", "/members"] do
+      assert redirected_to(get(build_conn(), @root <> path)) == ~p"/users/log-in"
+    end
+
+    assert build_conn() |> get("#{@root}/hooks/%2e%2e/members") |> response(404)
+    refute_received {:extension_request, _request}
+  end
+
   test "answers 405 for any other method", ctx do
     for method <- [:post, :put, :patch, :delete, :options, "TRACE"] do
       conn = dispatch(ctx.conn, @endpoint, method, "#{@root}/a")
@@ -172,19 +204,19 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     refute log =~ ctx.key
   end
 
-  describe "ExtensionRequest.send_for_user/4" do
+  describe "ExtensionRequest.send/4" do
     test "resolves a path that starts with / at the root of the address", ctx do
       assert String.ends_with?(ctx.url, "/matara")
 
       assert {:ok, %{status: 200, body: "ok"}} =
-               ExtensionRequest.send_for_user(ctx.scope, @identifier, "/settings")
+               ExtensionRequest.send(ctx.scope, @identifier, "/settings")
 
       assert received().path == "/settings"
     end
 
     test "sends nothing to another host", ctx do
       for path <- ["//example.com/a", "http://example.com/a"] do
-        assert ExtensionRequest.send_for_user(ctx.scope, @identifier, path) ==
+        assert ExtensionRequest.send(ctx.scope, @identifier, path) ==
                  {:error, :bad_gateway}
       end
     end
