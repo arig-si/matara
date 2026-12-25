@@ -125,7 +125,7 @@ defmodule Matara.Work.Projections.Inbox.UpdatesTest do
       work_order_id: story.work_order.id,
       reason: reason,
       detail: detail,
-      raised_by: "runner:#{id}",
+      raised_by: "worker:#{id}",
       raised_at: DateTime.utc_now()
     })
   end

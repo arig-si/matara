@@ -25,7 +25,7 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   def readable_by(queryable, %Scope{kind: :user}), do: queryable
 
-  def readable_by(queryable, %Scope{kind: :runner, principal: %Principal{} = principal}) do
+  def readable_by(queryable, %Scope{kind: :worker, principal: %Principal{} = principal}) do
     {:ok, worker} = Principal.dump(principal)
 
     from work_order in queryable,

@@ -64,7 +64,7 @@ defmodule Matara.Runtime.UseCases.ApprovalsTest do
     }
   end
 
-  defp waiting_request(runner), do: approval_request_fixture(runner.subject_id)
+  defp waiting_request(worker), do: approval_request_fixture(worker.subject_id)
 
   defp read(ctx, request), do: {:ok, Runtime.get_approval_request!(ctx.owner, request.id)}
 
@@ -284,7 +284,7 @@ defmodule Matara.Runtime.UseCases.ApprovalsTest do
                Runtime.answer_approval_request(ctx.owner, request.id, %{"action" => "reject"})
     end
 
-    test "no runner reads or answers them", ctx do
+    test "no worker reads or answers them", ctx do
       request = waiting_request(ctx.supplier)
 
       assert {:error, :forbidden} = Runtime.list_approval_requests(ctx.supplier, %{})

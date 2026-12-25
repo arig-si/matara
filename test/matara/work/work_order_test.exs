@@ -1477,7 +1477,7 @@ defmodule Matara.Work.WorkOrderTest do
       assert work_order.work_items[root].ask_ids == [ask_id]
     end
 
-    test "lets the supplier of a child ask the runner of its parent", ctx do
+    test "lets the supplier of a child ask the worker of its parent", ctx do
       {child, root, station, child_station} =
         {ctx.child, ctx.root, ctx.station_id, ctx.child_station}
 
@@ -1494,7 +1494,7 @@ defmodule Matara.Work.WorkOrderTest do
               ], _work_order} = act(ctx.work_order, :ask, ask_params(child, :customer))
     end
 
-    test "lets the runner of a parent ask the supplier of its child", ctx do
+    test "lets the worker of a parent ask the supplier of its child", ctx do
       {child, root, station, child_station} =
         {ctx.child, ctx.root, ctx.station_id, ctx.child_station}
 

@@ -18,7 +18,7 @@ defmodule Matara.Runtime.UseCases.RunsTest do
   end
 
   setup ctx do
-    {:ok, floor} = CrossContext.create_floor(ctx.owner, %{"name" => "Runners"})
+    {:ok, floor} = CrossContext.create_floor(ctx.owner, %{"name" => "Runs"})
     {:ok, %{data: [group]}} = Revisions.list_groups(ctx.owner, floor.default_revision_id, %{})
 
     {:ok, _station} =

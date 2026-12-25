@@ -38,10 +38,6 @@ When an agent ends a *Turn* while its *Work Item* still needs work and nothing n
 
 The Dispatcher can be woken by a *Work* event before Work's read model has the *Work Item*, so it retries on a timer and resyncs all running *Work Items* periodically. The cause is the wake-up arriving too early; the timer is a net under it. Closing it means waking the Dispatcher only once the read model has caught up.
 
-## The Worker is recorded with the old runner principal
-
-Work records the *Worker* of a *Work Item* as `runner:<work item id>`. It gets its own identity when the old run path is deleted.
-
 ## The agent's working directory is fixed
 
 It is `/workspace`, because Matara cannot see into a *Workbench*. Having the provider tell Matara would change a protocol message, and that is not decided.

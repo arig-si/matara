@@ -16,10 +16,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
   defp started(ctx) do
     order = submit(ctx)
-    runner = runner(ctx, order.root_item_id)
-    commit(runner, order.root_item_id)
-    work(ctx, runner, order.root_item_id)
-    {order, runner}
+    worker = worker(ctx, order.root_item_id)
+    commit(worker, order.root_item_id)
+    work(ctx, worker, order.root_item_id)
+    {order, worker}
   end
 
   describe "a submitted Work Order" do
@@ -49,7 +49,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
   describe "a Work Order in work" do
     test "puts the Work Order at In work and shows the Gantt running", ctx do
-      {order, _runner} = started(ctx)
+      {order, _worker} = started(ctx)
       slices = read(ctx, order)
 
       assert slices.summary.stage == :started
@@ -65,23 +65,23 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
     end
 
     test "counts the Work Items done and what is happening to the rest", ctx do
-      {order, runner} = started(ctx)
-      child = child(runner, order.root_item_id)
-      child_runner = runner(ctx, child.id)
-      commit(child_runner, child.id)
-      work(ctx, child_runner, child.id)
+      {order, worker} = started(ctx)
+      child = child(worker, order.root_item_id)
+      child_worker = worker(ctx, child.id)
+      commit(child_worker, child.id)
+      work(ctx, child_worker, child.id)
 
       assert %{total: 2, done: 0, now: ["Check it"]} = read(ctx, order).summary.items
     end
 
     test "an open Ask is a card that stops the Work Item it blocks", ctx do
-      {order, runner} = started(ctx)
+      {order, worker} = started(ctx)
 
       {:ok, _} =
-        post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
+        post_ask(worker, order.root_item_id, %{"text" => "Which release?", "wait" => true})
 
       {:ok, _} =
-        post_ask(runner, order.root_item_id, %{"text" => "Any colors?", "wait" => false})
+        post_ask(worker, order.root_item_id, %{"text" => "Any colors?", "wait" => false})
 
       slices = read(ctx, order)
 
@@ -91,8 +91,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
   describe "a paused Work Order" do
     test "says it is paused and asks for budget", ctx do
-      {order, runner} = started(ctx)
-      spend(runner, order.root_item_id, 1_010_000_000)
+      {order, worker} = started(ctx)
+      spend(worker, order.root_item_id, 1_010_000_000)
       slices = read(ctx, order)
 
       assert %{state: "paused", detail: "Out of budget", next: "In work"} =
@@ -107,10 +107,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
   describe "a pushed back Work Order" do
     test "says it is pushed back and offers the amendment", ctx do
       order = submit(ctx)
-      runner = runner(ctx, order.root_item_id)
+      worker = worker(ctx, order.root_item_id)
 
       {:ok, _} =
-        act(runner, order.root_item_id, "push_back", %{"reasons" => "Which one?"})
+        act(worker, order.root_item_id, "push_back", %{"reasons" => "Which one?"})
 
       slices = read(ctx, order)
 
@@ -127,8 +127,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
   describe "a delivered Work Order" do
     test "is waiting for review", ctx do
-      {order, runner} = started(ctx)
-      deliver(runner, order.root_item_id, "All done.")
+      {order, worker} = started(ctx)
+      deliver(worker, order.root_item_id, "All done.")
       slices = read(ctx, order)
 
       assert %{
@@ -143,15 +143,15 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
     end
 
     test "rejected, it starts a second attempt and keeps the first", ctx do
-      {order, runner} = started(ctx)
-      deliver(runner, order.root_item_id, "First try.")
+      {order, worker} = started(ctx)
+      deliver(worker, order.root_item_id, "First try.")
       {:ok, _} = act(ctx.customer, order.root_item_id, "reject", %{"reason" => "Shorter"})
       slices = read(ctx, order)
 
       assert [%{attempt: 1, decision: %{kind: :rejected}}] = slices.outcome.rejected
       assert %{state: "in_work", detail: "Second attempt"} = slices.summary.phase
 
-      deliver(runner, order.root_item_id, "Second try.")
+      deliver(worker, order.root_item_id, "Second try.")
       slices = read(ctx, order)
 
       assert %{label: "Delivered", next: "Accepted"} = slices.summary.phase
@@ -162,8 +162,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
   describe "an ended Work Order" do
     test "accepted: all steps done, totals, no counters", ctx do
-      {order, runner} = started(ctx)
-      deliver(runner, order.root_item_id, "All done.")
+      {order, worker} = started(ctx)
+      deliver(worker, order.root_item_id, "All done.")
       {:ok, _} = act(ctx.customer, order.root_item_id, "accept", %{})
       slices = read(ctx, order)
 
@@ -181,10 +181,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
     test "cancelled: stops at Cancelled with its reason",
          ctx do
-      {order, runner} = started(ctx)
+      {order, worker} = started(ctx)
 
       {:ok, _} =
-        post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
+        post_ask(worker, order.root_item_id, %{"text" => "Which release?", "wait" => true})
 
       {:ok, _} =
         act(ctx.customer, order.root_item_id, "cancel", %{"reason" => "Not needed"})
@@ -202,11 +202,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
   describe "the Gantt" do
     test "marks a blocked Work Item and the details open for the selected one", ctx do
-      {order, runner} = started(ctx)
-      child = child(runner, order.root_item_id)
-      child_runner = runner(ctx, child.id)
-      commit(child_runner, child.id)
-      work(ctx, child_runner, child.id)
+      {order, worker} = started(ctx)
+      child = child(worker, order.root_item_id)
+      child_worker = worker(ctx, child.id)
+      commit(child_worker, child.id)
+      work(ctx, child_worker, child.id)
 
       blocker_fixture(child.id)
       settle(ctx)
@@ -222,8 +222,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
     end
 
     test "lists the root Work Item first", ctx do
-      {order, runner} = started(ctx)
-      child(runner, order.root_item_id)
+      {order, worker} = started(ctx)
+      child(worker, order.root_item_id)
       slices = read(ctx, order)
 
       assert [%{root?: true}, %{root?: false, title: "Check it"}] = slices.gantt.work_items

@@ -52,12 +52,12 @@ defmodule Matara.Revisions.UseCases.RevisionsTest do
       assert Enum.map(revision.skills, & &1.name) == ["packing"]
     end
 
-    test "refuses a Runner", ctx do
-      runner = stranger_scope(Ids.new_work_item_id())
+    test "refuses a Worker", ctx do
+      worker = stranger_scope(Ids.new_work_item_id())
 
       error =
         assert_raise Bodyguard.NotAuthorizedError, fn ->
-          Revisions.get_revision!(runner, ctx.revision.id)
+          Revisions.get_revision!(worker, ctx.revision.id)
         end
 
       assert error.reason == {:error, {:forbidden, "Only a user can read a Revision."}}

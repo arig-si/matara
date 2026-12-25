@@ -3,15 +3,13 @@ defmodule Matara.Execution.WorkerScope do
 
   alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.Runtime.RunnerPrincipal
   alias Matara.Work
 
-  def principal(work_item_id),
-    do: RunnerPrincipal.to_principal(%RunnerPrincipal{item_id: work_item_id})
+  def principal(work_item_id), do: %Principal{kind: "worker", id: to_string(work_item_id)}
 
   def scope(work_item_id),
     do: %Scope{
-      kind: :runner,
+      kind: :worker,
       subject_id: to_string(work_item_id),
       principal: principal(work_item_id)
     }
@@ -25,7 +23,7 @@ defmodule Matara.Execution.WorkerScope do
     worker = dumped_principal(work_item_id)
 
     with {:ok, _order, _version} <-
-           Work.assign_worker(%Scope{kind: :runtime}, to_string(work_item_id), worker),
+           Work.assign_worker(Scope.system(), to_string(work_item_id), worker),
          do: :ok
   end
 
