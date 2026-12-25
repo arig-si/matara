@@ -130,7 +130,11 @@ defmodule MataraWeb.ExtensionRequest do
     [
       {"authorization", "Bearer " <> key.()},
       {"matara-base-url", "#{MataraWeb.Endpoint.url()}/ext/#{identifier}/"}
-    ] ++ user_headers(scope) ++ kept
+    ] ++ forwarded_authorization(headers) ++ user_headers(scope) ++ kept
+  end
+
+  defp forwarded_authorization(headers) do
+    for {"authorization", value} <- headers, do: {"matara-forwarded-authorization", value}
   end
 
   defp user_headers(nil), do: []

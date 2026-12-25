@@ -10,6 +10,7 @@ defmodule Matara.Execution.TreeConfig do
       :list,
       :prepare,
       :setup,
+      :inference,
       :start_agent,
       :attach,
       :stop_agent,

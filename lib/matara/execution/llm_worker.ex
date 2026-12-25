@@ -8,6 +8,7 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.AgentEffects
   alias Matara.Execution.Backoff
   alias Matara.Execution.Blockers
+  alias Matara.Execution.Inference
   alias Matara.Execution.Prompts
   alias Matara.Execution.ProviderReplies
   alias Matara.Execution.RetransmissionBuffer
@@ -410,18 +411,22 @@ defmodule Matara.Execution.LlmWorker do
     issue(data, :prepare, fn -> {:ok, task.ref} end)
   end
 
-  defp go(:starting_agent, data),
-    do:
-      data
-      |> agent_clock()
-      |> issue(:start_agent, fn ->
-        WorkbenchProviders.start_agent(
-          Scope.system(),
-          data.provider_id,
-          data.workbench_id,
-          data.harness
-        )
-      end)
+  defp go(:starting_agent, %Data{settings: %{"inference" => identifier}} = data)
+       when is_binary(identifier) do
+    %{tasks: tasks, extensions: connection_manager, timings: timings} = data.options
+    params = %{workItemId: data.work_item_id, model: data.settings["model"]}
+
+    issue(data, :inference, fn ->
+      task =
+        Task.Supervisor.async_nolink(tasks, fn ->
+          Inference.get(identifier, params, timings.inference, connection_manager)
+        end)
+
+      {:ok, task.ref}
+    end)
+  end
+
+  defp go(:starting_agent, data), do: start_agent(data, nil)
 
   defp go(:attaching, data),
     do:
@@ -452,6 +457,20 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp go(:closing, data), do: closing_step(data)
+
+  defp start_agent(data, inference) do
+    data
+    |> agent_clock()
+    |> issue(:start_agent, fn ->
+      WorkbenchProviders.start_agent(
+        Scope.system(),
+        data.provider_id,
+        data.workbench_id,
+        data.harness,
+        inference
+      )
+    end)
+  end
 
   defp agent_clock(%Data{agent_started_at: nil} = data),
     do: %{data | agent_started_at: System.monotonic_time()}
@@ -528,6 +547,9 @@ defmodule Matara.Execution.LlmWorker do
 
   defp apply_decision({:retry, changes}, _state, _kind, _reply, data),
     do: retry(struct!(data, changes))
+
+  defp apply_decision({:start_agent, inference}, _state, _kind, _reply, data),
+    do: start_agent(data, inference)
 
   defp apply_decision({:ask_again, changes}, _state, kind, _reply, data) do
     Logger.warning(
