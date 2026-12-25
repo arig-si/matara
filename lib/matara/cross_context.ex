@@ -166,6 +166,28 @@ defmodule Matara.CrossContext do
 
   defp actor_name(%{"kind" => "system"}, _stations, _users), do: "Matara"
 
+  def create_child_work_item(scope, parent_id, attrs) do
+    {key, attrs} = Map.pop(attrs, "work_part")
+    id = to_string(Work.new_work_item_id())
+
+    with {:ok, contributes_to_work_part} <- fetch_contributes_to_work_part(scope, parent_id, key),
+         {:ok, work_order, version} <-
+           Work.create_child_work_item(scope, parent_id, Map.put(attrs, "id", id)),
+         :ok <- Work.await_work_items(work_order.id, version),
+         {:ok, work_item} <- Work.fetch_work_item(id),
+         {:ok, _work_plan} <-
+           Planning.create_work_plan(scope, work_item, contributes_to_work_part),
+         :ok <- Work.await_attachments(work_order.id, version),
+         do: Work.acted_work_item(id)
+  end
+
+  defp fetch_contributes_to_work_part(_scope, _parent_id, nil), do: {:ok, nil}
+
+  defp fetch_contributes_to_work_part(scope, parent_id, key) do
+    with {:ok, parent} <- Work.fetch_work_item(parent_id),
+         do: Planning.fetch_work_part(scope, parent, key)
+  end
+
   def act_on_item(scope, item_id, "retry", attrs) do
     with {:ok, work_order, version} <- Work.retry_work_item(scope, item_id, attrs),
          :ok <- Work.await_blockers(work_order.id, version),

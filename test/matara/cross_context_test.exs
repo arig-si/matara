@@ -151,6 +151,34 @@ defmodule Matara.CrossContextTest do
 
   defp create(ctx, attrs), do: CrossContext.create_repository(ctx.supplier, ctx.root, attrs)
 
+  defp work_parts(ctx) do
+    {:ok, root} = Work.fetch_work_item(ctx.root)
+
+    parts = [
+      %{"key" => "core", "title" => "Core"},
+      %{"key" => "build", "title" => "Build"}
+    ]
+
+    {:ok, work_plan} = Planning.upsert_work_plan(ctx.supplier, root, %{"parts" => parts})
+    %{parts: work_plan.parts}
+  end
+
+  defp create_child(ctx, attrs) do
+    attrs =
+      Map.merge(
+        %{
+          "supplier" => "packer",
+          "title" => "Pack",
+          "request" => "Pack it.",
+          "acceptance" => "It is packed.",
+          "budget_nano" => 10
+        },
+        attrs
+      )
+
+    CrossContext.create_child_work_item(ctx.supplier, to_string(ctx.root), attrs)
+  end
+
   defp commit(ctx, repository_id, name) do
     local = Path.join(ctx.dir, name)
     remote = Path.join([Environment.data_dir(), "git", repository_id <> ".git"])
@@ -280,6 +308,70 @@ defmodule Matara.CrossContextTest do
                  "app",
                  "receive-pack"
                )
+    end
+  end
+
+  describe "create_child_work_item/3" do
+    @describetag :tmp_dir
+    setup [:repositories_tree, :work_parts]
+
+    test "gives the Work Item its Work Plan, with the caller's Work Part it contributes to",
+         ctx do
+      core = Enum.find(ctx.parts, &(&1.key == "core"))
+      {:ok, with_part} = create_child(ctx, %{"work_part" => "core"})
+      {:ok, without_part} = create_child(ctx, %{})
+      root = ctx.root
+
+      assert %{
+               parent_work_item_id: ^root,
+               parts: [],
+               contributes_to_work_part_id: contributes_to_id
+             } =
+               Planning.get_work_plan(ctx.supplier, with_part)
+
+      assert contributes_to_id == core.id
+
+      assert %{parent_work_item_id: ^root, parts: [], contributes_to_work_part_id: nil} =
+               Planning.get_work_plan(ctx.supplier, without_part)
+    end
+
+    test "creates no Work Item for a key that is not one of the caller's Work Parts", ctx do
+      assert {:error, {:rule, "Your Work Plan has no Work Part with key cor. " <> _}} =
+               create_child(ctx, %{"work_part" => "cor"})
+
+      assert {:ok, %{data: []}} = Work.list_children(ctx.supplier, ctx.root, %{})
+    end
+
+    test "lets a user, the parent's Worker and its own Worker read the Work Plan", ctx do
+      {:ok, child} = create_child(ctx, %{})
+      {:ok, sibling} = create_child(ctx, %{})
+      {:ok, root} = Work.fetch_work_item(ctx.root)
+      own = worker_scope(child.id)
+      other = worker_scope(sibling.id)
+
+      for scope <- [ctx.member, ctx.supplier, own] do
+        assert %{parts: []} = Planning.get_work_plan(scope, child)
+      end
+
+      assert Planning.get_work_plan(other, child) == nil
+      assert Planning.get_work_plan(stranger_scope(child.id), child) == nil
+      assert Planning.get_work_plan(own, root) == nil
+    end
+
+    test "keeps the parent and the Work Part it contributes to when the new Worker plans", ctx do
+      {:ok, child} = create_child(ctx, %{"work_part" => "core"})
+      own = worker_scope(child.id)
+      {:ok, assigned} = Work.fetch_work_item(child.id)
+      parts = [%{"key" => "assemble", "title" => "Assemble it"}]
+      {:ok, _} = Planning.upsert_work_plan(own, assigned, %{"parts" => parts})
+      [core | _] = ctx.parts
+      {root, core_id} = {ctx.root, core.id}
+
+      assert %{
+               parent_work_item_id: ^root,
+               contributes_to_work_part_id: ^core_id,
+               parts: [%{key: "assemble"}]
+             } = Planning.get_work_plan(ctx.supplier, child)
     end
   end
 

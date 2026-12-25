@@ -47,7 +47,10 @@ defmodule Matara.Execution.Prompts do
       "You can keep the steps of your work as the Work Parts of a Work Plan.",
       "upsert_work_plan adds and changes them, and get_work_plan reads them.",
       "A Work Part is planned, started, done or cancelled.",
-      "Before you call return_result, set every Work Part to done or cancelled."
+      "Before you call return_result, set every Work Part to done or cancelled.",
+      "When you create a Work Item for one of your Work Parts, pass the part's key as work_part.",
+      "get_work_plan with a work_item_id reads the Work Plan of a Work Item you sent,",
+      "and your Customer can read yours the same way."
     ])
   end
 
