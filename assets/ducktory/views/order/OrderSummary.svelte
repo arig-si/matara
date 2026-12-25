@@ -124,7 +124,6 @@
       label="Timeline of this Work Order"
       {...chart}
       slotWidth={100}
-      laneIcons={false}
       cornerLabel="UTC"
     />
   </Card>

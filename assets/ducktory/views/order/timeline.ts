@@ -1,5 +1,5 @@
 import { patch } from '../shared/links'
-import type { GanttLane, GanttTask } from '../../design-system'
+import type { GanttWorker } from '../../design-system'
 
 export interface TimelineItem {
   id: string
@@ -54,32 +54,30 @@ export function timelineChart({ now, items }: OrderTimelineProps, orderHref: str
   const turns = new Map(items.map((item) => [item.id, turnSpans(item, item.endedAt ?? end)]))
   const idle = idleSpans([...turns.values()].flat(), start, end)
 
-  const lanesUnder = (parentId: string | null): GanttLane[] =>
+  const workersUnder = (parentId: string | null): GanttWorker[] =>
     items
       .filter((item) => item.parentId === parentId)
       .map((item) => ({
         id: item.id,
         name: item.title,
         detail: item.station ?? undefined,
-        link: patch(`${orderHref}?item=${item.id}`, selectedId ? 'replace' : 'push'),
-        selected: item.id === selectedId,
-        rows: lanesUnder(item.id),
+        bars: [
+          {
+            id: item.id,
+            name: item.title,
+            start: at(item.createdAt),
+            end: item.endedAt === null ? undefined : at(item.endedAt),
+            working: turns.get(item.id)!.map(([from, to]) => ({ start: at(from), end: at(to) })),
+            link: patch(`${orderHref}?item=${item.id}`, selectedId ? 'replace' : 'push'),
+            selected: item.id === selectedId,
+          },
+        ],
+        workers: workersUnder(item.id),
       }))
 
-  const tasks: GanttTask[] = items.map((item) => ({
-    id: item.id,
-    laneId: item.id,
-    name: item.title,
-    start: at(item.createdAt),
-    end: at(item.endedAt ?? end),
-    status: item.endedAt === null ? 'doing' : 'done',
-    segments: turns.get(item.id)!.map(([from, to]) => ({ kind: 'working', start: at(from), end: at(to) })),
-  }))
-
   return {
-    lanes: lanesUnder(null),
-    tasks,
-    gaps: idle.map(([from, to]) => ({ start: at(from), end: at(to), reason: '' })),
+    workers: workersUnder(null),
+    gaps: idle.map(([from, to]) => ({ start: at(from), end: at(to) })),
     slotMinutes: slotMinutesFor(start, end, idle),
     now: now === null ? undefined : at(now),
   }

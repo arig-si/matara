@@ -54,7 +54,6 @@
     Tooltip,
     buttonVariants,
     Gantt,
-    type GanttTask,
   } from '../design-system'
   import {
     ArrowRightIcon,
@@ -66,15 +65,14 @@
     Trash2Icon,
   } from '@lucide/svelte'
   import Panel from './Panel.svelte'
-  import { pondLanes, pondTasks } from './fixtures'
-  import { sixPostcardsRun, threePostcardsRun } from './run-fixtures'
-  import { endedWorkTasks, workGaps, workLanes, workNow, workTasks } from './work-fixtures'
+  import { weekendEnded, weekendInFrench, weekendInRework } from './weekend-run'
 
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+  const pondChores = ['Drain the pond', 'Fix the leak', 'Refill the pond', 'Order reeds', 'Build nest boxes', 'Plant reeds', 'Design signs', 'Paint signs', 'Put up signs', 'Plan the reopening', 'Send invites', 'Reopening party']
+
   let pondName = $state('Ducktory HQ')
   let notifications = $state(true)
-  let selectedTask = $state<GanttTask | null>(null)
   let plan = $state<string | null>('pond')
   let drawerOpen = $state(false)
   let drawerSide = $state<'right' | 'bottom'>('right')
@@ -265,8 +263,8 @@
       <DrawerContent>
         <DrawerTitle>Pond 4</DrawerTitle>
         <DrawerDescription>Press Escape, use the close button or drag it away.</DrawerDescription>
-        {#each pondTasks as task (task.id)}
-          <p class="pt-4 text-body">{task.name}</p>
+        {#each pondChores as chore (chore)}
+          <p class="pt-4 text-body">{chore}</p>
         {/each}
       </DrawerContent>
     </Drawer>
@@ -289,60 +287,15 @@
     </Expandable>
   </Panel>
 
-  <Panel label="Gantt" class="lg:col-span-2">
-    <div class="flex flex-col gap-3">
-      <Gantt
-        label="Pond renovation schedule"
-        lanes={pondLanes}
-        tasks={pondTasks}
-        now="2026-12-16T09:40"
-        selectedId={selectedTask?.id ?? null}
-        onTaskSelect={(task) => (selectedTask = selectedTask?.id === task.id ? null : task)}
-      />
-      <p class="text-sm text-muted-foreground">
-        {#if selectedTask}
-          Selected: <span class="font-semibold text-foreground">{selectedTask.name}</span>. In Phoenix this is a
-          <code class="font-mono">live.pushEvent</code> call.
-        {:else}
-          Hover a task to trace its dependencies, or press one to select it. "Put up signs" is flagged: it starts
-          before "Refill the pond" ends.
-        {/if}
-      </p>
-    </div>
+  <Panel label="Gantt: a part in rework" class="lg:col-span-2">
+    <Gantt label="A weekend in three cities, Kyoto in rework" {...weekendInRework} slotMinutes={1} slotWidth={100} cornerLabel="UTC" />
   </Panel>
 
-  <Panel label="Gantt: a row per item, idle time folded, now" class="lg:col-span-2">
-    <Gantt
-      label="Running work"
-      lanes={workLanes}
-      tasks={workTasks}
-      gaps={workGaps}
-      now={workNow}
-      slotMinutes={5}
-      slotWidth={100}
-      laneIcons={false}
-      cornerLabel="UTC"
-    />
+  <Panel label="Gantt: a plan under a part" class="lg:col-span-2">
+    <Gantt label="A weekend in three cities, the French edition under way" {...weekendInFrench} slotMinutes={1} slotWidth={56} cornerLabel="UTC" />
   </Panel>
 
-  <Panel label="Gantt: ended work, idle time folded, no now line" class="lg:col-span-2">
-    <Gantt
-      label="Ended work"
-      lanes={workLanes}
-      tasks={endedWorkTasks}
-      gaps={workGaps}
-      slotMinutes={5}
-      slotWidth={100}
-      laneIcons={false}
-      cornerLabel="UTC"
-    />
-  </Panel>
-
-  <Panel label="Gantt: done, open and not started, rows under rows" class="lg:col-span-2">
-    <Gantt label="Three postcards" {...threePostcardsRun} slotMinutes={15} slotWidth={56} cornerLabel="UTC" />
-  </Panel>
-
-  <Panel label="Gantt: open work, some of it waiting" class="lg:col-span-2">
-    <Gantt label="Six postcards" {...sixPostcardsRun} slotMinutes={15} slotWidth={56} cornerLabel="UTC" />
+  <Panel label="Gantt: ended" class="lg:col-span-2">
+    <Gantt label="A weekend in three cities, ended" {...weekendEnded} slotMinutes={1} slotWidth={46} cornerLabel="UTC" />
   </Panel>
 </div>
