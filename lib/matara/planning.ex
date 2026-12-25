@@ -78,7 +78,7 @@ defmodule Matara.Planning do
 
   defp readable_by(query, %Scope{kind: :user}), do: query
 
-  defp readable_by(query, %Scope{kind: :runner, principal: %Principal{id: id}}),
+  defp readable_by(query, %Scope{kind: :worker, principal: %Principal{id: id}}),
     do: where(query, [plan], plan.work_item_id == ^id or plan.parent_work_item_id == ^id)
 
   defp readable_by(query, %Scope{}), do: where(query, false)
