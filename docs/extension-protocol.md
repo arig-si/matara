@@ -96,6 +96,7 @@ Version 1 defines these methods:
 | [`workbench/prepare`](#workbenchprepare) | request, an Extension Hook | Matara |
 | [`workbench/exec`](#workbenchexec) | request | Extension |
 | [`file/write`](#filewrite) | request | Extension |
+| [`image/generate`](#imagegenerate) | request | Matara |
 | [`workbench/destroyed`](#workbenchdestroyed) | notification, an Extension Event | Matara |
 | [`timer/create`](#timercreate) | request | Extension |
 | [`timer/fired`](#timerfired) | request | Matara |
@@ -111,7 +112,7 @@ Version 1 defines these methods:
 | --- | --- |
 | Direction | Matara to Extension, first message on the connection |
 | Params | `protocolVersion`: integer; `extension.identifier`: string |
-| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui` and `routes` |
+| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui`, `routes` and `models` |
 | Errors | "Unsupported protocol version" |
 
 Matara sends `initialize` on every connection.
@@ -136,6 +137,7 @@ The Extension says what it wants in its answer:
 | `events` | The Extension Events this Extension wants to be told. May be empty or left out. |
 | `dependsOn` | Identifiers of Extensions whose answer to an Extension Hook must come before this one is called. May be empty or left out. |
 | `routes` | What Matara should know about some of the [Extension Routes](#extension-routes), see [Public routes](#public-routes). May be empty or left out. |
+| `models` | The [models](#models) this Extension offers to agents. May be empty or left out. |
 | `ui.settings` | The [path](#paths) from which Matara fetches the Extension's Settings card. There is no card when left out. |
 
 The Extension Hook Matara knows is [`workbench/prepare`](#workbenchprepare) and the Extension Event is [`workbench/destroyed`](#workbenchdestroyed).
@@ -152,6 +154,25 @@ Rules for `dependsOn`:
 - It covers every Extension Hook of the Extension.
 - Extensions with no dependency between them are ordered by their identifiers.
 - A dependency that is not registered on the instance, one that is disabled, or one that closes a cycle, is a fault. Matara keeps the connection.
+
+#### Models
+
+A model makes something for agents. An Extension declares each one it offers in `initialize`:
+
+```json
+"models":[
+  {"name":"grok-imagine-image-2.0","output":"image",
+   "parameters":{"aspectRatio":["1:1","16:9","9:16"],"resolution":["1K","2K"]}}]
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The name an agent asks for it by. |
+| `output` | What it makes: `image`. Matara ignores a model with another `output`. |
+| `parameters` | The values it takes for each option of [`image/generate`](#imagegenerate), each a list of strings. An option it does not take is left out. May be left out. |
+
+While a connected Extension declares an image model, every agent has the tool `generate_image`, whose description lists the image models and their `parameters`.
+When an agent names no model, Matara takes the first.
 
 ### `workbench/prepare`
 
@@ -251,6 +272,41 @@ Rules:
 - `from` must be reachable from the machine the provider runs on.
 - The rules of [`workbench/exec`](#workbenchexec) for which Workbenches it is allowed hold here too.
 - "Transfer failed" carries a string in `data` that says why.
+
+### `image/generate`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `workbenchId`, `model`, `prompt`, `path`: string; `aspectRatio`, `resolution`: string, optional |
+| Result | `path`, `mediaType`: string; `warnings`: list of strings |
+| Errors | Any; its `message` is shown to the agent |
+
+An agent asks for an image.
+Matara sends it to the Extension that declared the [model](#models) and waits.
+The Extension makes the image, puts it into the Workbench with [`file/write`](#filewrite) and answers once it is there.
+
+```json
+{"jsonrpc":"2.0","id":41,"method":"image/generate","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "model":"grok-imagine-image-2.0",
+  "prompt":"A cat asleep on a windowsill",
+  "aspectRatio":"16:9",
+  "resolution":"1K",
+  "path":"images/cat"}}
+{"jsonrpc":"2.0","id":41,"result":{
+  "path":"images/cat.png","mediaType":"image/png","warnings":[]}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `aspectRatio`, `resolution` | What the agent asked for, passed on as written. It may be a value the model did not declare. Left out when the agent did not ask. |
+| `path` in the params | Where the image goes, without a file extension. |
+| `path` in the result | Where the image is: the requested path with the file extension of the image's format. |
+| `mediaType` | The image's media type. |
+| `warnings` | The options the model ignored. |
+
+Matara waits up to 10 minutes.
 
 ### `workbench/destroyed`
 

@@ -38,6 +38,9 @@ defmodule MataraWeb.WorkItemMcp.ToolResponse do
   defp error_payload({:rule, message}) when is_binary(message),
     do: %{code: :rule, message: message, fields: nil}
 
+  defp error_payload({:failed, message}) when is_binary(message),
+    do: %{code: :failed, message: message, fields: nil}
+
   defp error_payload(%Ecto.Changeset{} = changeset),
     do: %{code: :invalid_input, message: "Invalid input", fields: fields(changeset)}
 

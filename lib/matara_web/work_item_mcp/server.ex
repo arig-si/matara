@@ -7,6 +7,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
     capabilities: [:tools],
     protocol_versions: ~w(2025-03-26 2025-06-18 2025-11-25)
 
+  alias Matara.Extensions
   alias MataraWeb.WorkItemMcp.Tools
 
   component Tools.WorkItem
@@ -30,4 +31,18 @@ defmodule MataraWeb.WorkItemMcp.Server do
   component Tools.Ask
   component Tools.Answer
   component Tools.Inbox
+  component Tools.GenerateImage
+
+  @impl true
+  def server_tools(tools, _frame) do
+    case Extensions.image_models() do
+      [] -> Enum.reject(tools, &(&1.handler == Tools.GenerateImage))
+      models -> Enum.map(tools, &describe(&1, models))
+    end
+  end
+
+  defp describe(%{handler: Tools.GenerateImage} = tool, models),
+    do: Tools.GenerateImage.describe(tool, models)
+
+  defp describe(tool, _models), do: tool
 end

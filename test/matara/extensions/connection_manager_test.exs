@@ -122,7 +122,8 @@ defmodule Matara.Extensions.ConnectionManagerTest do
                events: ["workbench/destroyed"],
                depends_on: [],
                ui: %Announcement.Ui{settings: nil},
-               routes: []
+               routes: [],
+               models: []
              }
            ]
   end
@@ -137,7 +138,26 @@ defmodule Matara.Extensions.ConnectionManagerTest do
              Extensions.connected(ctx.connection_manager)
   end
 
-  test "closes a connection whose ui or routes do not fit", ctx do
+  test "gives the image models of the connected Extensions", ctx do
+    ctx = with_connection_manager(ctx)
+    register(ctx)
+
+    healthy(ctx, %{
+      "models" => [
+        %{"name" => "film", "output" => "video"},
+        %{
+          "name" => "paint",
+          "output" => "image",
+          "parameters" => %{"aspectRatio" => ["1:1", "16:9"]}
+        }
+      ]
+    })
+
+    assert [{@identifier, %{name: "paint", parameters: %{"aspectRatio" => ["1:1", "16:9"]}}}] =
+             Extensions.image_models(ctx.connection_manager)
+  end
+
+  test "closes a connection whose ui, routes or models do not fit", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
 
@@ -147,7 +167,13 @@ defmodule Matara.Extensions.ConnectionManagerTest do
             %{"ui" => %{"settings" => 1}},
             %{"routes" => [%{"public" => true}]},
             %{"routes" => [%{"path" => "return"}]},
-            %{"routes" => [%{"path" => "/*/return"}]}
+            %{"routes" => [%{"path" => "/*/return"}]},
+            %{"models" => [%{"name" => "paint"}]},
+            %{
+              "models" => [
+                %{"name" => "p", "output" => "image", "parameters" => %{"resolution" => "1K"}}
+              ]
+            }
           ] do
         {socket, request} = connect()
         ScriptedExtension.answer_initialize(socket, request, result)
