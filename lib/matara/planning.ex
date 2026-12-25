@@ -31,14 +31,14 @@ defmodule Matara.Planning do
     WorkPlan.fetch_work_part(work_plan, key)
   end
 
-  def create_work_plan(%Scope{} = scope, work_item, marked_work_part) do
+  def create_work_plan(%Scope{} = scope, work_item, contributes_to_work_part) do
     with :ok <- authorize_customer(scope, work_item) do
       work_item
       |> new_work_plan()
       |> change()
-      |> put_assoc(:marked_work_part, marked_work_part)
+      |> put_assoc(:contributes_to_work_part, contributes_to_work_part)
       |> Repo.insert(
-        on_conflict: {:replace, [:marked_work_part_id, :updated_at]},
+        on_conflict: {:replace, [:contributes_to_work_part_id, :updated_at]},
         conflict_target: :work_item_id
       )
     end

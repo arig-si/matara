@@ -315,19 +315,24 @@ defmodule Matara.CrossContextTest do
     @describetag :tmp_dir
     setup [:repositories_tree, :work_parts]
 
-    test "gives the Work Item its Work Plan, marked with a Work Part of the caller", ctx do
+    test "gives the Work Item its Work Plan, with the caller's Work Part it contributes to",
+         ctx do
       core = Enum.find(ctx.parts, &(&1.key == "core"))
-      {:ok, marked} = create_child(ctx, %{"work_part" => "core"})
-      {:ok, unmarked} = create_child(ctx, %{})
+      {:ok, with_part} = create_child(ctx, %{"work_part" => "core"})
+      {:ok, without_part} = create_child(ctx, %{})
       root = ctx.root
 
-      assert %{parent_work_item_id: ^root, parts: [], marked_work_part_id: marked_id} =
-               Planning.get_work_plan(ctx.supplier, marked)
+      assert %{
+               parent_work_item_id: ^root,
+               parts: [],
+               contributes_to_work_part_id: contributes_to_id
+             } =
+               Planning.get_work_plan(ctx.supplier, with_part)
 
-      assert marked_id == core.id
+      assert contributes_to_id == core.id
 
-      assert %{parent_work_item_id: ^root, parts: [], marked_work_part_id: nil} =
-               Planning.get_work_plan(ctx.supplier, unmarked)
+      assert %{parent_work_item_id: ^root, parts: [], contributes_to_work_part_id: nil} =
+               Planning.get_work_plan(ctx.supplier, without_part)
     end
 
     test "creates no Work Item for a key that is not one of the caller's Work Parts", ctx do
@@ -353,7 +358,7 @@ defmodule Matara.CrossContextTest do
       assert Planning.get_work_plan(own, root) == nil
     end
 
-    test "keeps the mark and the parent when the new Worker plans", ctx do
+    test "keeps the parent and the Work Part it contributes to when the new Worker plans", ctx do
       {:ok, child} = create_child(ctx, %{"work_part" => "core"})
       own = worker_scope(child.id)
       {:ok, assigned} = Work.fetch_work_item(child.id)
@@ -364,7 +369,7 @@ defmodule Matara.CrossContextTest do
 
       assert %{
                parent_work_item_id: ^root,
-               marked_work_part_id: ^core_id,
+               contributes_to_work_part_id: ^core_id,
                parts: [%{key: "assemble"}]
              } = Planning.get_work_plan(ctx.supplier, child)
     end

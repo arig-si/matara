@@ -15,7 +15,7 @@ defmodule Matara.Planning.WorkPlan do
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
     field :parent_work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
     field :lock_version, :integer, default: 1
-    belongs_to :marked_work_part, WorkPart
+    belongs_to :contributes_to_work_part, WorkPart
     has_many :parts, WorkPart, preload_order: [asc: :position]
 
     timestamps(type: :utc_datetime)
