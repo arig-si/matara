@@ -2,7 +2,22 @@
   import { AppIcon, BrandPanel, DuckIcon, DuckLoader, Logo, Wordmark, type DuckMood } from '../design-system'
   import Panel from './Panel.svelte'
 
-  const moods: DuckMood[] = ['default', 'wink', 'sleepy', 'happy']
+  const moods: DuckMood[] = [
+    'default',
+    'wink',
+    'sleepy',
+    'happy',
+    'grumpy',
+    'unimpressed',
+    'bored',
+    'mischievous',
+    'dizzy',
+    'smitten',
+    'starstruck',
+    'cool',
+    'pirate',
+    'festive',
+  ]
 
   const colors = [
     { name: 'Ink Black', hex: '#111111', className: 'bg-ink' },
@@ -31,9 +46,9 @@
   </Panel>
 
   <Panel label="Icon variations" class="lg:col-span-4">
-    <div class="flex flex-wrap items-end justify-around gap-6 py-6">
+    <div class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-y-4 py-2">
       {#each moods as mood (mood)}
-        <figure class="flex flex-col items-center gap-3">
+        <figure class="flex flex-col items-center gap-3 pt-6">
           <DuckIcon {mood} class="w-20" />
           <figcaption class="text-xs font-semibold tracking-[0.16em] uppercase">{mood}</figcaption>
         </figure>
