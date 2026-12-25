@@ -7403,6 +7403,7 @@ components:
           format: date-time
           type: string
         raised_by:
+          description: The Worker that raised it, as `worker:<work item id>`.
           type: string
         reason:
           maxLength: 100

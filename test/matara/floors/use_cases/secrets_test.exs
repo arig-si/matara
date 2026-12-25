@@ -168,7 +168,7 @@ defmodule Matara.Floors.UseCases.SecretsTest do
       admin: admin,
       member: member,
       viewer: viewer,
-      runner: worker_scope(to_string(item)),
+      worker: worker_scope(to_string(item)),
       system: Scope.system(),
       floor: floor.id,
       dir: dir
@@ -181,7 +181,7 @@ defmodule Matara.Floors.UseCases.SecretsTest do
 
     test "users list secrets", ctx do
       assert {:ok, %{data: []}} = Floors.list_secrets(ctx.viewer, ctx.floor, %{})
-      assert {:error, :forbidden} = Floors.list_secrets(ctx.runner, ctx.floor, %{})
+      assert {:error, :forbidden} = Floors.list_secrets(ctx.worker, ctx.floor, %{})
       assert {:error, :forbidden} = Floors.list_secrets(ctx.system, ctx.floor, %{})
     end
 
@@ -191,7 +191,7 @@ defmodule Matara.Floors.UseCases.SecretsTest do
       assert {:error, :forbidden} = Floors.delete_secret(ctx.admin, secret)
       assert {:ok, _} = ByID.delete_secret(ctx.owner, ctx.floor, "token")
       assert {:error, :forbidden} = Floors.set_secret(ctx.admin, ctx.floor, "token", "value")
-      assert {:error, :forbidden} = Floors.set_secret(ctx.runner, ctx.floor, "token", "value")
+      assert {:error, :forbidden} = Floors.set_secret(ctx.worker, ctx.floor, "token", "value")
       assert {:error, :forbidden} = Floors.set_secret(ctx.system, ctx.floor, "token", "value")
     end
   end

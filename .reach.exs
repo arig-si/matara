@@ -232,7 +232,6 @@
       "Matara.OpenApiSchema.ApprovalRequestRequest",
       "Matara.OpenApiSchema.ApprovalRequestResponse",
       "Matara.Runtime.TranscriptPart",
-      "Matara.Runtime.RunnerPrincipal",
       "Matara.Runtime.Policy",
       "Matara.Runtime.Queries.*",
       "Matara.Runtime.Views.*",
@@ -583,7 +582,6 @@
          "Matara.OpenApiSchema.ApprovalRequestRequest",
          "Matara.OpenApiSchema.ApprovalRequestResponse",
          "Matara.Runtime.TranscriptPart",
-         "Matara.Runtime.RunnerPrincipal",
          "Matara.Runtime.Policy",
          "Matara.Timesheets.Timesheet",
          "Matara.Timesheets.Line"

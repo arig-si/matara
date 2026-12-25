@@ -49,7 +49,7 @@ defmodule Matara.Floors.UseCases.FloorsTest do
       admin: admin,
       member: member,
       viewer: viewer,
-      runner: worker_scope(to_string(item)),
+      worker: worker_scope(to_string(item)),
       system: Scope.system(),
       floor: floor.id,
       dir: dir
@@ -57,12 +57,12 @@ defmodule Matara.Floors.UseCases.FloorsTest do
   end
 
   describe "Floors" do
-    test "users and the system list floors, a runner does not", ctx do
+    test "users and the system list floors, a worker does not", ctx do
       assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.viewer, %{})
       assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.system, %{})
 
       assert {:error, {:forbidden, "Only a user can list Floors."}} =
-               Floors.list_floors(ctx.runner, %{})
+               Floors.list_floors(ctx.worker, %{})
     end
 
     test "admins create, rename and delete floors", ctx do
@@ -72,8 +72,8 @@ defmodule Matara.Floors.UseCases.FloorsTest do
       assert {:error, :forbidden} = ByID.rename_floor(ctx.member, ctx.floor, %{"name" => "X"})
       assert {:error, :forbidden} = ByID.mark_floor_deleted(ctx.member, ctx.floor)
       floor = Floors.get_floor!(ctx.system, ctx.floor)
-      assert {:error, :forbidden} = Floors.update_floor(ctx.runner, floor, %{"name" => "X"})
-      assert_raise Ecto.NoResultsError, fn -> Floors.get_floor!(ctx.runner, ctx.floor) end
+      assert {:error, :forbidden} = Floors.update_floor(ctx.worker, floor, %{"name" => "X"})
+      assert_raise Ecto.NoResultsError, fn -> Floors.get_floor!(ctx.worker, ctx.floor) end
       assert {:ok, _} = ByID.mark_floor_deleted(ctx.owner, ctx.floor)
     end
 
@@ -85,7 +85,7 @@ defmodule Matara.Floors.UseCases.FloorsTest do
         assert {:ok, _} = Floors.update_floor(scope, floor, attrs)
       end
 
-      for scope <- [ctx.member, ctx.viewer, ctx.runner] do
+      for scope <- [ctx.member, ctx.viewer, ctx.worker] do
         assert {:error, :forbidden} = Floors.update_floor(scope, floor, attrs)
       end
     end
@@ -93,7 +93,7 @@ defmodule Matara.Floors.UseCases.FloorsTest do
     test "only the system hard-deletes floors", ctx do
       assert {:ok, []} = Floors.floors_due_for_hard_delete(ctx.system)
       assert {:error, :forbidden} = Floors.floors_due_for_hard_delete(ctx.owner)
-      assert {:error, :forbidden} = Floors.floors_due_for_hard_delete(ctx.runner)
+      assert {:error, :forbidden} = Floors.floors_due_for_hard_delete(ctx.worker)
     end
   end
 

@@ -109,7 +109,7 @@ defmodule Matara.WorkbenchProvidersTest do
     test "only owners can manage Workbench Providers" do
       provider = workbench_provider_fixture(@owner)
 
-      for scope <- [%Scope{kind: :user, role: :admin}, %Scope{kind: :runtime}, Scope.system()] do
+      for scope <- [%Scope{kind: :user, role: :admin}, Scope.system()] do
         assert {:error, :forbidden} = WorkbenchProviders.list_workbench_providers(scope)
 
         assert_raise Bodyguard.NotAuthorizedError, fn ->

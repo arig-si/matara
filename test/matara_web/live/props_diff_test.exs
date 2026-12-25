@@ -60,8 +60,8 @@ defmodule MataraWeb.PropsDiffTest do
 
   test "a timeline that ends reaches the Work Order page as a patch", ctx do
     order = submit(ctx)
-    runner = runner(ctx, order.root_item_id)
-    commit(runner, order.root_item_id)
+    worker = worker(ctx, order.root_item_id)
+    commit(worker, order.root_item_id)
     settle(ctx)
 
     {:ok, view, _html} = live(ctx.conn, ~p"/orders/#{order.id}")

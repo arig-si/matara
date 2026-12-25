@@ -4,20 +4,19 @@ if Mix.env() == :dev do
     @moduledoc false
     import Ecto.Query
 
-    alias Matara.Access.Principal
     alias Matara.Access.Scope
     alias Matara.Accounts
     alias Matara.Accounts.User
     alias Matara.CrossContext
+    alias Matara.Execution.WorkerScope
     alias Matara.Floors.Floor
+    alias Matara.Ids
     alias Matara.Repo
     alias Matara.Revisions
-    alias Matara.Runtime
     alias Matara.Work
     alias Matara.Work.Views.WorkItem
     alias Matara.Work.Views.WorkOrder
 
-    @runtime %Scope{kind: :runtime}
     @email "quack@pond.example"
     @password "matara-screen-preview"
     @floor "Product Development"
@@ -98,16 +97,18 @@ if Mix.env() == :dev do
           })
       end
 
-      {:ok, order, _version} =
-        Work.submit_work_order(owner, %{
+      order =
+        owner
+        |> Work.submit_work_order(%{
           "floor_id" => floor.id,
           "title" => @title,
           "request" =>
             "Prepare a website with a getting-started guide and a searchable reference.",
           "budget_nano" => nano(4_000)
         })
+        |> projected()
 
-      root = runner(order.root_work_item_id)
+      root = worker(order.root_work_item_id)
 
       act(root, root.subject_id, "commit", %{
         "understanding" =>
@@ -131,7 +132,7 @@ if Mix.env() == :dev do
 
       Enum.each(children, &create_child(root, &1))
 
-      {:ok, _} =
+      {:ok, _work_order, _version} =
         Work.post_ask(root, root.subject_id, %{
           "text" => "Which hostname should the documentation website use?",
           "wait" => false
@@ -141,13 +142,17 @@ if Mix.env() == :dev do
     end
 
     defp create_child(root, {supplier, title, budget, spent, outcome}) do
-      {:ok, child} =
-        Work.create_child(root, root.subject_id, %{
-          "supplier" => supplier,
-          "title" => title,
-          "request" => title <> ".",
-          "budget_nano" => nano(budget)
-        })
+      child = %{id: to_string(Ids.new_work_item_id()), title: title}
+
+      root
+      |> Work.create_child_work_item(root.subject_id, %{
+        "id" => child.id,
+        "supplier" => supplier,
+        "title" => title,
+        "request" => title <> ".",
+        "budget_nano" => nano(budget)
+      })
+      |> projected()
 
       case outcome do
         :handoff -> :ok
@@ -157,7 +162,7 @@ if Mix.env() == :dev do
     end
 
     defp work_child(root, child, spent, outcome) do
-      supplier = runner(child.id)
+      supplier = worker(child.id)
 
       if outcome == :push_back do
         act(supplier, child.id, "push_back", %{
@@ -176,12 +181,12 @@ if Mix.env() == :dev do
     defp finish_child(:work, _root, _supplier), do: :ok
 
     defp finish_child(:hold, _root, supplier) do
-      {:ok, _} =
-        Runtime.report_state(@runtime, supplier.subject_id, %{
-          "run" => 1,
-          "value" => "crashed",
-          "crashes" => 3
-        })
+      supplier
+      |> Work.raise_blocker(supplier.subject_id, %{
+        "reason" => "agent_exited",
+        "detail" => "The agent exited."
+      })
+      |> projected()
     end
 
     defp finish_child(outcome, root, supplier) when outcome in [:return, :accept, :revise] do
@@ -196,21 +201,25 @@ if Mix.env() == :dev do
       if outcome in [:accept, :revise], do: act(root, id, "accept", %{})
     end
 
-    defp runner(item_id) do
-      id = to_string(item_id)
-      worker = "runner:#{id}"
-      {:ok, _work_order, _version} = Work.assign_worker(@runtime, id, worker)
-      {:ok, principal} = Principal.load(worker)
-      %Scope{kind: :runner, subject_id: id, principal: principal}
+    defp worker(item_id) do
+      worker = WorkerScope.dumped_principal(item_id)
+      Scope.system() |> Work.assign_worker(to_string(item_id), worker) |> projected()
+      WorkerScope.scope(item_id)
     end
 
     defp act(scope, id, action, attrs) do
-      {:ok, _} = Work.act(scope, id, action, attrs)
+      {:ok, _} = CrossContext.act_on_item(scope, id, action, attrs)
     end
 
     defp spend(scope, cents) do
-      {:ok, _work_order, _version} =
-        Work.report_spend(scope, scope.subject_id, %{"amount_nano" => nano(cents)})
+      scope
+      |> Work.report_spend(scope.subject_id, %{"amount_nano" => nano(cents)})
+      |> projected()
+    end
+
+    defp projected({:ok, work_order, version}) do
+      :ok = Work.await_work_items(work_order.id, version)
+      work_order
     end
 
     defp nano(cents), do: cents * 10_000_000

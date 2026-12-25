@@ -19,7 +19,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
     Map.merge(ctx, %{
       conn: log_in_user(conn, ctx.owner),
       order: order,
-      runner: runner(ctx, order.root_item_id)
+      worker: worker(ctx, order.root_item_id)
     })
   end
 
@@ -53,8 +53,8 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   test "follows the Work Order live", ctx do
     view = open(ctx)
 
-    commit(ctx.runner, ctx.order.root_item_id)
-    spend(ctx.runner, ctx.order.root_item_id, 250_000_000)
+    commit(ctx.worker, ctx.order.root_item_id)
+    spend(ctx.worker, ctx.order.root_item_id, 250_000_000)
     settle(ctx)
 
     assert %{"step" => %{"current" => "In work"}, "spent" => "$0.25", "percentSpent" => 25} =
@@ -85,10 +85,10 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
     test "follows the Work Items live", ctx do
       root_id = ctx.order.root_item_id
-      commit(ctx.runner, root_id)
+      commit(ctx.worker, root_id)
       view = open(ctx)
 
-      child_id = child(ctx.runner, root_id).id
+      child_id = child(ctx.worker, root_id).id
       settle(ctx)
 
       assert [%{"id" => ^root_id}, %{"id" => ^child_id, "parentId" => ^root_id}] =
@@ -146,8 +146,8 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
     test "keeps a rejected delivery, and shows the accepted one", ctx do
       root_id = ctx.order.root_item_id
-      commit(ctx.runner, root_id)
-      deliver(ctx.runner, root_id, "First **try**")
+      commit(ctx.worker, root_id)
+      deliver(ctx.worker, root_id, "First **try**")
       view = open(ctx)
 
       {:ok, _} = act(ctx.customer, root_id, "reject", %{"reason" => "Add the links"})
@@ -168,7 +168,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
       assert first =~ "<strong>try</strong>"
 
-      deliver(ctx.runner, root_id, "Second try")
+      deliver(ctx.worker, root_id, "Second try")
       settle(ctx)
       {:ok, _} = act(ctx.customer, root_id, "accept", %{})
       settle(ctx)
@@ -197,8 +197,8 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   describe "an ended Work Order" do
     test "keeps the outcome and the request", ctx do
       root_id = ctx.order.root_item_id
-      commit(ctx.runner, root_id)
-      deliver(ctx.runner, root_id, "All done")
+      commit(ctx.worker, root_id)
+      deliver(ctx.worker, root_id, "All done")
       view = open(ctx)
 
       {:ok, _} = act(ctx.customer, root_id, "accept", %{})
@@ -222,14 +222,14 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
     test "shows the understanding and the earlier rounds", ctx do
       root_id = ctx.order.root_item_id
-      {:ok, _} = act(ctx.runner, root_id, "push_back", %{"reasons" => "Which **one**?"})
+      {:ok, _} = act(ctx.worker, root_id, "push_back", %{"reasons" => "Which **one**?"})
       view = open(ctx)
 
       assert %{"rounds" => []} = request(view)
 
       {:ok, _} = act(ctx.customer, root_id, "amend", %{"reply" => "The new one"})
       settle(ctx)
-      commit(ctx.runner, root_id)
+      commit(ctx.worker, root_id)
       settle(ctx)
 
       assert %{
@@ -271,10 +271,10 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       root_id = ctx.order.root_item_id
 
       child =
-        child(ctx.runner, root_id, %{"request" => "Check **all** of it.<script>x()</script>"})
+        child(ctx.worker, root_id, %{"request" => "Check **all** of it.<script>x()</script>"})
 
       {:ok, _} =
-        post_ask(ctx.runner, root_id, %{"text" => "Which release?", "wait" => false})
+        post_ask(ctx.worker, root_id, %{"text" => "Which release?", "wait" => false})
 
       view = open(ctx)
       render_patch(view, ~p"/orders/#{ctx.order.id}?item=#{child.id}")
@@ -318,8 +318,8 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       {:ok, view, _html} = live(ctx.conn, ~p"/orders/#{ctx.order.id}?item=#{root_id}")
       assert %{"state" => "in_handoff", "blocker" => nil} = item(view)
 
-      commit(ctx.runner, root_id)
-      work(ctx, ctx.runner, root_id)
+      commit(ctx.worker, root_id)
+      work(ctx, ctx.worker, root_id)
 
       blocker_fixture(root_id, %{"detail" => "Station setup failed."})
       settle(ctx)
@@ -544,8 +544,8 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   defp request(view), do: props(view)["request"]
 
   defp spend_after_commit(ctx, nano) do
-    commit(ctx.runner, ctx.order.root_item_id)
-    spend(ctx.runner, ctx.order.root_item_id, nano)
+    commit(ctx.worker, ctx.order.root_item_id)
+    spend(ctx.worker, ctx.order.root_item_id, nano)
   end
 
   defp root(ctx), do: Work.get_work_order!(ctx.customer, ctx.order.id).root_work_item

@@ -13,7 +13,7 @@ defmodule Matara.Floors.Queries.Files do
 
   def visible_files(query, scope, _attached_files) when is_admin(scope), do: query
 
-  def visible_files(query, %Scope{kind: kind}, attached_files) when kind in [:user, :runner] do
+  def visible_files(query, %Scope{kind: kind}, attached_files) when kind in [:user, :worker] do
     where(query, exists(subquery(attached_files)))
   end
 end

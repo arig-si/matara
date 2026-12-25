@@ -47,12 +47,12 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
     assert {:ok, _} = act(ctx.viewer, cancelled.root_item_id, "cancel", %{})
 
     assert {:ok, _} =
-             post_ask(runner(ask), ask.root_item_id, %{
+             post_ask(worker(ask), ask.root_item_id, %{
                "text" => "Which release?"
              })
 
-    return_order(other_customer, runner(other_customer))
-    return_order(review, runner(review))
+    return_order(other_customer, worker(other_customer))
+    return_order(review, worker(review))
 
     open_titles =
       Enum.map(
@@ -161,10 +161,10 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
     }
   end
 
-  defp runner(%{root_item_id: root}), do: worker_scope(root)
+  defp worker(%{root_item_id: root}), do: worker_scope(root)
 
-  defp return_order(%{root_item_id: root}, runner) do
-    assert {:ok, _} = act(runner, root, "commit", %{"understanding" => "Ready"})
-    assert {:ok, _} = act(runner, root, "return", %{"result" => "Delivered"})
+  defp return_order(%{root_item_id: root}, worker) do
+    assert {:ok, _} = act(worker, root, "commit", %{"understanding" => "Ready"})
+    assert {:ok, _} = act(worker, root, "return", %{"result" => "Delivered"})
   end
 end

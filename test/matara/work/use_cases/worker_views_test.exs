@@ -72,7 +72,7 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
       root: root,
       child: child,
       supplier: supplier,
-      packer_runner: worker_scope(child)
+      packer_worker: worker_scope(child)
     }
   end
 
@@ -82,9 +82,9 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
   end
 
   describe "fetch_worker_view/2" do
-    test "gives a root Work Item's runner its view, naming the Work Order's customer", ctx do
+    test "gives a root Work Item's worker its view, naming the Work Order's customer", ctx do
       {:ok, _, _version} =
-        commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
+        commit_work_item(ctx.packer_worker, ctx.child, %{"understanding" => "Ok"})
 
       {:ok, _, _version} = report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 7})
 
@@ -120,7 +120,7 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
     end
 
     test "names the customer Station of a child Work Item", ctx do
-      assert {:ok, view} = Work.fetch_worker_view(ctx.packer_runner, ctx.child)
+      assert {:ok, view} = Work.fetch_worker_view(ctx.packer_worker, ctx.child)
 
       assert %{
                title: "Packing",
@@ -134,13 +134,13 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
       assert view.station.name == "packer"
     end
 
-    test "is only for the runner of the Work Item", ctx do
+    test "is only for the worker of the Work Item", ctx do
       assert {:error, {:forbidden, _}} = Work.fetch_worker_view(ctx.member, ctx.root)
 
-      assert {:error, :not_found} = Work.fetch_worker_view(ctx.packer_runner, ctx.root)
+      assert {:error, :not_found} = Work.fetch_worker_view(ctx.packer_worker, ctx.root)
 
       assert {:error, :not_found} =
-               Work.fetch_worker_view(ctx.packer_runner, missing_work_item_id())
+               Work.fetch_worker_view(ctx.packer_worker, missing_work_item_id())
 
       assert {:error, :not_found} = Work.fetch_worker_view(stranger_scope(ctx.root), ctx.root)
     end
@@ -155,7 +155,7 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
                Work.fetch_worker_wake(ctx.supplier, ctx.root)
 
       {:ok, _, _version} =
-        commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
+        commit_work_item(ctx.packer_worker, ctx.child, %{"understanding" => "Ok"})
 
       settle(ctx)
       assert_receive {:work_item_inbox, _}
@@ -176,13 +176,13 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
                Work.fetch_worker_wake(ctx.supplier, ctx.root)
     end
 
-    test "is only for the runner of the Work Item", ctx do
+    test "is only for the worker of the Work Item", ctx do
       assert {:error, {:forbidden, _}} = Work.fetch_worker_wake(ctx.member, ctx.root)
 
-      assert {:error, :not_found} = Work.fetch_worker_wake(ctx.packer_runner, ctx.root)
+      assert {:error, :not_found} = Work.fetch_worker_wake(ctx.packer_worker, ctx.root)
 
       assert {:error, :not_found} =
-               Work.fetch_worker_wake(ctx.packer_runner, missing_work_item_id())
+               Work.fetch_worker_wake(ctx.packer_worker, missing_work_item_id())
     end
   end
 end

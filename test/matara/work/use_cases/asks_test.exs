@@ -86,8 +86,8 @@ defmodule Matara.Work.UseCases.AsksTest do
       }
     end
 
-    defp ask(runner, work_item_id, text, attrs \\ %{}) do
-      {:ok, ask} = post_ask(runner, work_item_id, Map.put(attrs, "text", text))
+    defp ask(worker, work_item_id, text, attrs \\ %{}) do
+      {:ok, ask} = post_ask(worker, work_item_id, Map.put(attrs, "text", text))
       to_string(ask.id)
     end
 
@@ -130,7 +130,7 @@ defmodule Matara.Work.UseCases.AsksTest do
                1
     end
 
-    test "lets the runners of a parent and a child ask each other and the child asks about it",
+    test "lets the workers of a parent and a child ask each other and the child asks about it",
          ctx do
       incoming = ask(ctx.supplier, ctx.child, "Size?")
 
@@ -205,7 +205,7 @@ defmodule Matara.Work.UseCases.AsksTest do
              ] = stored_events(ctx.submitted)
     end
 
-    test "lists a Work Order's Asks to a user, and refuses a runner",
+    test "lists a Work Order's Asks to a user, and refuses a worker",
          ctx do
       on_root = ask(ctx.supplier, ctx.root, "Door?")
       on_child = ask(ctx.supplier, ctx.child, "Size?")
@@ -273,25 +273,25 @@ defmodule Matara.Work.UseCases.AsksTest do
       order = to_string(order)
       root = to_string(root)
 
-      lead_runner = worker_scope(root)
+      lead_worker = worker_scope(root)
 
-      assert {:ok, _} = act(lead_runner, root, "commit", %{"understanding" => "Ready"})
+      assert {:ok, _} = act(lead_worker, root, "commit", %{"understanding" => "Ready"})
 
       assert {:ok, %{id: child}} =
                create_child(
-                 lead_runner,
+                 lead_worker,
                  root,
                  Map.put(attrs, "supplying_station_id", build.id)
                )
 
       child = to_string(child)
-      build_runner = worker_scope(child)
+      build_worker = worker_scope(child)
 
       assert {:ok, %{id: customer_ask}} =
-               post_ask(lead_runner, root, %{"text" => "Which release?"})
+               post_ask(lead_worker, root, %{"text" => "Which release?"})
 
       assert {:ok, %{id: internal_ask}} =
-               post_ask(build_runner, child, %{"text" => "Which branch?", "wait" => true})
+               post_ask(build_worker, child, %{"text" => "Which branch?", "wait" => true})
 
       open_for_me = %{"state" => "open", "addressed_to" => "me"}
       reply = %{"answer" => "Use the latest."}
@@ -307,10 +307,10 @@ defmodule Matara.Work.UseCases.AsksTest do
       assert {:ok, %{data: [_, _]}} = Work.list_asks(other_member, order, %{})
       assert {:error, {:forbidden, _}} = answer_ask(other_member, customer_ask, reply)
 
-      assert Work.ask_addressed_to?(Repo.get!(Views.Ask, internal_ask), lead_runner)
+      assert Work.ask_addressed_to?(Repo.get!(Views.Ask, internal_ask), lead_worker)
 
-      assert {:error, {:forbidden, _}} = answer_ask(build_runner, internal_ask, reply)
-      assert {:error, {:forbidden, _}} = answer_ask(lead_runner, customer_ask, reply)
+      assert {:error, {:forbidden, _}} = answer_ask(build_worker, internal_ask, reply)
+      assert {:error, {:forbidden, _}} = answer_ask(lead_worker, customer_ask, reply)
 
       assert {:ok,
               %{
@@ -337,7 +337,7 @@ defmodule Matara.Work.UseCases.AsksTest do
               }} = Work.list_history(submitter, order, %{"kind" => "ask_answered"})
 
       assert {:ok, %{id: another_ask}} =
-               post_ask(lead_runner, root, %{"text" => "When should it ship?"})
+               post_ask(lead_worker, root, %{"text" => "When should it ship?"})
 
       assert {:ok, %{state: :answered, answered_by_user_id: ^submitter_id}} =
                post_answer(submitter, another_ask, reply)
@@ -348,7 +348,7 @@ defmodule Matara.Work.UseCases.AsksTest do
                 asked_to_kind: :station,
                 asked_to_id: ^lead_id,
                 answered_by_user_id: nil
-              }} = post_answer(lead_runner, internal_ask, reply)
+              }} = post_answer(lead_worker, internal_ask, reply)
     end
   end
 
@@ -410,8 +410,8 @@ defmodule Matara.Work.UseCases.AsksTest do
     }
   end
 
-  defp waiting_ask(runner, work_item_id, text) do
-    {:ok, ask} = post_ask(runner, work_item_id, %{"text" => text})
+  defp waiting_ask(worker, work_item_id, text) do
+    {:ok, ask} = post_ask(worker, work_item_id, %{"text" => text})
     to_string(ask.id)
   end
 

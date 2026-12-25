@@ -11,7 +11,7 @@ defmodule Matara.Work.Queries.AttachmentsTest do
   setup :attachments_floor
 
   describe "attached_files/1" do
-    test "a runner reads the Files of its own Work Item", ctx do
+    test "a worker reads the Files of its own Work Item", ctx do
       {_work_order, _root, supplier} = submit_attached(ctx)
       stranger = stranger_scope(Matara.Ids.new_work_item_id())
 
