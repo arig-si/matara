@@ -53,8 +53,6 @@ defmodule Matara.Execution.Media do
 
   def generate(work_item_id, %{model: model, input: input} = request) do
     with {:ok, identifier, name} <- find(model),
-         {:ok, %{input_schema: input_schema}} <- get_model(identifier, name),
-         :ok <- check(input, input_schema, identifier),
          {:ok, workbench} <- Workbenches.fetch_for_work_item(work_item_id) do
       params = %{
         workbenchId: to_string(workbench.id),
@@ -85,31 +83,6 @@ defmodule Matara.Execution.Media do
       _unknown -> {:error, {:rule, "No media model is named #{model}"}}
     end
   end
-
-  defp check(input, input_schema, identifier) do
-    with {:ok, root} <- JSV.build(input_schema),
-         {:ok, _input} <- JSV.validate(input, root, cast: false) do
-      :ok
-    else
-      {:error, %JSV.ValidationError{} = error} ->
-        {:error, {:invalid_input, error |> JSV.normalize_error() |> messages()}}
-
-      {:error, _unusable_schema} ->
-        {:error, {:failed, "Extension #{identifier} gave an input schema Matara cannot read"}}
-    end
-  end
-
-  defp messages(%{details: details}) do
-    for %{errors: errors, instanceLocation: "#" <> location} <- details,
-        error <- errors,
-        {field, messages} <- [{"input" <> location, [error.message]} | nested(error)],
-        reduce: %{} do
-      fields -> Map.update(fields, field, messages, &Enum.uniq(&1 ++ messages))
-    end
-  end
-
-  defp nested(%{details: _details} = error), do: Enum.to_list(messages(error))
-  defp nested(_error), do: []
 
   defp default_folder,
     do: "generated/" <> Base.encode32(:crypto.strong_rand_bytes(5), case: :lower)

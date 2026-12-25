@@ -166,7 +166,7 @@ While an Extension with `"mediaModels":true` is connected, every agent has three
 | --- | --- |
 | `list_media_models` | [`mediaModel/list`](#mediamodellist), of every such Extension |
 | `get_media_model` | [`mediaModel/get`](#mediamodelget) |
-| `generate_media` | [`mediaModel/get`](#mediamodelget) to check the input, then [`media/generate`](#mediagenerate) |
+| `generate_media` | [`media/generate`](#mediagenerate) |
 
 Agents name a model by the Extension's identifier and the model's name, such as `com.example.studio/kling-video/v3/pro`.
 The Extension is sent only the name.
@@ -346,7 +346,7 @@ The Extension runs the model, puts the files into the Workbench with [`file/writ
 
 | Field | Meaning |
 | --- | --- |
-| `input` | The input as the agent wrote it. It fits the model's `inputSchema`. |
+| `input` | The input as the agent wrote it. Matara does not check it against the model's `inputSchema`. |
 | `folder` | The folder in the Workbench the files go in. |
 | `files` | The `path` and `mediaType` of each file. |
 | `data` | What else the provider said that is worth keeping, such as an id the agent uses in a later `input`. May be empty. |

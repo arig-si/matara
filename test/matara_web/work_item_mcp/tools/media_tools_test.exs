@@ -14,18 +14,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
 
   @identifier "com.example.painter"
   @model "com.example.painter/paint/v1"
-  @input_schema %{
-    "type" => "object",
-    "required" => ["prompt"],
-    "additionalProperties" => false,
-    "properties" => %{
-      "prompt" => %{"type" => "string"},
-      "shots" => %{
-        "type" => "array",
-        "items" => %{"type" => "object", "properties" => %{"seconds" => %{"type" => "integer"}}}
-      }
-    }
-  }
+  @input_schema %{"type" => "object", "required" => ["prompt"]}
   @details %{"inputSchema" => @input_schema, "returns" => "One PNG."}
 
   setup do
@@ -123,7 +112,6 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
     input = %{"prompt" => "A cat", "shots" => [%{"seconds" => 3}]}
     args = %{"model" => @model, "input" => input, "folder" => "art"}
     call = start_call(ctx, GenerateMedia, args)
-    answer("mediaModel/get", %{"result" => @details})
 
     files = [%{"path" => "art/cat.png", "mediaType" => "image/png"}]
     result = %{"files" => files, "data" => %{"draft_id" => "d1"}}
@@ -139,24 +127,10 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
     assert file == %{"path" => "art/cat.png", "media_type" => "image/png"}
   end
 
-  test "say what in the input does not fit, without asking the Extension", ctx do
-    connect_extension()
-    input = %{"aspct" => "1:1", "shots" => [%{"seconds" => "x"}]}
-    call = start_call(ctx, GenerateMedia, %{"model" => @model, "input" => input})
-    answer("mediaModel/get", %{"result" => @details})
-
-    assert {:error, %{"code" => "invalid_input", "fields" => fields}} = Task.await(call)
-    assert fields["input/shots/0/seconds"] == ["value is not of type integer"]
-    assert Enum.any?(fields["input"], &(&1 =~ "prompt"))
-    assert is_map_key(fields, "input/aspct")
-    refute_received {:from_matara, _socket, %{"method" => "media/generate"}}
-  end
-
   test "give the agent the Extension's reason", ctx do
     connect_extension()
     args = %{"model" => @model, "input" => %{"prompt" => "A cat"}}
     call = start_call(ctx, GenerateMedia, args)
-    answer("mediaModel/get", %{"result" => @details})
     error = %{"code" => -32_603, "message" => "The prompt was refused by the content filter."}
 
     assert %{"folder" => "generated/" <> _} = answer("media/generate", %{"error" => error})
