@@ -110,7 +110,7 @@ Version 1 defines these methods:
 | --- | --- |
 | Direction | Matara to Extension, first message on the connection |
 | Params | `protocolVersion`: integer; `extension.identifier`: string |
-| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn` and `ui` |
+| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui` and `routes` |
 | Errors | "Unsupported protocol version" |
 
 Matara sends `initialize` on every connection.
@@ -134,6 +134,7 @@ The Extension says what it wants in its answer:
 | `hooks` | The Extension Hooks this Extension wants to be called for. May be empty. |
 | `events` | The Extension Events this Extension wants to be told. May be empty or left out. |
 | `dependsOn` | Identifiers of Extensions whose answer to an Extension Hook must come before this one is called. May be empty or left out. |
+| `routes` | What Matara should know about some of the [Extension Routes](#extension-routes), see [Public routes](#public-routes). May be empty or left out. |
 | `ui.settings` | The [path](#paths) from which Matara fetches the Extension's Settings card. There is no card when left out. |
 
 The Extension Hook Matara knows is [`workbench/prepare`](#workbenchprepare) and the Extension Event is [`workbench/destroyed`](#workbenchdestroyed).
@@ -476,13 +477,30 @@ Matara starts and serves its UI and API even when an Extension cannot be reached
 
 An Extension MAY serve HTTP next to its WebSocket, at the host and port of its `websocket_url`.
 A signed-in user's browser reaches it through Matara, so the Extension needs no published port of its own.
-The Extension declares no routes.
+Only a signed-in user reaches a route, unless the Extension declares it [public](#public-routes).
 
 A `GET` or `HEAD` request for `/ext/<identifier>/<rest>` is sent to `<rest>`, and the query string, as a [path](#paths).
 A `HEAD` request is sent as `GET`.
 The Extension Routes are `GET` and `HEAD` only for now.
 Matara passes the status, headers and body of the answer back to the browser.
 It does not follow redirects; the browser gets them as they are.
+
+### Public routes
+
+An Extension declares in `initialize` which of its routes need no sign-in:
+
+```json
+"routes":[
+  {"path":"/return","public":true},
+  {"path":"/hooks/*","public":true}]
+```
+
+| Field | Meaning |
+| --- | --- |
+| `path` | The path after `/ext/<identifier>`, starting with `/`. With a `*` at the end it covers every path that starts with what is before the `*`: `/hooks/*` covers `/hooks/a/b`. |
+| `public` | Whether a visitor who is not signed in reaches the route. `false` when left out. |
+
+A route that is not listed is for signed-in users only.
 
 ### Paths
 
@@ -504,8 +522,8 @@ Matara adds these headers:
 | Header | Value |
 | --- | --- |
 | `Authorization` | `Bearer <key>`, the Extension's key |
-| `Matara-User-Id` | The user's ID |
-| `Matara-User-Role` | `owner`, `admin`, `member` or `viewer` |
+| `Matara-User-Id` | The user's ID. Left out for a visitor who is not signed in |
+| `Matara-User-Role` | `owner`, `admin`, `member` or `viewer`. Left out for a visitor who is not signed in |
 | `Matara-Base-Url` | The public address of the Extension Routes, such as `https://matara.example.com/ext/com.example.clone/` |
 
 Matara removes the browser's `Cookie`, `Authorization` and `Matara-*` headers, and hop-by-hop headers.
@@ -514,7 +532,7 @@ Rules:
 
 - The Extension MUST refuse a request without its key.
 - The Extension MUST check `Matara-User-Role` in every route a user may reach.
-  A request with `Matara-User-Id` comes from a user's browser, one without it from Matara itself.
+  On a [public route](#public-routes) a request without it comes from a visitor who is not signed in.
 - The Extension MUST NOT read the `Matara-*` headers under other spellings, such as with `_` for `-`.
 
 ### Answers
@@ -525,7 +543,7 @@ Matara answers itself:
 
 | Case | Answer |
 | --- | --- |
-| The user is not signed in | Redirect to log-in |
+| The user is not signed in, and the route is not public | Redirect to log-in |
 | Any other method than `GET` and `HEAD` | `405` |
 | No such Extension, or it is disabled | `404` |
 | The path has a `.` or `..` segment | `404` |

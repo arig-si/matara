@@ -15,6 +15,11 @@ defmodule Matara.Extensions.Announcement do
     embeds_one :ui, Ui, primary_key: false do
       field :settings, :string
     end
+
+    embeds_many :routes, Route, primary_key: false do
+      field :path, :string
+      field :public, :boolean, default: false
+    end
   end
 
   def parse(result, identifier) do
@@ -23,6 +28,7 @@ defmodule Matara.Extensions.Announcement do
     %__MODULE__{identifier: identifier}
     |> cast(Map.put(result, "depends_on", depends_on), [:hooks, :events, :depends_on])
     |> cast_embed(:ui, with: &cast(&1, &2, [:settings]))
+    |> cast_embed(:routes, with: &route_changeset/2)
     |> validate_required([:hooks, :events, :depends_on])
     |> apply_action(:initialize)
     |> case do
@@ -32,5 +38,22 @@ defmodule Matara.Extensions.Announcement do
       {:error, _changeset} ->
         {:error, :malformed}
     end
+  end
+
+  def public_route?(%__MODULE__{routes: routes}, path),
+    do: Enum.any?(routes, &(&1.public and covers?(&1.path, path)))
+
+  defp covers?(route, path) do
+    case String.split(route, "*") do
+      [exact] -> path == exact
+      [prefix, ""] -> String.starts_with?(path, prefix)
+    end
+  end
+
+  defp route_changeset(route, attrs) do
+    route
+    |> cast(attrs, [:path, :public])
+    |> validate_required([:path, :public])
+    |> validate_format(:path, ~r{\A/[^*]*\*?\z})
   end
 end

@@ -116,7 +116,7 @@ defmodule MataraWeb.SettingsLive.Index do
 
   defp card(scope, identifier, path) do
     with {:error, reason} <-
-           content(ExtensionRequest.send_for_user(scope, identifier, path), identifier) do
+           content(ExtensionRequest.send(scope, identifier, path), identifier) do
       Logger.warning("The settings of Extension #{identifier} could not be shown: #{reason}")
       :refused
     end
