@@ -227,26 +227,6 @@
       "Matara.OpenApiSchema.WorkPlanResponse"
     ],
     planning_app: ["Matara.Planning"],
-    runtime_domain: [
-      "Matara.Runtime.ApprovalRequest",
-      "Matara.OpenApiSchema.ApprovalRequestRequest",
-      "Matara.OpenApiSchema.ApprovalRequestResponse",
-      "Matara.Runtime.TranscriptPart",
-      "Matara.Runtime.Policy",
-      "Matara.Runtime.Queries.*",
-      "Matara.Runtime.Views.*",
-      "Matara.OpenApiSchema.ApprovalHistoryEntryRequest",
-      "Matara.OpenApiSchema.ApprovalHistoryEntryResponse",
-      "Matara.OpenApiSchema.CurrentRunRequest",
-      "Matara.OpenApiSchema.CurrentRunResponse"
-    ],
-    runtime_app: [
-      "Matara.Runtime",
-      "Matara.Runtime.Supervisor",
-      "Matara.Runtime.UseCases.*",
-      "Matara.Runtime.EventHandlers.*",
-      "Matara.Runtime.ApprovalHistory"
-    ],
     timesheets_domain: [
       "Matara.Timesheets.Timesheet",
       "Matara.Timesheets.Line"
@@ -398,21 +378,6 @@
         :work_app,
         :planning_domain
       ],
-      runtime_domain: [:event_sourcing, :shared_domain, :access_domain],
-      runtime_app: [
-        :event_sourcing,
-        :shared_domain,
-        :infrastructure,
-        :event_store,
-        :access_domain,
-        :access_app,
-        :accounts_app,
-        :floors_app,
-        :revisions_app,
-        :work_domain,
-        :work_app,
-        :runtime_domain
-      ],
       timesheets_domain: [:shared_domain, :access_domain],
       timesheets_app: [
         :shared_domain,
@@ -442,7 +407,6 @@
         :revisions_app,
         :work_domain,
         :work_app,
-        :runtime_domain,
         :workbench_providers_domain,
         :workbench_providers_app,
         :execution_domain,
@@ -463,9 +427,7 @@
         :workbench_providers_app,
         :revisions_app,
         :work_app,
-        :planning_app,
-        :runtime_domain,
-        :runtime_app
+        :planning_app
       ],
       web: [
         :shared_domain,
@@ -488,8 +450,6 @@
         :work_app,
         :planning_domain,
         :planning_app,
-        :runtime_domain,
-        :runtime_app,
         :execution_app,
         :cross_context,
         :json_rpc
@@ -502,7 +462,6 @@
         :floors_app,
         :workbench_providers_app,
         :work_app,
-        :runtime_app,
         :execution_app,
         :web
       ]
@@ -577,11 +536,6 @@
          "Matara.Work.Text",
          "Matara.Planning.WorkPart",
          "Matara.Planning.WorkPlan",
-         "Matara.Runtime.ApprovalRequest",
-         "Matara.OpenApiSchema.ApprovalRequestRequest",
-         "Matara.OpenApiSchema.ApprovalRequestResponse",
-         "Matara.Runtime.TranscriptPart",
-         "Matara.Runtime.Policy",
          "Matara.Timesheets.Timesheet",
          "Matara.Timesheets.Line"
        ],
@@ -606,7 +560,6 @@
          "Matara.Repositories.*.*",
          "Matara.Work.*.*",
          "Matara.Planning.*.*",
-         "Matara.Runtime.*.*",
          "Matara.Execution.*.*",
          "Matara.Timesheets.*.*"
        ]},
@@ -618,14 +571,7 @@
          "Matara.WorkbenchProviders.*.*",
          "Matara.Timesheets.*.*"
        ]},
-      {["Matara.Planning", "Matara.Planning.*"], ["Matara.Work.*.*"]},
-      {["Matara.Runtime", "Matara.Runtime.*"],
-       [
-         "Matara.Work.*.*",
-         "Matara.Revisions.*.*",
-         "Matara.Floors.*.*",
-         "Matara.Floors.floors_including_deleted"
-       ]}
+      {["Matara.Planning", "Matara.Planning.*"], ["Matara.Work.*.*"]}
     ]
   ],
   checks: [

@@ -60,7 +60,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   end
 
   describe "the timeline" do
-    test "is left out until something ran", ctx do
+    test "is left out until a Work Item was blocked", ctx do
       assert props(open(ctx))["timeline"] == nil
     end
 
@@ -69,26 +69,19 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       root_id = ctx.order.root_item_id
 
       commit(ctx.worker, root_id)
-      work(ctx, ctx.worker, root_id)
+      child = child(ctx.worker, root_id)
+      commit(worker(ctx, child.id), child.id)
+
+      blocker_fixture(child.id)
       settle(ctx)
 
       assert %{
                "now" => now,
                "rootStates" => [%{"state" => "in_handoff"}, %{"state" => "in_work", "to" => nil}],
-               "items" => [%{"root" => true, "working" => [_], "inWork" => [_], "blocks" => []}]
+               "items" => [%{"id" => ^root_id, "root" => true, "inWork" => [_]}, item]
              } = timeline(view)
 
       assert is_integer(now)
-
-      child = child(ctx.worker, root_id)
-      child_worker = worker(ctx, child.id)
-      commit(child_worker, child.id)
-      work(ctx, child_worker, child.id)
-
-      blocker_fixture(child.id)
-      settle(ctx)
-
-      assert %{"items" => [%{"id" => ^root_id}, item]} = timeline(view)
 
       assert %{
                "title" => "Check it",
@@ -110,7 +103,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
     test "says when a paused item was paused", ctx do
       commit(ctx.worker, ctx.order.root_item_id)
-      work(ctx, ctx.worker, ctx.order.root_item_id)
+      blocker_fixture(ctx.order.root_item_id)
       spend(ctx.worker, ctx.order.root_item_id, 1_010_000_000)
 
       assert %{"items" => [%{"pausedAt" => paused_at}]} = timeline(open(ctx))
@@ -268,14 +261,12 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
                "blocker" => nil,
                "requestSanitizedHtml" => request,
                "resultSanitizedHtml" => nil,
-               "budget" => "$0.10",
-               "transcriptHref" => transcript
+               "budget" => "$0.10"
              } = item(view)
 
       assert id == child.id
       assert request =~ "<strong>all</strong>"
       refute request =~ "<script>"
-      assert transcript == "/items/#{child.id}/transcript"
 
       render_patch(view, ~p"/orders/#{ctx.order.id}?item=#{root_id}")
 
@@ -300,7 +291,6 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       assert %{"state" => "in_handoff", "blocker" => nil} = item(view)
 
       commit(ctx.worker, root_id)
-      work(ctx, ctx.worker, root_id)
 
       blocker_fixture(root_id, %{"detail" => "Station setup failed."})
       settle(ctx)

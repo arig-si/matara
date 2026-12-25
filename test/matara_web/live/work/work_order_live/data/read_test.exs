@@ -18,7 +18,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
     order = submit(ctx)
     worker = worker(ctx, order.root_item_id)
     commit(worker, order.root_item_id)
-    work(ctx, worker, order.root_item_id)
     {order, worker}
   end
 
@@ -48,7 +47,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
   end
 
   describe "a Work Order in work" do
-    test "puts the Work Order at In work and shows the Gantt running", ctx do
+    test "puts the Work Order at In work", ctx do
       {order, _worker} = started(ctx)
       slices = read(ctx, order)
 
@@ -57,21 +56,18 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       assert %{state: "in_work", label: "In work", next: "Delivered", detail: nil, step: 3} =
                slices.summary.phase
 
-      assert %{total: 1, done: 0, now: ["Ship the page"]} = slices.summary.items
+      assert %{total: 1, done: 0} = slices.summary.items
 
-      assert slices.gantt.shown?
       assert %DateTime{} = slices.gantt.now
       assert slices.gantt.ended_at == nil
     end
 
-    test "counts the Work Items done and what is happening to the rest", ctx do
+    test "counts the Work Items done", ctx do
       {order, worker} = started(ctx)
       child = child(worker, order.root_item_id)
-      child_worker = worker(ctx, child.id)
-      commit(child_worker, child.id)
-      work(ctx, child_worker, child.id)
+      commit(worker(ctx, child.id), child.id)
 
-      assert %{total: 2, done: 0, now: ["Check it"]} = read(ctx, order).summary.items
+      assert %{total: 2, done: 0} = read(ctx, order).summary.items
     end
 
     test "an open Ask is a card that stops the Work Item it blocks", ctx do
@@ -204,9 +200,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
     test "marks a blocked Work Item and the details open for the selected one", ctx do
       {order, worker} = started(ctx)
       child = child(worker, order.root_item_id)
-      child_worker = worker(ctx, child.id)
-      commit(child_worker, child.id)
-      work(ctx, child_worker, child.id)
+      commit(worker(ctx, child.id), child.id)
 
       blocker_fixture(child.id)
       settle(ctx)

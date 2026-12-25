@@ -19,13 +19,13 @@ defmodule MataraWeb.PropsDiffTest do
   end
 
   test "a row that moves between sections reaches the list as a patch", ctx do
-    waiting = submit(ctx, %{"title" => "Waits for approval"})
+    waiting = submit(ctx, %{"title" => "Stays open"})
     plain = submit(ctx, %{"title" => "Plain"})
     settle(ctx)
 
     {:ok, view, _html} = live(ctx.conn, ~p"/orders")
     before = SvelteClient.watch(view, "Orders")
-    assert [%{"title" => "Plain"}, %{"title" => "Waits for approval"}] = before["orders"]
+    assert [%{"title" => "Plain"}, %{"title" => "Stays open"}] = before["orders"]
 
     {:ok, _} = act(ctx.customer, plain.root_item_id, "cancel", %{})
     settle(ctx)
@@ -33,7 +33,7 @@ defmodule MataraWeb.PropsDiffTest do
     patched = SvelteClient.patch(before, view)
 
     assert [
-             %{"id" => first, "title" => "Waits for approval", "section" => "open"},
+             %{"id" => first, "title" => "Stays open", "section" => "open"},
              %{"title" => "Plain", "section" => "ended", "state" => "cancelled"}
            ] = patched["orders"]
 
@@ -62,7 +62,6 @@ defmodule MataraWeb.PropsDiffTest do
     order = submit(ctx)
     worker = worker(ctx, order.root_item_id)
     commit(worker, order.root_item_id)
-    work(ctx, worker, order.root_item_id)
 
     blocker_fixture(order.root_item_id)
     settle(ctx)

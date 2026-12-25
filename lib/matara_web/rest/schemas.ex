@@ -1,13 +1,10 @@
 defmodule MataraWeb.Rest.Schemas do
   @moduledoc false
   alias Matara.OpenApi
-  alias Matara.OpenApiSchema.ApprovalHistoryEntryResponse
-  alias Matara.OpenApiSchema.ApprovalRequestResponse
   alias Matara.OpenApiSchema.AskResponse
   alias Matara.OpenApiSchema.BlockerResponse
   alias Matara.OpenApiSchema.ChildWorkItemResponse
   alias Matara.OpenApiSchema.CreatedUserResponse
-  alias Matara.OpenApiSchema.CurrentRunResponse
   alias Matara.OpenApiSchema.ExtensionReferenceStatusResponse
   alias Matara.OpenApiSchema.ExtensionRegistrationResponse
   alias Matara.OpenApiSchema.ExtensionResponse
@@ -35,13 +32,10 @@ defmodule MataraWeb.Rest.Schemas do
   alias OpenApiSpex.Schema
 
   @domain [
-    ApprovalHistoryEntryResponse,
-    ApprovalRequestResponse,
     AskResponse,
     BlockerResponse,
     ChildWorkItemResponse,
     CreatedUserResponse,
-    CurrentRunResponse,
     ExtensionReferenceStatusResponse,
     ExtensionRegistrationResponse,
     ExtensionResponse,

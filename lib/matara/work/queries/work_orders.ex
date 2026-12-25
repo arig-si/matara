@@ -14,15 +14,6 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   @ended_states WorkItemState.ended_strings()
 
-  def customer_work_order_ids(%Scope{kind: :user, subject_id: user_id}, work_order_ids) do
-    from work_order in WorkOrder,
-      where: work_order.id in ^work_order_ids,
-      where:
-        coalesce(work_order.customer_id, work_order.submitted_by_user_id) ==
-          type(^user_id, Ecto.UUID),
-      select: work_order.id
-  end
-
   def readable_by(queryable, %Scope{kind: :user}), do: queryable
 
   def readable_by(queryable, %Scope{kind: :worker, principal: %Principal{} = principal}) do
@@ -55,8 +46,8 @@ defmodule Matara.Work.Queries.WorkOrders do
       }
   end
 
-  def screen_sections(scope, other_waits, floors) do
-    base = base(scope, other_waits, floors)
+  def screen_sections(scope, floors) do
+    base = base(scope, floors)
     [open(base), ended(base)]
   end
 
@@ -74,7 +65,7 @@ defmodule Matara.Work.Queries.WorkOrders do
       select_merge: %{section: 1}
   end
 
-  defp base(scope, other_waits, floors) do
+  defp base(scope, floors) do
     from work_order in WorkOrder,
       join: root in WorkItem,
       on: root.id == work_order.root_work_item_id,
@@ -84,8 +75,6 @@ defmodule Matara.Work.Queries.WorkOrders do
       on: blockers.work_item_id == root.id,
       left_join: asks in subquery(Queries.Asks.open_addressed_by_work_order(scope)),
       on: asks.work_order_id == work_order.id,
-      left_join: others in subquery(other_waits),
-      on: others.work_order_id == work_order.id,
       select: %{
         id: work_order.id,
         floor_id: work_order.floor_id,
@@ -97,8 +86,7 @@ defmodule Matara.Work.Queries.WorkOrders do
         blocked: not is_nil(blockers.work_item_id),
         created_at: root.created_at,
         ended_at: root.ended_at,
-        ask_count: coalesce(asks.count, 0),
-        other_wait_count: coalesce(others.count, 0)
+        ask_count: coalesce(asks.count, 0)
       }
   end
 

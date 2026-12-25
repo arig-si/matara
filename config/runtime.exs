@@ -25,11 +25,6 @@ end
 port = String.to_integer(System.get_env("PORT", "4000"))
 config :matara, MataraWeb.Endpoint, http: [port: port]
 
-case "MATARA_RUNNER_URL" |> System.get_env("") |> String.trim() |> String.trim_trailing("/") do
-  "" -> :ok
-  url -> config :matara, :runner_url, url
-end
-
 if endpoint = System.get_env("MATARA_STORAGE_ENDPOINT") do
   config :matara,
          :file_storage,

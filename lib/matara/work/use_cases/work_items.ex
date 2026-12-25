@@ -12,8 +12,6 @@ defmodule Matara.Work.UseCases.WorkItems do
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Events.Attachment
-  alias Matara.Work.Events.WorkItemAccepted
-  alias Matara.Work.Events.WorkItemCancelled
   alias Matara.Work.Queries
   alias Matara.Work.Text
   alias Matara.Work.UseCases
@@ -75,20 +73,6 @@ defmodule Matara.Work.UseCases.WorkItems do
       children: children
     }
   end
-
-  def ended_by(%type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do
-    root? =
-      Repo.exists?(
-        from work_order in Views.WorkOrder,
-          where:
-            work_order.id == ^event.work_order_id and
-              work_order.root_work_item_id == ^event.work_item_id
-      )
-
-    if root?, do: {:work_order, event.work_order_id}, else: {:work_item, event.work_item_id}
-  end
-
-  def ended_by(_event), do: nil
 
   def commit_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.commit_work_item(attrs),

@@ -88,7 +88,7 @@ defmodule MataraWeb.Contracts.RestTest do
   describe "tokens" do
     test "an unknown bearer token is refused on /rest/v1" do
       assert %{"errors" => %{"detail" => "Authentication required"}} =
-               "invalid" |> request(:get, "/approval-requests") |> json_response(401)
+               "invalid" |> request(:get, "/orders") |> json_response(401)
     end
 
     test "a Workbench Provider token is refused on /rest/v1" do

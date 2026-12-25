@@ -6,6 +6,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Removed
 
+- Remove Runs, Approval Requests and Transcripts (#PRNUM)
+- `MATARA_RUNNER_URL` (#PRNUM)
 - Remove the Runtime and Worker APIs (#474)
 - `MATARA_RUNNER_SILENT_AFTER` (#474)
 - Remove Profiles from Stations and Work Items (#473)
