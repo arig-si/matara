@@ -19,27 +19,16 @@ defmodule Matara.Work do
   defdelegate fetch_worker_view(scope, work_item_id), to: UseCases.WorkerViews
   defdelegate fetch_worker_wake(scope, work_item_id), to: UseCases.WorkerViews
 
-  def work_item_states(work_item_ids),
-    do: work_item_ids |> Queries.WorkItemStates.states() |> Repo.all() |> Map.new()
-
-  def ended_work_items(work_item_ids),
-    do: work_item_ids |> Queries.WorkItemStates.ended() |> Repo.all() |> Map.new()
-
-  defdelegate work_item_ended_by(event), to: UseCases.WorkItems, as: :ended_by
-
   def list_work_item_states_on_floor(floor_id, page) do
     floor_id
     |> Queries.WorkItemStates.list_on_floor()
     |> Page.paginate(:id, page, & &1, Ids.work_item_id_format())
   end
 
-  def customer_work_order_ids(scope, work_order_ids),
-    do: scope |> Queries.WorkOrders.customer_work_order_ids(work_order_ids) |> Repo.all()
-
   defdelegate get_work_order!(scope, id, opts \\ []), to: UseCases.WorkOrders
 
   defdelegate list_work_orders(scope, page), to: UseCases.WorkOrders
-  defdelegate list_screen_work_orders(scope, limit, other_waits), to: UseCases.WorkOrders
+  defdelegate list_screen_work_orders(scope, limit), to: UseCases.WorkOrders
   defdelegate floor_work_order_stats(scope, floor_ids), to: UseCases.WorkOrders
 
   def floor_has_work_orders?(floor_id),
@@ -50,7 +39,6 @@ defmodule Matara.Work do
   defdelegate get_work_order_history!(scope, id), to: UseCases.WorkOrders
   defdelegate list_history(scope, work_order_id, page), to: UseCases.WorkOrders
   defdelegate subscribe_history(scope, work_order_id), to: UseCases.WorkOrders
-  defdelegate unsubscribe_history(work_order_id), to: UseCases.WorkOrders
 
   defdelegate get_work_item!(scope, id), to: UseCases.WorkItems
   defdelegate list_work_items(scope, work_order_id, page), to: UseCases.WorkItems

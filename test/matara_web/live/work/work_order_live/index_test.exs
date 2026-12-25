@@ -9,7 +9,6 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.Work.Views
   alias Matara.WorkSubscribers
 
@@ -80,19 +79,6 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
                open_titles ++ [other_customer.title, review.title, cancelled.title]
 
     refute props(view)["more"]
-  end
-
-  test "a waiting ApprovalRequest is counted on a shown order, live", ctx do
-    waiting = submit(ctx, ctx.viewer, "Delivery awaiting approval")
-    plain = submit(ctx, ctx.viewer, "Plain delivery")
-    request = approval_request_fixture(waiting.root_item_id)
-
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/orders")
-    assert titles(view) == [plain.title, waiting.title]
-    assert [_, %{"section" => "open", "approvalCount" => 1, "askCount" => 0}] = rows(view)
-
-    {:ok, _} = Runtime.answer_approval_request(ctx.viewer, request.id, %{"action" => "reject"})
-    assert [_, %{"approvalCount" => 0}] = rows(view)
   end
 
   test "sends each order what the view shows, linking to its page", ctx do

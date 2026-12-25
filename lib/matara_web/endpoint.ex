@@ -69,8 +69,6 @@ defmodule MataraWeb.Endpoint do
   plug Plug.Session, @session_options
   plug MataraWeb.Router
 
-  def runner_url, do: Application.get_env(:matara, :runner_url) || url()
-
   @doc false
   def public_http?(_conn), do: config(:url)[:scheme] == "http"
 

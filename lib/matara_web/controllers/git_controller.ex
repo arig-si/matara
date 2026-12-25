@@ -9,8 +9,8 @@ defmodule MataraWeb.GitController do
 
   plug GitAuth when action != :not_found
 
-  def clone_url(%{work_order_id: order_id, name: name}, base_url \\ Endpoint.url()),
-    do: base_url <> Endpoint.path("/work_orders/#{order_id}/git/#{name}.git")
+  def clone_url(%{work_order_id: order_id, name: name}),
+    do: Endpoint.url() <> Endpoint.path("/work_orders/#{order_id}/git/#{name}.git")
 
   def refs(conn, %{"id" => id, "repo" => repo}) do
     case conn.query_string |> URI.query_decoder() |> Enum.to_list() do

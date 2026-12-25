@@ -675,14 +675,14 @@ defmodule Matara.CrossContextTest do
       stranger = stranger_scope(missing_work_item_id())
 
       assert {:error, :not_found} = Work.list_history(stranger, ctx.work_order_id, %{})
-      assert {:error, :not_found} = CrossContext.subscribe_history(stranger, ctx.work_order_id)
-      assert :ok = CrossContext.subscribe_history(ctx.packer, ctx.work_order_id)
+      assert {:error, :not_found} = Work.subscribe_history(stranger, ctx.work_order_id)
+      assert :ok = Work.subscribe_history(ctx.packer, ctx.work_order_id)
 
       assert {:error, :not_found} =
                Work.list_history(ctx.member, missing_work_order_id(), %{})
 
       assert {:error, :not_found} =
-               CrossContext.subscribe_history(ctx.member, missing_work_order_id())
+               Work.subscribe_history(ctx.member, missing_work_order_id())
     end
 
     test "writes the Blockers raised and cleared on a Work Item", ctx do
@@ -713,7 +713,7 @@ defmodule Matara.CrossContextTest do
     end
 
     test "tells subscribers when the History changes", ctx do
-      :ok = CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
+      :ok = Work.subscribe_history(ctx.member, ctx.work_order_id)
 
       {:ok, _, _version} =
         commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
@@ -725,7 +725,7 @@ defmodule Matara.CrossContextTest do
     end
 
     test "tells subscribers of the Work Orders when one changes", ctx do
-      :ok = CrossContext.subscribe_orders()
+      :ok = Work.subscribe_work_orders()
 
       {:ok, _, _version} =
         commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
@@ -815,7 +815,7 @@ defmodule Matara.CrossContextTest do
 
     orders =
       Map.new(
-        ~w(a b asked reviewed pushed accepted cancelled approval)a,
+        ~w(a b asked reviewed pushed accepted cancelled)a,
         &{&1, submit.(to_string(&1))}
       )
 
@@ -841,8 +841,6 @@ defmodule Matara.CrossContextTest do
     {:ok, _, _version} =
       cancel_work_item(member, orders.cancelled.root, %{"reason" => "Late"})
 
-    approval_request_fixture(orders.approval.supplier.subject_id)
-
     %{owner: owner, member: member, stranger: stranger, floor: floor, orders: orders}
   end
 
@@ -854,30 +852,30 @@ defmodule Matara.CrossContextTest do
   end
 
   defp titles(scope, limit) do
-    {:ok, %{data: data, more?: more?}} = CrossContext.list_screen_orders(scope, limit)
+    {:ok, %{data: data, more?: more?}} = Work.list_screen_work_orders(scope, limit)
     {Enum.map(data, & &1.title), more?}
   end
 
-  describe "list_screen_orders/2" do
+  describe "list_screen_work_orders/2" do
     setup :screen_tree
 
     test "lists the open ones before the ended, the newest first", ctx do
       for scope <- [ctx.member, ctx.owner, ctx.stranger] do
         assert titles(scope, 10) ==
-                 {~w(approval pushed reviewed asked b a cancelled accepted), false}
+                 {~w(pushed reviewed asked b a cancelled accepted), false}
       end
     end
 
     test "takes a limit and tells whether there are more", ctx do
-      assert titles(ctx.member, 3) == {~w(approval pushed reviewed), true}
-      assert titles(ctx.member, 7) == {~w(approval pushed reviewed asked b a cancelled), true}
+      assert titles(ctx.member, 2) == {~w(pushed reviewed), true}
+      assert titles(ctx.member, 6) == {~w(pushed reviewed asked b a cancelled), true}
 
-      assert titles(ctx.member, 8) ==
-               {~w(approval pushed reviewed asked b a cancelled accepted), false}
+      assert titles(ctx.member, 7) ==
+               {~w(pushed reviewed asked b a cancelled accepted), false}
     end
 
     test "gives each Work Order what the screen shows", ctx do
-      {:ok, %{data: rows}} = CrossContext.list_screen_orders(ctx.member, 10)
+      {:ok, %{data: rows}} = Work.list_screen_work_orders(ctx.member, 10)
       rows = Map.new(rows, &{&1.title, &1})
       floor_id = ctx.floor.id
 
@@ -889,25 +887,23 @@ defmodule Matara.CrossContextTest do
                blocked: true,
                created_at: %DateTime{},
                ended_at: nil,
-               ask_count: 0,
-               approval_count: 0
+               ask_count: 0
              } = rows["b"]
 
-      assert %{blocked: false, ask_count: 1, approval_count: 0} = rows["asked"]
-      assert %{ask_count: 0, approval_count: 1} = rows["approval"]
-      assert %{state: "in_review", ask_count: 0, approval_count: 0} = rows["reviewed"]
+      assert %{blocked: false, ask_count: 1} = rows["asked"]
+      assert %{state: "in_review", ask_count: 0} = rows["reviewed"]
       assert %{state: "accepted", ended_at: %DateTime{}} = rows["accepted"]
       assert %{state: "cancelled", ended_at: %DateTime{}} = rows["cancelled"]
       assert rows["b"].id == ctx.orders.b.id
 
-      {:ok, %{data: rows}} = CrossContext.list_screen_orders(ctx.stranger, 10)
-      assert Enum.all?(rows, &(&1.ask_count == 0 and &1.approval_count == 0))
+      {:ok, %{data: rows}} = Work.list_screen_work_orders(ctx.stranger, 10)
+      assert Enum.all?(rows, &(&1.ask_count == 0))
     end
 
     test "refuses everyone but a user", ctx do
       worker = worker_scope(to_string(ctx.orders.b.root))
 
-      assert {:error, :forbidden} = CrossContext.list_screen_orders(worker, 10)
+      assert {:error, :forbidden} = Work.list_screen_work_orders(worker, 10)
     end
   end
 
