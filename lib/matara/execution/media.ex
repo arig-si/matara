@@ -66,18 +66,12 @@ defmodule Matara.Execution.Media do
   end
 
   defp take_in_turn(pages) do
-    for_result =
-      for(
-        {page, order} <- Enum.with_index(pages),
-        {model, rank} <- Enum.with_index(page.models),
-        do: {rank, order, model}
-      )
+    ranked =
+      for {page, order} <- Enum.with_index(pages),
+          {model, rank} <- Enum.with_index(page.models),
+          do: {rank, order, model}
 
-    taken =
-      for_result
-      |> Enum.sort()
-      |> Enum.take(@page_size)
-
+    taken = ranked |> Enum.sort() |> Enum.take(@page_size)
     counts = Enum.frequencies_by(taken, fn {_rank, order, _model} -> order end)
 
     positions =
