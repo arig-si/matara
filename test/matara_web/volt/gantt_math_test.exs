@@ -34,45 +34,35 @@ defmodule MataraWeb.Volt.GanttMathTest do
   end
 
   describe "the timeline of a Work Order" do
-    test "is orange up to now while a Work Item is open", ctx do
-      assert %{"lanes" => [lane], "tasks" => [task], "gaps" => [], "now" => now} =
+    test "keeps a bar open and works it up to now while its Work Item is open", ctx do
+      assert %{"workers" => [worker], "gaps" => [], "now" => now} =
                chart(ctx, [item("root", turns: [{1, 2}, {3, nil}])], 5)
 
-      assert %{
-               "name" => "root",
-               "detail" => "builder",
-               "link" => %{"href" => "/orders/o1?item=root"}
-             } = lane
-
-      assert %{"status" => "doing", "start" => "2026-12-02T10:00:00.000", "end" => ^now} = task
+      assert %{"name" => "root", "detail" => "builder", "bars" => [bar]} = worker
+      assert %{"start" => "2026-12-02T10:00:00.000", "link" => link} = bar
+      assert %{"href" => "/orders/o1?item=root"} = link
+      refute bar["end"]
       assert now == "2026-12-02T10:05:00.000"
 
-      assert worked(task) == [
+      assert worked(bar) == [
                {"2026-12-02T10:01:00.000", "2026-12-02T10:02:00.000"},
                {"2026-12-02T10:03:00.000", now}
              ]
     end
 
-    test "is dark once a Work Item ended, and cuts its Turns there", ctx do
+    test "ends a bar with its Work Item, and cuts its Turns there", ctx do
       ended = item("a", endedAt: at_ms(4), turns: [{1, nil}, {2, 6}, {5, 6}])
-      assert %{"tasks" => [task]} = chart(ctx, [ended], 9)
+      assert %{"workers" => [%{"bars" => [bar]}]} = chart(ctx, [ended], 9)
+      assert %{"end" => "2026-12-02T10:04:00.000"} = bar
 
-      assert %{"status" => "done", "end" => "2026-12-02T10:04:00.000"} = task
-
-      assert worked(task) == [
+      assert worked(bar) == [
                {"2026-12-02T10:01:00.000", "2026-12-02T10:04:00.000"},
                {"2026-12-02T10:02:00.000", "2026-12-02T10:04:00.000"}
              ]
     end
 
-    test "ends with the last Work Item once the Work Order ended", ctx do
-      items = [item("a", endedAt: at_ms(8)), item("b", parentId: "a", endedAt: at_ms(4))]
-      chart = chart(ctx, items, nil)
-
-      refute chart["now"]
-
-      assert ["2026-12-02T10:08:00.000", "2026-12-02T10:04:00.000"] =
-               Enum.map(chart["tasks"], & &1["end"])
+    test "has no now once the Work Order ended", ctx do
+      refute chart(ctx, [item("a", endedAt: at_ms(8))], nil)["now"]
     end
 
     test "puts a Work Item under the one that created it", ctx do
@@ -83,21 +73,16 @@ defmodule MataraWeb.Volt.GanttMathTest do
         item("c", parentId: "a")
       ]
 
-      assert [%{"id" => "root", "rows" => [a, b]}] = chart(ctx, items, 5)["lanes"]
-      assert %{"id" => "a", "rows" => [%{"id" => "c", "rows" => []}]} = a
-      assert %{"id" => "b", "rows" => []} = b
+      assert [%{"id" => "root", "workers" => [a, b]}] = chart(ctx, items, 5)["workers"]
+      assert %{"id" => "a", "workers" => [%{"id" => "c", "workers" => []}]} = a
+      assert %{"id" => "b", "workers" => []} = b
     end
 
     test "folds a stretch of 10 minutes without a Turn and no shorter one", ctx do
       items = [item("a", turns: [{0, 5}]), item("b", turns: [{2, 3}, {15, 20}])]
 
-      assert [
-               %{
-                 "start" => "2026-12-02T10:05:00.000",
-                 "end" => "2026-12-02T10:15:00.000",
-                 "reason" => ""
-               }
-             ] = chart(ctx, items, 29)["gaps"]
+      assert [%{"start" => "2026-12-02T10:05:00.000", "end" => "2026-12-02T10:15:00.000"}] =
+               chart(ctx, items, 29)["gaps"]
 
       almost = item("a", turns: [{0, 5}, {15 - 1 / @minute, 20}])
       assert chart(ctx, [almost], 20)["gaps"] == []
@@ -140,46 +125,57 @@ defmodule MataraWeb.Volt.GanttMathTest do
 
   describe "the Gantt layout" do
     test "is one tick wide and has no rows when empty", ctx do
-      assert %{"lanes" => [], "tasks" => [], "width" => 100, "height" => 0} = layout(ctx, [])
+      assert %{"rows" => [], "pictureWidth" => 100, "height" => 0} = layout(ctx, [])
     end
 
-    test "gives a task with no length the smallest bar", ctx do
-      assert %{"tasks" => [%{"x" => 3, "width" => 6}]} = layout(ctx, [task("a", 0, 0)])
+    test "gives a bar with no length the smallest width", ctx do
+      assert [%{"x" => 3, "width" => 6}] = bars(layout(ctx, [worker("a", [bar("a", 0, 0)])]))
     end
 
     test "places time at 20px a minute", ctx do
-      assert %{"tasks" => [first, second], "width" => 400} =
-               layout(ctx, [task("a", 0, 5), task("b", 12, 20)])
+      layout = layout(ctx, [worker("a", [bar("a", 0, 5), bar("b", 12, 20)])])
 
-      assert %{"x" => 3, "width" => 94} = first
-      assert %{"x" => 243, "width" => 154} = second
+      assert %{"pictureWidth" => 400} = layout
+      assert [%{"x" => 3, "width" => 94}, %{"x" => 243, "width" => 154}] = bars(layout)
+    end
+
+    test "runs an open bar up to now", ctx do
+      layout = layout(ctx, [worker("a", [bar("a", 0, nil)])], now: 10)
+      assert [%{"x" => 3, "width" => 194}] = bars(layout)
+    end
+
+    test "puts bars of one Worker that overlap below each other", ctx do
+      workers = [worker("a", [bar("a", 0, 5), bar("b", 3, 8), bar("c", 6, 9)])]
+
+      assert %{"rows" => [%{"height" => 64}]} = layout = layout(ctx, workers)
+      assert [{"a", 6}, {"b", 38}, {"c", 6}] = Enum.map(bars(layout), &{&1["bar"]["id"], &1["y"]})
     end
 
     test "draws folded time at a fixed width", ctx do
-      tasks = [task("a", 0, 5), task("b", 20, 25)]
+      workers = [worker("a", [bar("a", 0, 5), bar("b", 20, 25)])]
 
-      assert %{"tasks" => [_, second], "gaps" => [gap], "width" => 272} =
-               layout(ctx, tasks, gaps: [{5, 20}])
+      assert %{"gaps" => [gap], "pictureWidth" => 272} =
+               layout = layout(ctx, workers, gaps: [{5, 20}])
 
       assert %{"x" => 100, "width" => 72, "duration" => "15 min"} = gap
-      assert %{"x" => 175, "width" => 94} = second
+      assert [_, %{"x" => 175, "width" => 94}] = bars(layout)
     end
 
-    test "draws a bar across a fold, with its segments placed by time", ctx do
-      segments = [segment("working", 0, 5), segment("working", 20, 25)]
-      tasks = [Map.put(task("a", 0, 25), :segments, segments)]
+    test "draws a bar across a fold, with its working time placed by time", ctx do
+      workers = [worker("a", [bar("a", 0, 25, [{0, 5}, {20, 25}])])]
 
-      assert %{"tasks" => [%{"x" => 3, "width" => 266, "segments" => [first, second]}]} =
-               layout(ctx, tasks, gaps: [{5, 20}])
+      assert [%{"x" => 3, "width" => 266, "working" => working}] =
+               bars(layout(ctx, workers, gaps: [{5, 20}]))
 
-      assert %{"x" => 0, "width" => 97} = first
-      assert %{"x" => 169, "width" => 97} = second
+      assert [%{"x" => 0, "width" => 97}, %{"x" => 169, "width" => 97}] = working
     end
 
     test "has no ticks inside folded time", ctx do
-      tasks = [task("a", 0, 5), task("b", 20, 25)]
+      workers = [worker("a", [bar("a", 0, 5), bar("b", 20, 25)])]
 
-      assert %{"ticks" => ticks, "lines" => [0, 172]} = layout(ctx, tasks, gaps: [{5, 20}])
+      assert %{"ticks" => ticks, "tickLines" => [0, 172]} =
+               layout(ctx, workers, gaps: [{5, 20}])
+
       assert [%{"x" => 0, "label" => "10:00"}, %{"x" => 172, "label" => "10:20"}] = ticks
     end
 
@@ -187,39 +183,106 @@ defmodule MataraWeb.Volt.GanttMathTest do
       midnight = 14 * 60
 
       assert %{"ticks" => ticks, "days" => days} =
-               layout(ctx, [task("a", midnight - 5, midnight + 5)])
+               layout(ctx, [worker("a", [bar("a", midnight - 5, midnight + 5)])])
 
       assert ["23:55", "Dec 3 00:00"] = Enum.map(ticks, & &1["label"])
       assert ["Wed, Dec 2", "Thu, Dec 3"] = Enum.map(days, & &1["label"])
     end
 
-    test "joins working segments less than a pixel apart", ctx do
-      segments = [
-        segment("working", 0, 5),
-        segment("working", 5 + 1 / 30, 10),
-        segment("working", 11, 15)
-      ]
+    test "joins working time less than a pixel apart", ctx do
+      working = [{0, 5}, {5 + 1 / 30, 10}, {11, 15}]
 
-      assert %{"tasks" => [%{"segments" => placed}]} =
-               layout(ctx, [Map.put(task("a", 0, 15), :segments, segments)])
+      assert [%{"working" => joined}] =
+               bars(layout(ctx, [worker("a", [bar("a", 0, 15, working)])]))
 
-      joined = call(ctx, "joinWorking", [placed])
       assert [{0, 197}, {217, 77}] = Enum.map(joined, &{round(&1["x"]), round(&1["width"])})
     end
 
-    test "draws the rows of a lane under it, one level deeper", ctx do
-      lanes = [
-        %{id: "a", name: "A", rows: [%{id: "b", name: "B", rows: [%{id: "c", name: "C"}]}]},
-        %{id: "d", name: "D"}
+    test "draws a Worker under another one level deeper", ctx do
+      deep = worker("b", [], workers: [worker("c", [bar("c", 0, 5)])])
+
+      assert %{"rows" => rows, "height" => 128} =
+               layout(ctx, [worker("a", [], workers: [deep]), worker("d", [])])
+
+      assert [{"a", 0, 0}, {"b", 1, 32}, {"c", 2, 64}, {"d", 0, 96}] =
+               Enum.map(rows, &{&1["id"], &1["level"], &1["y"]})
+    end
+  end
+
+  describe "the parts in the Gantt layout" do
+    test "are open while started or while work under them is open, and folded once done", ctx do
+      parts = [
+        part("done", done: {0, 5}, workers: [worker("w1", [bar("1", 0, 5)])]),
+        part("left", done: {0, 5}, workers: [worker("w2", [bar("2", 0, nil)])]),
+        part("started", started: 0, workers: [worker("w3", [bar("3", 0, 5)])])
       ]
 
-      tasks = [task("deep", 0, 5, "c"), task("last", 0, 5, "d")]
+      workers = [worker("root", [bar("root", 0, nil)], parts: parts)]
 
-      assert %{"lanes" => placed, "tasks" => [%{"y" => 95}, %{"y" => 139}], "height" => 176} =
-               layout(ctx, tasks, lanes: lanes)
+      assert ["root", "done", "left", "w2", "started", "w3"] =
+               row_ids(layout(ctx, workers, now: 10))
 
-      assert [{"a", 0, 0}, {"b", 1, 44}, {"c", 2, 88}, {"d", 0, 132}] =
-               Enum.map(placed, &{&1["lane"]["id"], &1["depth"], &1["y"]})
+      assert ["root", "done", "w1", "left", "started", "w3"] =
+               row_ids(layout(ctx, workers, now: 10, toggled: %{done: true, left: false}))
+    end
+
+    test "stay in sight under the first Worker once everything ended", ctx do
+      nested = worker("lead", [bar("lead", 0, 5)], parts: [part("inner", done: {0, 5})])
+      parts = [part("outer", done: {0, 5}, workers: [nested])]
+      workers = [worker("root", [bar("root", 0, 5)], parts: parts)]
+
+      assert ["root", "outer"] = row_ids(layout(ctx, workers))
+      assert ["root", "outer", "lead"] = row_ids(layout(ctx, workers, toggled: %{outer: true}))
+    end
+
+    test "have a line from their start to their end, or to now", ctx do
+      parts = [part("done", done: {0, 5}), part("started", started: 5)]
+
+      assert %{"rows" => [_, done, started]} =
+               layout(ctx, [worker("root", [], parts: parts)], now: 10)
+
+      assert %{"x" => 3, "line" => %{"width" => 94}} = done
+      assert %{"x" => 103, "line" => %{"width" => 94}} = started
+    end
+
+    test "wait at now while planned, and say for what", ctx do
+      parts = [
+        part("a", started: 0),
+        part("b", []),
+        part("c", after: ["a"]),
+        part("d", after: ["a", "b"])
+      ]
+
+      assert %{"rows" => [_, _ | planned], "arrows" => []} =
+               layout(ctx, [worker("root", [], parts: parts)], now: 10)
+
+      assert [{201, nil, "planned"}, {201, nil, "after a"}, {201, nil, "after 2 parts"}] =
+               Enum.map(planned, &{&1["x"], &1["line"], &1["waitsFor"]})
+    end
+
+    test "have an arrow to each part that came after them", ctx do
+      parts = [
+        part("a", done: {0, 5}),
+        part("b", done: {5, 8}, after: ["a"]),
+        part("c", done: {8, 9}, after: ["a", "b"])
+      ]
+
+      assert %{"arrows" => arrows} = layout(ctx, [worker("root", [], parts: parts)])
+      assert ["a>b", "a>c", "b>c"] = Enum.map(arrows, & &1["id"])
+    end
+
+    test "have a rail beside them under a Worker with a plan of its own", ctx do
+      inner = [part("inner", started: 0, workers: [worker("w", [bar("w", 0, nil)])])]
+      lead = worker("lead", [bar("lead", 0, nil)], parts: inner)
+      parts = [part("outer", started: 0, workers: [lead])]
+
+      assert %{"rows" => rows, "rails" => [rail]} =
+               layout(ctx, [worker("root", [], parts: parts)], now: 5)
+
+      assert [{"root", 0}, {"outer", 0}, {"lead", 0}, {"inner", 1}, {"w", 1}] =
+               Enum.map(rows, &{&1["id"], &1["level"]})
+
+      assert %{"id" => "lead", "level" => 0, "top" => 94, "bottom" => 162} = rail
     end
   end
 
@@ -247,21 +310,37 @@ defmodule MataraWeb.Volt.GanttMathTest do
 
   defp chart(ctx, items, now), do: call(ctx, "chart", [%{now: now && at_ms(now), items: items}])
 
-  defp worked(task), do: for(s <- task["segments"], do: {s["start"], s["end"]})
+  defp worked(bar), do: for(s <- bar["working"], do: {s["start"], s["end"]})
 
-  defp task(id, from, to, lane \\ "lane"),
-    do: %{id: id, laneId: lane, name: id, start: iso(from), end: iso(to)}
+  defp worker(id, bars, under \\ []),
+    do: Map.merge(%{id: id, name: id, bars: bars}, Map.new(under))
 
-  defp segment(kind, from, to), do: %{kind: kind, start: iso(from), end: iso(to)}
+  defp bar(id, from, to, working \\ []) do
+    %{id: id, name: id, start: iso(from), end: to && iso(to), working: Enum.map(working, &span/1)}
+  end
 
-  defp gap(from, to), do: %{start: iso(from), end: iso(to), reason: "nothing running"}
+  defp part(id, attrs) do
+    {time, attrs} = Keyword.split(attrs, [:started, :done])
 
-  defp lanes([]), do: []
-  defp lanes(_tasks), do: [%{id: "lane", name: "Lane"}]
+    time =
+      case time do
+        [] -> %{state: "planned"}
+        [started: from] -> %{state: "started", start: iso(from)}
+        [done: span] -> Map.put(span(span), :state, "done")
+      end
 
-  defp layout(ctx, tasks, opts \\ []) do
-    gaps = for {from, to} <- Keyword.get(opts, :gaps, []), do: gap(from, to)
-    call(ctx, "layout", [Keyword.get(opts, :lanes, lanes(tasks)), tasks, nil, gaps])
+    %{id: id, title: id} |> Map.merge(time) |> Map.merge(Map.new(attrs))
+  end
+
+  defp span({from, to}), do: %{start: iso(from), end: iso(to)}
+
+  defp bars(layout), do: Enum.flat_map(layout["rows"], &(&1["bars"] || []))
+  defp row_ids(layout), do: Enum.map(layout["rows"], & &1["id"])
+
+  defp layout(ctx, workers, opts \\ []) do
+    now = opts[:now] && iso(opts[:now])
+    gaps = Enum.map(opts[:gaps] || [], &span/1)
+    call(ctx, "layout", [workers, now, gaps, opts[:toggled] || %{}])
   end
 
   defp call(ctx, name, args) do
