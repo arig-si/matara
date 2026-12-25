@@ -6,6 +6,7 @@ defmodule Matara.Extensions do
   import Ecto.Query
 
   alias Matara.Encryption
+  alias Matara.Extensions.Announcement
   alias Matara.Extensions.Connection
   alias Matara.Extensions.ConnectionManager
   alias Matara.Extensions.Extension
@@ -87,6 +88,12 @@ defmodule Matara.Extensions do
 
   def get_extension!(scope, identifier),
     do: Extension |> Extension.readable_by(scope) |> Repo.get!(identifier)
+
+  def public_route?(identifier, path, connection_manager \\ ConnectionManager) do
+    connection_manager
+    |> connected()
+    |> Enum.any?(&(&1.identifier == identifier and Announcement.public_route?(&1, path)))
+  end
 
   def route_target(scope, identifier, connection_manager \\ ConnectionManager) do
     with :ok <- Bodyguard.permit(__MODULE__, :use_routes, scope),
