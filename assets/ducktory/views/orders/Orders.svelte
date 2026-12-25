@@ -10,7 +10,6 @@
     state: OrderState
     section: 'open' | 'ended'
     askCount: number
-    approvalCount: number
     created: Moment | null
     ended: Moment | null
     spent: string
@@ -104,9 +103,6 @@
                 {/if}
                 {#if order.section === 'open' && order.askCount > 0}
                   <SecondaryText class="mt-tight block whitespace-nowrap">{waiting(order.askCount, 'open Ask', 'open Asks')}</SecondaryText>
-                {/if}
-                {#if order.section === 'open' && order.approvalCount > 0}
-                  <SecondaryText class="mt-tight block whitespace-nowrap">{waiting(order.approvalCount, 'approval waiting', 'approvals waiting')}</SecondaryText>
                 {/if}
               </TableCell>
               <TableCell>

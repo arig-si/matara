@@ -2,7 +2,6 @@ defmodule Matara.WorkOrderPageFixtures do
   @moduledoc false
 
   import Matara.FloorsFixtures, only: [unique_floor_name: 1]
-  import Matara.RuntimeFixtures, only: [current_run_fixture: 2]
   import Matara.WorkFixtures, only: [act: 4, create_child: 3, report_spend: 3, worker_scope: 1]
 
   alias Matara.AcceptanceFixtures
@@ -63,12 +62,6 @@ defmodule Matara.WorkOrderPageFixtures do
   def commit(worker, item_id) do
     {:ok, _item} = act(worker, item_id, "commit", %{"understanding" => "Ready"})
     :ok
-  end
-
-  def work(_ctx, _worker, item_id) do
-    current_run_fixture(item_id, %{
-      session: %{"status" => "working", "since" => DateTime.utc_now(), "run" => 1}
-    })
   end
 
   def child(worker, parent_id, attrs \\ %{}) do

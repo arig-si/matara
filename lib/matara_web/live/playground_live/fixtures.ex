@@ -21,7 +21,6 @@ defmodule MataraWeb.PlaygroundLive.Fixtures do
       order("open", "in_work", "Restock the pond-side snack bar", "Snack bar",
         created: 40 * 60,
         asks: 2,
-        approvals: 1,
         spent: 2,
         budget: 10
       ),
@@ -106,7 +105,6 @@ defmodule MataraWeb.PlaygroundLive.Fixtures do
       state: state,
       section: section,
       askCount: Keyword.get(opts, :asks, 0),
-      approvalCount: Keyword.get(opts, :approvals, 0),
       created: opts[:created],
       ended: opts[:ended],
       spent: Money.format(opts[:spent] * @dollar),

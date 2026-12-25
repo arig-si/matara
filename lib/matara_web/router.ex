@@ -112,10 +112,8 @@ defmodule MataraWeb.Router do
         post "/orders", OrderController, :create
         get "/orders/:id", OrderController, :show
         get "/orders/:id/items", ItemController, :index
-        get "/orders/:id/runs", RunController, :index
         get "/items/:id", ItemController, :show
         get "/items/:id/children", ItemController, :children
-        get "/items/:id/run", RunController, :show
         post "/items/:id/amend", ItemController, :amend
         post "/items/:id/accept", ItemController, :accept
         post "/items/:id/reject", ItemController, :reject
@@ -126,11 +124,6 @@ defmodule MataraWeb.Router do
         get "/orders/:id/asks", AskController, :index
         put "/asks/:id/answer", AskController, :answer
         get "/orders/:id/history", OrderController, :history
-        get "/orders/:id/approval-history", ApprovalHistoryController, :index
-
-        get "/approval-requests", ApprovalRequestController, :index
-        get "/approval-requests/:id", ApprovalRequestController, :show
-        put "/approval-requests/:id/answer", ApprovalRequestController, :answer
       end
     end
 
@@ -140,7 +133,6 @@ defmodule MataraWeb.Router do
 
       get "/floors/:id/files/:sha256", FileController, :show
       get "/revisions/:id/skills/:name", SkillController, :show
-      get "/items/:id/transcript", TranscriptController, :show
     end
   end
 
@@ -192,7 +184,6 @@ defmodule MataraWeb.Router do
     end
 
     get "/floors/:id/files/:sha256", Floors.FileController, :show
-    get "/items/:id/transcript", Work.TranscriptController, :show
     post "/users/update-password", UserSessionController, :update_password
   end
 

@@ -673,8 +673,6 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
-  def apply_event(%__MODULE__{} = work_order, :retired), do: work_order
-
   def apply_event(%__MODULE__{} = work_order, %WorkOrderCreated{} = event) do
     %{
       work_order

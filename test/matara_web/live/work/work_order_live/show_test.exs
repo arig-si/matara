@@ -287,14 +287,12 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
                "blocker" => nil,
                "requestSanitizedHtml" => request,
                "resultSanitizedHtml" => nil,
-               "budget" => "$0.10",
-               "transcriptHref" => transcript
+               "budget" => "$0.10"
              } = item(view)
 
       assert id == child.id
       assert request =~ "<strong>all</strong>"
       refute request =~ "<script>"
-      assert transcript == "/items/#{child.id}/transcript"
 
       render_patch(view, ~p"/orders/#{ctx.order.id}?item=#{root_id}")
 
@@ -319,7 +317,6 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       assert %{"state" => "in_handoff", "blocker" => nil} = item(view)
 
       commit(ctx.worker, root_id)
-      work(ctx, ctx.worker, root_id)
 
       blocker_fixture(root_id, %{"detail" => "Station setup failed."})
       settle(ctx)

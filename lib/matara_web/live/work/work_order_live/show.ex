@@ -216,7 +216,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
 
   defp follow(socket) do
     if connected?(socket) do
-      CrossContext.subscribe_history(socket.assigns.current_scope, socket.assigns.work_order.id)
+      Work.subscribe_history(socket.assigns.current_scope, socket.assigns.work_order.id)
       socket |> assign(following?: true) |> tick_later()
     else
       socket
@@ -333,8 +333,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
             at: Moment.props(happening.at, now),
             sanitizedHtml: sanitized_html(happening.text)
           }
-        end,
-      transcriptHref: ~p"/items/#{item.id}/transcript"
+        end
     }
   end
 

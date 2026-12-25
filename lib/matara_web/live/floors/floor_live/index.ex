@@ -7,6 +7,7 @@ defmodule MataraWeb.Floors.FloorLive.Index do
 
   alias Matara.CrossContext
   alias Matara.Floors
+  alias Matara.Work
   alias MataraWeb.Moment
 
   @page_size 50
@@ -15,7 +16,7 @@ defmodule MataraWeb.Floors.FloorLive.Index do
   def mount(_params, _session, socket) do
     if connected?(socket) do
       Floors.subscribe()
-      CrossContext.subscribe_orders()
+      Work.subscribe_work_orders()
     end
 
     {:ok, socket |> assign(page_title: "Floors", limit: @page_size) |> load()}

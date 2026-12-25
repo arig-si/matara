@@ -21,7 +21,6 @@
     attachments: AttachmentProps[]
     returnedAttachments: AttachmentProps[]
     happenings: { id: number; heading: string; at: Moment; sanitizedHtml: SanitizedHtml | null }[]
-    transcriptHref: string
   }
 </script>
 
@@ -36,7 +35,6 @@
     Expandable,
     Fact,
     Facts,
-    Link,
     Prose,
     SecondaryText,
     SectionHeading,
@@ -112,8 +110,6 @@
               {/each}
             </BlockStack>
           {/if}
-
-          <p><Link href={shown.transcriptHref}>Transcript</Link></p>
         </BlockStack>
       {/key}
     {/if}
