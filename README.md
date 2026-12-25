@@ -199,7 +199,7 @@ Use `bin/first-owner EMAIL` after the database is ready.
 
 | Variable | Setting |
 | --- | --- |
-| `PHX_HOST` | Hostname or IP used in public links, including File URLs and Git clone URLs shown to users. Defaults to `localhost` in Compose and `example.com` in a standalone release. |
+| `PHX_HOST` | Hostname or IP used in public links, including File URLs and Git clone URLs shown to users. Defaults to `localhost` in development and in Compose, and to `example.com` in a standalone release. |
 | `PHX_PUBLIC_PORT` | Port used in public links. Defaults to `443` for HTTPS and to `PORT` for HTTP. Set it if your proxy serves a different port. |
 | `PHX_SCHEME` | Public URL scheme. Defaults to `http` in Compose and `https` in a standalone release. Use `https` with a TLS-terminating proxy that forwards `X-Forwarded-Proto`. |
 | `PORT` | Matara listen port and the published port in the standalone Compose project. Defaults to `4000`. |

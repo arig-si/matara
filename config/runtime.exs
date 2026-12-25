@@ -68,6 +68,8 @@ if config_env() == :dev do
         ~r"lib/matara_web/(controllers|live|components)/.*\.(ex|heex)$"E
       ]
     ]
+
+  config :matara, MataraWeb.Endpoint, url: [host: System.get_env("PHX_HOST", "localhost")]
 end
 
 if config_env() == :prod do
