@@ -240,6 +240,51 @@ defmodule Matara.PlanningTest do
     end
   end
 
+  describe "fetch_work_part/3" do
+    test "names the Work Parts there are when the key is unknown", ctx do
+      fetch = &Planning.fetch_work_part(ctx.supplier, work_item(ctx), &1)
+
+      refusal = fn has ->
+        {:error, {:rule, "Your Work Plan has no Work Part with key cor. " <> has}}
+      end
+
+      assert fetch.("cor") ==
+               refusal.(
+                 "It has no Work Parts. Add one with upsert_work_plan first, or leave work_part out."
+               )
+
+      use_them =
+        " Use one of them, add a new one with upsert_work_plan first, or leave work_part out."
+
+      for {key, has} <- [
+            {"core", "It has core."},
+            {"build", "It has core and build."},
+            {"docs", "It has core, build and docs."}
+          ] do
+        {:ok, _} = upsert(ctx, [part(key)])
+        assert fetch.("cor") == refusal.(has <> use_them)
+      end
+
+      assert {:ok, %{key: "build"}} = fetch.("build")
+    end
+  end
+
+  test "only the Customer of the Work Item can create its Work Plan", ctx do
+    for scope <- [ctx.supplier, stranger_scope(ctx.root)] do
+      assert Planning.create_work_plan(scope, work_item(ctx), nil) ==
+               {:error,
+                {:forbidden,
+                 "Only the Customer of Work Item #{ctx.root} can create its Work Plan."}}
+    end
+  end
+
+  test "create_work_plan/3 keeps the Work Parts a Work Plan already has", ctx do
+    {:ok, _} = upsert(ctx, [part("core")])
+    {:ok, _} = Planning.create_work_plan(ctx.member, work_item(ctx), nil)
+
+    assert keys(ctx) == ["core"]
+  end
+
   describe "check_all_work_parts_ended/2" do
     test "names the parts that are planned or started", ctx do
       assert check(ctx.supplier, ctx) == :ok

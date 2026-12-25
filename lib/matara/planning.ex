@@ -1,9 +1,10 @@
 defmodule Matara.Planning do
   @moduledoc false
 
-  import Ecto.Changeset, only: [optimistic_lock: 2, unique_constraint: 3]
+  import Ecto.Changeset, only: [change: 1, optimistic_lock: 2, put_assoc: 3, unique_constraint: 3]
   import Ecto.Query
 
+  alias Matara.Access.Principal
   alias Matara.Access.Scope
   alias Matara.Planning.WorkPlan
   alias Matara.Repo
@@ -13,11 +14,35 @@ defmodule Matara.Planning do
   @changed "Another call changed your Work Plan at the same time, so nothing of this one was " <>
              "saved. Call upsert_work_plan again."
 
-  def get_work_plan(%Scope{}, work_item),
-    do: WorkPlan |> preload(:parts) |> Repo.get_by(work_item_id: work_item.id)
+  def get_work_plan(%Scope{} = scope, work_item),
+    do:
+      WorkPlan |> readable_by(scope) |> preload(:parts) |> Repo.get_by(work_item_id: work_item.id)
 
-  def get_work_plan!(%Scope{}, work_item),
-    do: WorkPlan |> preload(:parts) |> Repo.get_by!(work_item_id: work_item.id)
+  def get_work_plan!(%Scope{} = scope, work_item),
+    do:
+      WorkPlan
+      |> readable_by(scope)
+      |> preload(:parts)
+      |> Repo.get_by!(work_item_id: work_item.id)
+
+  def fetch_work_part(%Scope{} = scope, work_item, key) do
+    work_plan = get_work_plan(scope, work_item) || new_work_plan(work_item)
+
+    WorkPlan.fetch_work_part(work_plan, key)
+  end
+
+  def create_work_plan(%Scope{} = scope, work_item, marked_work_part) do
+    with :ok <- authorize_customer(scope, work_item) do
+      work_item
+      |> new_work_plan()
+      |> change()
+      |> put_assoc(:marked_work_part, marked_work_part)
+      |> Repo.insert(
+        on_conflict: {:replace, [:marked_work_part_id, :updated_at]},
+        conflict_target: :work_item_id
+      )
+    end
+  end
 
   def upsert_work_plan(%Scope{} = scope, work_item, attrs) do
     with :ok <- authorize(scope, work_item),
@@ -43,6 +68,21 @@ defmodule Matara.Planning do
          {:forbidden, "Only the Worker of Work Item #{work_item.id} can change its Work Plan."}}
   end
 
+  defp authorize_customer(scope, work_item) do
+    if Work.customer?(work_item, scope),
+      do: :ok,
+      else:
+        {:error,
+         {:forbidden, "Only the Customer of Work Item #{work_item.id} can create its Work Plan."}}
+  end
+
+  defp readable_by(query, %Scope{kind: :user}), do: query
+
+  defp readable_by(query, %Scope{kind: :runner, principal: %Principal{id: id}}),
+    do: where(query, [plan], plan.work_item_id == ^id or plan.parent_work_item_id == ^id)
+
+  defp readable_by(query, %Scope{}), do: where(query, false)
+
   defp check_state(%{state: state}) when state in @upsert_states, do: :ok
 
   defp check_state(work_item) do
@@ -53,7 +93,12 @@ defmodule Matara.Planning do
   end
 
   defp new_work_plan(work_item) do
-    %WorkPlan{work_order_id: work_item.work_order_id, work_item_id: work_item.id, parts: []}
+    %WorkPlan{
+      work_order_id: work_item.work_order_id,
+      work_item_id: work_item.id,
+      parent_work_item_id: work_item.parent_id,
+      parts: []
+    }
   end
 
   defp save(changeset) do

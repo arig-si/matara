@@ -2,6 +2,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.CreateWorkItemTest do
   use MataraWeb.WorkItemMcpCase, async: true
 
   alias MataraWeb.WorkItemMcp.Tools.CreateWorkItem
+  alias MataraWeb.WorkItemMcp.Tools.UpsertWorkPlan
 
   setup do
     supplier_fixture()
@@ -27,6 +28,29 @@ defmodule MataraWeb.WorkItemMcp.Tools.CreateWorkItemTest do
               "budget_nano" => 250_000_000,
               "attachments" => [%{"label" => "Spec", "url" => "https://example.com/spec"}]
             }} = call_tool(CreateWorkItem, ctx.supplier, args)
+  end
+
+  test "takes the key of one of the caller's Work Parts", ctx do
+    parts = [%{"key" => "core", "title" => "Core"}]
+    {:ok, _} = call_tool(UpsertWorkPlan, ctx.supplier, %{"parts" => parts})
+
+    args = %{
+      "supplier" => "build",
+      "title" => "Build",
+      "request" => "Build it.",
+      "acceptance" => "It builds.",
+      "budget_nano" => 100
+    }
+
+    assert {:error, %{"code" => "rule", "message" => message}} =
+             call_tool(CreateWorkItem, ctx.supplier, Map.put(args, "work_part", "cor"))
+
+    assert message ==
+             "Your Work Plan has no Work Part with key cor. It has core. Use one of them, " <>
+               "add a new one with upsert_work_plan first, or leave work_part out."
+
+    assert {:ok, %{"id" => "wi_" <> _}} =
+             call_tool(CreateWorkItem, ctx.supplier, Map.put(args, "work_part", "core"))
   end
 
   test "its schema refuses a budget that is not a positive integer" do

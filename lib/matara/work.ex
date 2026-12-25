@@ -64,6 +64,7 @@ defmodule Matara.Work do
   defdelegate ask_recipient_name(ask), to: UseCases.Asks
   defdelegate ask_addressed_to?(ask, scope), to: Policy
   defdelegate worker?(item, scope), to: Policy
+  defdelegate customer?(item, scope), to: Policy
 
   defdelegate submit_work_order(scope, attrs, opts \\ []), to: UseCases.WorkOrders
 
