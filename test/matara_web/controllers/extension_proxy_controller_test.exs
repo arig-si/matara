@@ -27,6 +27,7 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     routes = [
       %{"path" => "/return", "public" => true},
       %{"path" => "/hooks/*", "public" => true},
+      %{"path" => "/echo", "public" => true},
       %{"path" => "/members"}
     ]
 
@@ -54,6 +55,29 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
   defp answer(%{request_path: "/slow"} = conn) do
     Process.sleep(300)
     Plug.Conn.send_resp(conn, 200, "late")
+  end
+
+  defp answer(%{request_path: "/echo"} = conn) do
+    {:ok, body, conn} = Plug.Conn.read_body(conn)
+    conn = Plug.Conn.send_chunked(conn, 201)
+    {:ok, conn} = Plug.Conn.chunk(conn, "#{byte_size(body)} bytes: ")
+    {:ok, conn} = Plug.Conn.chunk(conn, binary_part(body, 0, 9))
+    conn
+  end
+
+  defp answer(%{request_path: "/steady"} = conn) do
+    for _ <- 1..6, reduce: Plug.Conn.send_chunked(conn, 200) do
+      conn ->
+        Process.sleep(50)
+        {:ok, conn} = Plug.Conn.chunk(conn, ".")
+        conn
+    end
+  end
+
+  defp answer(%{request_path: "/broken"} = conn) do
+    {:ok, conn} = conn |> Plug.Conn.send_chunked(200) |> Plug.Conn.chunk("half")
+    Process.sleep(300)
+    conn
   end
 
   defp answer(%{request_path: "/headers"} = conn) do
@@ -117,6 +141,42 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     assert ctx.conn |> head("#{@root}/a") |> response(200) == ""
   end
 
+  test "passes a post on, whatever its body holds", ctx do
+    body = "{not json" <> String.duplicate("x", 3_000_000)
+
+    conn =
+      build_conn()
+      |> put_req_header("content-type", "application/json")
+      |> post("#{@root}/echo", body)
+
+    assert response(conn, 201) == "3000009 bytes: {not json"
+    assert %{method: "POST", headers: headers} = received()
+    assert values(headers, "content-type") == ["application/json"]
+    assert values(headers, "matara-user-id") == []
+
+    conn =
+      ctx.conn
+      |> put_req_header("origin", MataraWeb.Endpoint.url())
+      |> put_req_header("content-type", "application/x-www-form-urlencoded")
+      |> post("#{@root}/headers", "api_key=1")
+
+    assert response(conn, 418) == "teapot"
+    assert values(received().headers, "matara-user-id") == [to_string(ctx.user.id)]
+  end
+
+  test "refuses a user's post that another site may have sent", ctx do
+    %{host: host, port: port} = URI.parse(MataraWeb.Endpoint.url())
+
+    for origin <- [nil, "null", "https://example.com", "http://#{host}:#{port + 1}"],
+        path <- ["/a", "/echo"] do
+      conn = if origin, do: put_req_header(ctx.conn, "origin", origin), else: ctx.conn
+
+      assert conn |> post(@root <> path, %{}) |> response(403)
+    end
+
+    refute_received {:extension_request, _request}
+  end
+
   test "redirects to log-in when not signed in" do
     for method <- [:get, :post] do
       conn = dispatch(build_conn(), @endpoint, method, "#{@root}/a")
@@ -140,7 +200,6 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
 
     assert ctx.conn |> get("#{@root}/return") |> response(200)
     assert values(received().headers, "matara-user-id") == [to_string(ctx.user.id)]
-    assert build_conn() |> post("#{@root}/return") |> response(405)
   end
 
   test "keeps every other route behind the log-in" do
@@ -153,7 +212,7 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
   end
 
   test "answers 405 for any other method", ctx do
-    for method <- [:post, :put, :patch, :delete, :options, "TRACE"] do
+    for method <- [:put, :patch, :delete, :options, "TRACE"] do
       conn = dispatch(ctx.conn, @endpoint, method, "#{@root}/a")
 
       assert response(conn, 405)
@@ -201,13 +260,27 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
   end
 
   test "answers 504 for an Extension that does not answer in time", ctx do
-    Application.put_env(:matara, :extension_request_timeout, 50)
-    on_exit(fn -> Application.delete_env(:matara, :extension_request_timeout) end)
+    allow_silence(50)
 
     {conn, log} = with_log(fn -> get(ctx.conn, "#{@root}/slow") end)
 
     refute response(conn, 504) =~ ctx.key
     refute log =~ ctx.key
+  end
+
+  test "waits as long as the answer keeps coming", ctx do
+    allow_silence(200)
+    assert ctx.conn |> get("#{@root}/steady") |> response(200) == "......"
+  end
+
+  test "breaks an answer off when the Extension goes silent in the middle", ctx do
+    allow_silence(50)
+    assert_raise Req.TransportError, fn -> get(ctx.conn, "#{@root}/broken") end
+  end
+
+  defp allow_silence(milliseconds) do
+    Application.put_env(:matara, :extension_silence, milliseconds)
+    on_exit(fn -> Application.delete_env(:matara, :extension_silence) end)
   end
 
   describe "ExtensionRequest.send/4" do
