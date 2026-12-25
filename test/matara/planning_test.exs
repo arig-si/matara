@@ -1,7 +1,11 @@
 defmodule Matara.PlanningTest do
   use Matara.DataCase, async: true
 
+  alias Matara.Access.Principal
+  alias Matara.Access.Scope
+  alias Matara.Ids
   alias Matara.Planning
+  alias Matara.Planning.WorkPlan
   alias Matara.Work
 
   setup :assigned_work_order
@@ -283,6 +287,91 @@ defmodule Matara.PlanningTest do
     {:ok, _} = Planning.create_work_plan(ctx.member, work_item(ctx), nil)
 
     assert keys(ctx) == ["core"]
+  end
+
+  defp order(ctx), do: Work.get_work_order!(ctx.member, to_string(ctx.work_order.id))
+
+  test "list_work_plans/2 gives the Work Plans of the Work Order the scope may read", ctx do
+    root = work_item(ctx)
+    child = %{root | id: Ids.new_work_item_id(), parent_id: root.id}
+    other = assigned_work_order(ctx)
+    {:ok, _} = upsert(ctx, [part("release", ["core"]), part("core")])
+    {:ok, _} = Planning.create_work_plan(ctx.supplier, child, nil)
+
+    {:ok, _} =
+      Planning.upsert_work_plan(other.supplier, work_item(other), %{"parts" => [part("core")]})
+
+    child_worker = %Scope{
+      kind: :worker,
+      principal: %Principal{kind: "worker", id: to_string(child.id)}
+    }
+
+    list = fn scope ->
+      for plan <- Planning.list_work_plans(scope, order(ctx)),
+          do: {to_string(plan.work_item_id), Enum.map(plan.parts, & &1.key)}
+    end
+
+    root_plan = {ctx.root, ~w(core release)}
+    child_plan = {to_string(child.id), []}
+
+    assert list.(ctx.member) == [root_plan, child_plan]
+    assert list.(ctx.supplier) == [root_plan, child_plan]
+    assert list.(child_worker) == [child_plan]
+    assert list.(stranger_scope(ctx.root)) == []
+  end
+
+  defp heard do
+    assert_received {:updated, %WorkPlan{} = work_plan}
+    refute Ecto.assoc_loaded?(work_plan.parts)
+    work_plan
+  end
+
+  defp loaded_keys(work_plan), do: Enum.map(Planning.preload(work_plan).parts, & &1.key)
+
+  test "a subscriber hears every change to a Work Plan of the Work Order, without its Work Parts",
+       ctx do
+    order = order(ctx)
+    :ok = Planning.subscribe_work_plans(ctx.member, order)
+    other = assigned_work_order(ctx)
+
+    {:ok, _} =
+      Planning.upsert_work_plan(other.supplier, work_item(other), %{"parts" => [part("core")]})
+
+    refute_received {:updated, _}
+
+    {:ok, _} = Planning.create_work_plan(ctx.member, work_item(ctx), nil)
+    created = heard()
+    assert loaded_keys(created) == []
+
+    {:ok, _} = upsert(ctx, [part("core")])
+    added = heard()
+    assert loaded_keys(added) == ["core"]
+    assert added.lock_version > created.lock_version
+
+    {:ok, _} = upsert(ctx, [part("build"), %{"key" => "core", "depends_on" => ["build"]}])
+    moved = heard()
+    assert loaded_keys(moved) == ~w(build core)
+    assert moved.lock_version > added.lock_version
+
+    {:ok, _} = Planning.create_work_plan(ctx.member, work_item(ctx), nil)
+    relinked = heard()
+    assert relinked.lock_version > moved.lock_version
+    assert Planning.list_work_plans(ctx.member, order) == [Planning.preload(relinked)]
+
+    assert [_] = refusal(ctx, [part("core", ["docs"])])
+    refute_received {:updated, _}
+  end
+
+  test "only a user can subscribe to the Work Plans of a Work Order", ctx do
+    order = order(ctx)
+
+    refusal =
+      {:error,
+       {:forbidden, "Only a user can subscribe to the Work Plans of Work Order #{order.id}."}}
+
+    for scope <- [ctx.supplier, stranger_scope(ctx.root), Scope.system()] do
+      assert Planning.subscribe_work_plans(scope, order) == refusal
+    end
   end
 
   describe "check_all_work_parts_ended/2" do

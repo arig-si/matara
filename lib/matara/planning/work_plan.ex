@@ -10,6 +10,9 @@ defmodule Matara.Planning.WorkPlan do
   alias Matara.OpenApiSchema.WorkPartResponse
   alias Matara.Planning.WorkPart
 
+  @changed "Another call changed your Work Plan at the same time, so nothing of this one was " <>
+             "saved. Call upsert_work_plan again."
+
   schema "planning_work_plans" do
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
@@ -30,12 +33,16 @@ defmodule Matara.Planning.WorkPlan do
     required: [:parts]
   )
 
+  def changed_message, do: @changed
+
   def changeset(work_plan, attrs, now) do
     work_plan
     |> cast(put_ids(attrs, work_plan.parts), [])
     |> cast_assoc(:parts, with: &WorkPart.changeset(&1, &2, now))
     |> validate_length(:parts, max: 100)
     |> put_order()
+    |> unique_constraint(:work_item_id, error_key: :parts, message: @changed)
+    |> optimistic_lock(:lock_version)
   end
 
   def fetch_work_part(work_plan, key) do

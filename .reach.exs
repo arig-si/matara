@@ -226,7 +226,7 @@
       "Matara.OpenApiSchema.WorkPlanRequest",
       "Matara.OpenApiSchema.WorkPlanResponse"
     ],
-    planning_app: ["Matara.Planning"],
+    planning_app: ["Matara.Planning", "Matara.Planning.Events"],
     timesheets_domain: [
       "Matara.Timesheets.Timesheet",
       "Matara.Timesheets.Line"
@@ -375,6 +375,7 @@
         :shared_domain,
         :infrastructure,
         :access_domain,
+        :work_domain,
         :work_app,
         :planning_domain
       ],
