@@ -445,6 +445,8 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ ~s(href="/orders/o1?item=child")
     assert html =~ "<strong>all</strong>"
     assert html =~ "The agent gave up."
+    assert html =~ "3 Turns"
+    assert html =~ "Waited for a Workbench"
     assert html =~ "All done."
     assert html =~ "Why you rejected it"
     assert html =~ "Build the thing."
@@ -456,6 +458,13 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ "Check it, tester"
     assert html =~ "55 min"
     assert html =~ "Now 11:05"
+
+    unworked = %{drawer | worked: "not yet", turns: 0, waitedForWorkbench: nil}
+    html = SSR.render("OrderSummary", %{props | item: unworked}, %{})["html"]
+
+    assert html =~ "not yet"
+    refute html =~ "0 Turns"
+    refute html =~ "Waited for a Workbench"
   end
 
   test "the account settings forms read before JavaScript loads" do

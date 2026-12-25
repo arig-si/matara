@@ -317,10 +317,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
       station: item.station,
       blocker: blocker(item.blocker, now),
       took: Format.duration(item.took_seconds),
-      worked: Format.duration(item.worked_seconds),
+      worked: if(item.turns == 0, do: "not yet", else: Format.duration(item.worked_seconds)),
       turns: item.turns,
       waitedToStart: Format.duration(item.waited_to_start_seconds),
-      waitedForWorkbench: Format.duration(item.waited_for_workbench_seconds),
+      waitedForWorkbench:
+        item.waited_for_workbench_seconds && Format.duration(item.waited_for_workbench_seconds),
       waitedForReview: Format.duration(item.waited_for_review_seconds),
       spent: Money.format(item.spent_nano),
       budget: Money.format(item.budget_nano),

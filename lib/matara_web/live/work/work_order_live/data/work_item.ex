@@ -31,7 +31,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.WorkItem do
       took_seconds: took(stretches, finish),
       worked_seconds: sum(turns, finish),
       turns: length(turns),
-      waited_for_workbench_seconds: sum(waits, finish),
+      waited_for_workbench_seconds: if(waits != [], do: sum(waits, finish)),
       waited_to_start_seconds:
         sum(for(%{state: "in_handoff"} = s <- stretches.states, do: s), finish),
       waited_for_review_seconds:

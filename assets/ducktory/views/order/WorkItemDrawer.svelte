@@ -13,7 +13,7 @@
     worked: string
     turns: number
     waitedToStart: string
-    waitedForWorkbench: string
+    waitedForWorkbench: string | null
     waitedForReview: string
     spent: string
     budget: string
@@ -88,9 +88,9 @@
 
           <Facts>
             <Fact label="Took" value={shown.took} />
-            <Fact label="Agent worked" value={shown.worked} note={shown.turns === 1 ? '1 Turn' : `${shown.turns} Turns`} />
+            <Fact label="Agent worked" value={shown.worked} note={shown.turns ? `${shown.turns} ${shown.turns === 1 ? 'Turn' : 'Turns'}` : undefined} />
             <Fact label="Waited to start" value={shown.waitedToStart} />
-            <Fact label="Waited for a Workbench" value={shown.waitedForWorkbench} />
+            {#if shown.waitedForWorkbench}<Fact label="Waited for a Workbench" value={shown.waitedForWorkbench} />{/if}
             <Fact label="Waited for review" value={shown.waitedForReview} />
             <Fact label="Spent" value="{shown.spent} of {shown.budget}" note={shown.outOfBudget ? 'Paused, out of budget' : undefined} flagged={shown.outOfBudget} />
           </Facts>

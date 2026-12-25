@@ -327,6 +327,15 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
              } = item(view)
     end
 
+    test "shows no Workbench Wait and no time worked before there is any", ctx do
+      settle(ctx)
+
+      {:ok, view, _html} =
+        live(ctx.conn, ~p"/orders/#{ctx.order.id}?item=#{ctx.order.root_item_id}")
+
+      assert %{"worked" => "not yet", "turns" => 0, "waitedForWorkbench" => nil} = item(view)
+    end
+
     test "shows its Timesheet, and follows it", ctx do
       settle(ctx)
       timesheet = timesheet(ctx)
