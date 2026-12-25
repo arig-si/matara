@@ -19,7 +19,7 @@ defmodule Matara.Execution.Media do
       answer =
         [
           errors: Enum.map(failures, fn {:error, {:failed, message}} -> message end),
-          nextCursor: cursor(positions)
+          next_cursor: cursor(positions)
         ]
         |> Enum.reject(fn {_key, value} -> value in [nil, []] end)
         |> Map.new()

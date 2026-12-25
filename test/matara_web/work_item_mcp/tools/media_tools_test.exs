@@ -88,7 +88,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
 
     assert {:ok, %{"models" => [listed]} = page} = Task.await(call)
     assert listed == %{"model" => @model, "kind" => "3d", "description" => "Statues."}
-    refute is_map_key(page, "nextCursor")
+    refute is_map_key(page, "next_cursor")
   end
 
   test "list takes from every Extension in turn and goes on where it stopped", ctx do
@@ -118,7 +118,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
       end
 
       {:ok, page} = Task.await(call)
-      {Enum.map(page["models"], & &1["model"]), page["nextCursor"]}
+      {Enum.map(page["models"], & &1["model"]), page["next_cursor"]}
     end
 
     {first, cursor} = list.(%{}, 2)
