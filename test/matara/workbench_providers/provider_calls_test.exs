@@ -10,6 +10,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
   alias Matara.WorkbenchProviders
   alias Matara.WorkbenchProviders.Command
   alias Matara.WorkbenchProviders.CommandResult
+  alias Matara.WorkbenchProviders.FileWrite
   alias Matara.WorkbenchProviders.Offer
   alias Matara.WorkbenchProviders.ProviderError
   alias Matara.WorkbenchProviders.Workbench
@@ -387,6 +388,29 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
 
       assert {:error, :invalid_response} =
                call(:exec_workbench, @owner, ctx.id, "wb_1", command)
+    end
+
+    test "a file write names the address and hides it from inspection", ctx do
+      provider = connect(ctx)
+      ScriptedWorkbenchProvider.script(provider, "file/write", {:ok, %{}})
+
+      file_write = %FileWrite{
+        path: "images/cat.png",
+        from: "https://files.example/cat.png?signature=abc",
+        timeout_ms: 1_000
+      }
+
+      assert :ok = call(:write_file, @owner, ctx.id, "wb_1", file_write)
+      refute inspect(file_write) =~ "signature"
+
+      assert_receive {:from_matara, "file/write", params}
+
+      assert params == %{
+               "workbenchId" => "wb_1",
+               "path" => "images/cat.png",
+               "from" => "https://files.example/cat.png?signature=abc",
+               "timeoutMs" => 1_000
+             }
     end
 
     test "a call is accepted at once and answered by a message whenever the provider answers",

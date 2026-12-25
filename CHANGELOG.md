@@ -41,6 +41,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Let an Extension put a file from a URL into a Workbench (#492)
 - Let an Extension declare routes that need no sign-in (#489)
 - Let a Work Item mark a Work Part and its Customer read its Work Plan (#482)
 - Let a Worker keep a Work Plan for its Work Item (#477)

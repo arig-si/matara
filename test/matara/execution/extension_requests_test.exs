@@ -105,4 +105,66 @@ defmodule Matara.Execution.ExtensionRequestsTest do
       assert {:error, -32_602, "Invalid params"} = exec(params)
     end
   end
+
+  describe "file/write" do
+    @from "https://files.example/cat.png?signature=abc"
+
+    defp write(params),
+      do: ExtensionRequests.handle_request("com.example.a", "file/write", params)
+
+    test "asks the Workbench's provider to write the file", ctx do
+      {_agent, provider} = start_agent(ctx, [])
+      ScriptedWorkbenchProvider.script(provider, "file/write", {:ok, %{}})
+      wb = record(ctx)
+
+      assert {:ok, %{}} = write(%{"workbenchId" => wb, "path" => "cat.png", "from" => @from})
+
+      assert_receive {:from_matara, "file/write", params}
+
+      assert params == %{
+               "workbenchId" => wb,
+               "path" => "cat.png",
+               "from" => @from,
+               "timeoutMs" => 120_000
+             }
+    end
+
+    test "passes on why a transfer failed", ctx do
+      {_agent, provider} = start_agent(ctx, [])
+      reason = "the address answered 403 Forbidden"
+
+      ScriptedWorkbenchProvider.script(
+        provider,
+        "file/write",
+        {:error, -32_008, "Transfer failed", reason}
+      )
+
+      assert {:error, -32_008, "Transfer failed", ^reason} =
+               write(%{"workbenchId" => record(ctx), "path" => "cat.png", "from" => @from})
+    end
+
+    test "needs a ready Workbench", ctx do
+      params = %{"path" => "cat.png", "from" => @from}
+
+      assert write(Map.put(params, "workbenchId", record(ctx, :creating))) == @unavailable
+      assert write(Map.put(params, "workbenchId", "nonsense")) == @unknown
+    end
+
+    test "refuses params that do not fit" do
+      fit = %{"workbenchId" => "wb_1", "path" => "cat.png", "from" => @from}
+
+      for {name, value} <- [
+            {"path", ""},
+            {"path", nil},
+            {"from", "http://files.example/cat.png"},
+            {"from", "/files/7"},
+            {"from", "https:///cat.png"},
+            {"from", nil},
+            {"timeoutMs", 0},
+            {"timeoutMs", 3_600_001}
+          ] do
+        assert {:error, -32_602, "Invalid params"} = write(Map.put(fit, name, value))
+      end
+    end
+  end
 end
