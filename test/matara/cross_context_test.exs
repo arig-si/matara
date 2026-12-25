@@ -179,6 +179,28 @@ defmodule Matara.CrossContextTest do
     CrossContext.create_child_work_item(ctx.supplier, to_string(ctx.root), attrs)
   end
 
+  defp child_work_part(ctx) do
+    {:ok, child} = create_child(ctx, %{})
+    worker = worker_scope(child.id)
+    {:ok, assigned} = Work.fetch_work_item(child.id)
+    parts = [%{"key" => "pack", "title" => "Pack", "state" => "started"}]
+    {:ok, _} = Planning.upsert_work_plan(worker, assigned, %{"parts" => parts})
+
+    %{child: child.id}
+  end
+
+  defp cancel(scope, work_item_id) do
+    assert {:ok, %{state: "cancelled"}} =
+             CrossContext.act_on_item(scope, to_string(work_item_id), "cancel", %{})
+  end
+
+  defp part_states(ctx, work_item_id) do
+    {:ok, work_item} = Work.fetch_work_item(work_item_id)
+
+    for part <- Planning.get_work_plan!(ctx.member, work_item).parts,
+        do: {part.key, part.state}
+  end
+
   defp commit(ctx, repository_id, name) do
     local = Path.join(ctx.dir, name)
     remote = Path.join([Environment.data_dir(), "git", repository_id <> ".git"])
@@ -372,6 +394,42 @@ defmodule Matara.CrossContextTest do
                contributes_to_work_part_id: ^core_id,
                parts: [%{key: "assemble"}]
              } = Planning.get_work_plan(ctx.supplier, child)
+    end
+  end
+
+  describe "cancelled Work Items" do
+    @describetag :tmp_dir
+    setup [:repositories_tree, :work_parts, :child_work_part]
+
+    test "cancelling a Work Item cancels the open Work Parts of it and of those below it", ctx do
+      cancel(ctx.member, ctx.root)
+
+      assert part_states(ctx, ctx.root) == [{"core", :cancelled}, {"build", :cancelled}]
+      assert part_states(ctx, ctx.child) == [{"pack", :cancelled}]
+    end
+
+    test "cancelling a child leaves the Work Parts of its parent", ctx do
+      cancel(ctx.supplier, ctx.child)
+
+      assert part_states(ctx, ctx.root) == [{"core", :planned}, {"build", :planned}]
+      assert part_states(ctx, ctx.child) == [{"pack", :cancelled}]
+    end
+
+    test "accepting a Work Item cancels the Work Parts of the open ones it cancels", ctx do
+      {:ok, root} = Work.fetch_work_item(ctx.root)
+      parts = [%{"key" => "core", "state" => "done"}, %{"key" => "build", "state" => "done"}]
+      {:ok, _} = Planning.upsert_work_plan(ctx.supplier, root, %{"parts" => parts})
+
+      {:ok, _, _version} =
+        commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+
+      {:ok, _} =
+        CrossContext.act_on_item(ctx.supplier, ctx.root, "return", %{"result" => "Done"})
+
+      {:ok, _} = CrossContext.act_on_item(ctx.member, ctx.root, "accept", %{})
+
+      assert part_states(ctx, ctx.root) == [{"core", :done}, {"build", :done}]
+      assert part_states(ctx, ctx.child) == [{"pack", :cancelled}]
     end
   end
 

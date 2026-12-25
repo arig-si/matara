@@ -197,6 +197,7 @@ defmodule Matara.CrossContext do
   def act_on_item(scope, item_id, action, attrs) do
     with :ok <- check_work_parts(scope, item_id, action),
          {:ok, work_order, version} <- Work.act(scope, item_id, action, attrs),
+         :ok <- Planning.cancel_open_work_parts(scope, cancelled_work_items(work_order)),
          :ok <- Work.await_work_items(work_order.id, version),
          do: Work.acted_work_item(item_id)
   end
@@ -208,6 +209,9 @@ defmodule Matara.CrossContext do
   end
 
   defp check_work_parts(_scope, _item_id, _action), do: :ok
+
+  defp cancelled_work_items(work_order),
+    do: for({_id, %{state: :cancelled} = work_item} <- work_order.work_items, do: work_item)
 
   def authenticate_token(raw) do
     with {:ok, token} <- Access.fetch_token_by_raw(raw), do: Accounts.authenticate_token(token)
