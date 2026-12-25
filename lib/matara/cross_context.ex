@@ -10,7 +10,6 @@ defmodule Matara.CrossContext do
   alias Matara.Repo
   alias Matara.Repositories
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.WorkbenchProviders
 
@@ -147,19 +146,8 @@ defmodule Matara.CrossContext do
          do: Repositories.fetch_repository(work_order.work_order_id, name)
   end
 
-  def list_screen_orders(scope, limit) do
-    with {:ok, page} <- Work.list_screen_work_orders(scope, limit, approval_waits(scope)) do
-      {:ok, %{page | data: Enum.map(page.data, &rename_other_waits/1)}}
-    end
-  end
-
   def get_work_order_history!(scope, order_id) do
-    own = Work.get_work_order_history!(scope, order_id)
-    entries = Enum.sort_by(own ++ Runtime.approval_history(order_id), & &1.seq)
-    with_actor_names(entries)
-  end
-
-  defp with_actor_names(entries) do
+    entries = Work.get_work_order_history!(scope, order_id)
     stations = Revisions.station_names(actor_ids(entries, "station"))
     users = Accounts.user_emails(actor_ids(entries, "user"))
 
@@ -177,27 +165,6 @@ defmodule Matara.CrossContext do
     do: Map.get(users, id, "[a deleted user]")
 
   defp actor_name(%{"kind" => "system"}, _stations, _users), do: "Matara"
-
-  def subscribe_history(scope, order_id) do
-    with :ok <- Work.subscribe_history(scope, order_id),
-         do: Runtime.subscribe_approval_history(order_id)
-  end
-
-  def unsubscribe_history(order_id) do
-    Work.unsubscribe_history(order_id)
-    Runtime.unsubscribe_approval_history(order_id)
-  end
-
-  def subscribe_orders do
-    with :ok <- Work.subscribe_work_orders(), do: Runtime.subscribe_approval_work_orders()
-  end
-
-  defp approval_waits(scope), do: Runtime.approvals_waiting_by_work_order(scope)
-
-  defp rename_other_waits(row) do
-    {count, row} = Map.pop(row, :other_wait_count)
-    Map.put(row, :approval_count, count)
-  end
 
   def create_child_work_item(scope, parent_id, attrs) do
     {key, attrs} = Map.pop(attrs, "work_part")

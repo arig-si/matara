@@ -18,7 +18,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
     order = submit(ctx)
     worker = worker(ctx, order.root_item_id)
     commit(worker, order.root_item_id)
-    work(ctx, worker, order.root_item_id)
+    work(ctx, order.root_item_id)
     {order, worker}
   end
 
@@ -62,9 +62,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
     test "counts the Work Items done and what is happening to the rest", ctx do
       {order, worker} = started(ctx)
       child = child(worker, order.root_item_id)
-      child_worker = worker(ctx, child.id)
-      commit(child_worker, child.id)
-      work(ctx, child_worker, child.id)
+      commit(worker(ctx, child.id), child.id)
+      work(ctx, child.id)
 
       assert %{total: 2, done: 0, now: ["Check it"]} = read(ctx, order).summary.items
     end
@@ -196,9 +195,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
     test "is counted, and its details open when it is selected", ctx do
       {order, worker} = started(ctx)
       child = child(worker, order.root_item_id)
-      child_worker = worker(ctx, child.id)
-      commit(child_worker, child.id)
-      work(ctx, child_worker, child.id)
+      commit(worker(ctx, child.id), child.id)
 
       blocker_fixture(child.id)
       settle(ctx)

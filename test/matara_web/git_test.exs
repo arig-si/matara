@@ -47,22 +47,7 @@ defmodule MataraWeb.GitTest do
   end
 
   test "clone addresses and sharing guidance are delivered to Workers", ctx do
-    alias MataraWeb.Endpoint
-
-    runner_url = "http://matara:4000"
-    path = repo_path(ctx.order)
-    public_url = Endpoint.url()
-    refute public_url == runner_url
-    previous = Application.fetch_env(:matara, :runner_url)
-
-    on_exit(fn ->
-      case previous do
-        {:ok, url} -> Application.put_env(:matara, :runner_url, url)
-        :error -> Application.delete_env(:matara, :runner_url)
-      end
-    end)
-
-    Application.put_env(:matara, :runner_url, runner_url)
+    url = MataraWeb.Endpoint.url() <> repo_path(ctx.order)
 
     call = fn name, arguments ->
       params = %{"name" => name, "arguments" => arguments}
@@ -77,16 +62,11 @@ defmodule MataraWeb.GitTest do
              JSON.decode!(call.("create_repository", %{"name" => "app"}))
 
     assert %{"data" => [%{"clone_url" => listed_url}]} = JSON.decode!(call.("repositories", %{}))
-    assert created_url == runner_url <> path
-    assert listed_url == runner_url <> path
-
-    Application.delete_env(:matara, :runner_url)
-
-    assert %{"data" => [%{"clone_url" => public}]} = JSON.decode!(call.("repositories", %{}))
-    assert public == public_url <> path
+    assert created_url == url
+    assert listed_url == url
 
     call.("commit_work_item", %{"understanding" => "Ready"})
-    authored_result = "Cloned from #{runner_url}#{path}"
+    authored_result = "Cloned from #{url}"
     call.("return_result", %{"result" => authored_result})
 
     assert %{"result" => ^authored_result} = resource(ctx.owner, :get, "/items/#{ctx.item}")

@@ -16,7 +16,6 @@ services:
       PHX_HOST: "${PHX_HOST:-localhost}"
       PHX_SCHEME: "${PHX_SCHEME:-http}"
       PHX_PUBLIC_PORT: "${PHX_PUBLIC_PORT:-}"
-      MATARA_RUNNER_URL: "${MATARA_RUNNER_URL:-}"
       POOL_SIZE: "${POOL_SIZE:-10}"
     volumes:
       - matara-data:/data

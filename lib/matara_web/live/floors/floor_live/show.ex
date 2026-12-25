@@ -7,6 +7,7 @@ defmodule MataraWeb.Floors.FloorLive.Show do
 
   alias Matara.CrossContext
   alias Matara.Floors
+  alias Matara.Work
   alias MataraWeb.Floors.FloorLive.Data
   alias MataraWeb.Floors.RevisionNotFoundError
   alias MataraWeb.Floors.StationNotFoundError
@@ -17,7 +18,7 @@ defmodule MataraWeb.Floors.FloorLive.Show do
   def mount(_params, _session, socket) do
     if connected?(socket) do
       Floors.subscribe()
-      CrossContext.subscribe_orders()
+      Work.subscribe_work_orders()
     end
 
     {:ok,

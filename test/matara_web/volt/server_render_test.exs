@@ -391,8 +391,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       resultSanitizedHtml: nil,
       attachments: [%{label: "Notes", href: "/floors/f1/files/abc"}],
       returnedAttachments: [],
-      happenings: [],
-      transcriptHref: "/items/child/transcript"
+      happenings: []
     }
 
     moment = %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"}

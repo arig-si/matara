@@ -68,7 +68,7 @@ defmodule Matara.WorkOrderPageFixtures do
     :ok
   end
 
-  def work(ctx, _worker, item_id) do
+  def work(ctx, item_id) do
     settle(ctx)
     item = Repo.get!(WorkItem, item_id)
     {:ok, timesheet} = Timesheets.create_timesheet(Scope.system(), item)

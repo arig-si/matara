@@ -5,8 +5,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Index do
 
   use MataraWeb, :live_view
 
-  alias Matara.CrossContext
   alias Matara.Money
+  alias Matara.Work
   alias MataraWeb.Moment
 
   @page_size 50
@@ -14,7 +14,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Index do
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket), do: CrossContext.subscribe_orders()
+    if connected?(socket), do: Work.subscribe_work_orders()
 
     {:ok, socket |> assign(page_title: "Work Orders", limit: @page_size) |> load()}
   end
@@ -44,7 +44,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Index do
   defp load(socket) do
     %{current_scope: scope, limit: limit} = socket.assigns
 
-    {:ok, %{data: orders, more?: more?}} = CrossContext.list_screen_orders(scope, limit)
+    {:ok, %{data: orders, more?: more?}} = Work.list_screen_work_orders(scope, limit)
     now = DateTime.utc_now()
 
     assign(socket, orders: Enum.map(orders, &row(&1, now)), more?: more?)
@@ -64,7 +64,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Index do
       state: display_state(order),
       section: Map.fetch!(@sections, order.section),
       askCount: order.ask_count,
-      approvalCount: order.approval_count,
       created: Moment.props(order.created_at, now),
       ended: Moment.props(order.ended_at, now),
       spent: Money.format(order.spent_nano),
