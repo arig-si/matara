@@ -17,6 +17,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Cancel the open Work Parts of a cancelled Work Item (#501)
 - Clear every open Blocker of a Work Item on Retry (#474)
 - Wake Execution when its read models are updated (#468)
 - Start Setup over when a provider connection is replaced (#454)
