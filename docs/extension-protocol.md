@@ -96,6 +96,8 @@ Version 1 defines these methods:
 | [`workbench/prepare`](#workbenchprepare) | request, an Extension Hook | Matara |
 | [`workbench/exec`](#workbenchexec) | request | Extension |
 | [`file/write`](#filewrite) | request | Extension |
+| [`inference/get`](#inferenceget) | request | Matara |
+| [`workItem/get`](#workitemget) | request | Extension |
 | [`workbench/destroyed`](#workbenchdestroyed) | notification, an Extension Event | Matara |
 | [`timer/create`](#timercreate) | request | Extension |
 | [`timer/fired`](#timerfired) | request | Matara |
@@ -251,6 +253,76 @@ Rules:
 - `from` must be reachable from the machine the provider runs on.
 - The rules of [`workbench/exec`](#workbenchexec) for which Workbenches it is allowed hold here too.
 - "Transfer failed" carries a string in `data` that says why.
+
+### `inference/get`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `workItemId`: string; `model`: string or `null` |
+| Result | `path`, `api`, `key`: string; `model`: object |
+| Errors | Any; its `message` is shown to the user |
+
+An Extension can give agents their model.
+A Station names the Extension in its Harness's settings:
+
+```yaml
+harness:
+  ducktory: { model: gpt-6-luna, inference: com.example.models }
+```
+
+Before it starts an agent of that Station, Matara asks the Extension where the agent finds its model:
+
+```json
+{"jsonrpc":"2.0","id":42,"method":"inference/get","params":{
+  "workItemId":"wi_01mah05gpkee09sd7rv8rt9rg5",
+  "model":"gpt-6-luna"}}
+{"jsonrpc":"2.0","id":42,"result":{
+  "path":"/v1",
+  "api":"responses",
+  "key":"wi_01mah05gpkee09sd7rv8rt9rg5.5f2b9c",
+  "model":{"id":"gpt-6-luna","input":0.1,"output":0.5,"cachedRead":0.01,"cachedWrite":0.125,"contextWindow":272000}}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `model` in the params | The Station's `model`, or `null` when it names none. The Extension then chooses. |
+| `path` | The base [path](#paths) of the model API, starting with `/`. The agent calls below it, such as `/v1/responses`. |
+| `api` | The API spoken there, one the [Workbench Provider protocol](workbench-provider-protocol.md#agentstart) names. |
+| `key` | What the agent sends as `Authorization: Bearer <key>`. |
+| `model.id` | The model the agent asks for. |
+| `model.input`, `output`, `cachedRead`, `cachedWrite` | Prices in USD per million tokens. Left out when not known. |
+| `model.contextWindow` | The most tokens the model takes. Left out when not known. |
+
+The agent's calls reach the Extension through Matara, as requests to an [Extension Route](#extension-routes) with the key in `Matara-Forwarded-Authorization`.
+An agent has no Matara log-in, so the Extension declares the route [public](#public-routes) and MUST check the key itself:
+
+```http
+POST /v1/responses HTTP/1.1
+Authorization: Bearer <the Extension's key>
+Matara-Forwarded-Authorization: Bearer wi_01mah05gpkee09sd7rv8rt9rg5.5f2b9c
+```
+
+Rules:
+
+- The key is for this Work Item's agent only, and the Extension MUST refuse it once the Work Item has ended, which [`workItem/get`](#workitemget) tells.
+- Matara asks each time it starts an agent, so more than once for a Work Item. An earlier key MUST keep working.
+- An error answer gives the Work Item an `agent_start_failed` Blocker with its `message`. So does an Extension that is not registered or is disabled.
+- When the Extension is not connected, or does not answer within a minute, Matara asks again.
+
+### `workItem/get`
+
+| | |
+| --- | --- |
+| Direction | Extension to Matara |
+| Params | `workItemId`: string |
+| Result | `ended`: boolean, whether the Work Item was accepted or cancelled |
+| Errors | "Unknown Work Item", "Invalid params" |
+
+```json
+{"jsonrpc":"2.0","id":14,"method":"workItem/get","params":{"workItemId":"wi_01mah05gpkee09sd7rv8rt9rg5"}}
+{"jsonrpc":"2.0","id":14,"result":{"ended":false}}
+```
 
 ### `workbench/destroyed`
 
@@ -549,11 +621,12 @@ Matara adds these headers:
 | Header | Value |
 | --- | --- |
 | `Authorization` | `Bearer <key>`, the Extension's key |
+| `Matara-Forwarded-Authorization` | The `Authorization` header the caller sent. Left out when there was none |
 | `Matara-User-Id` | The user's ID. Left out for a visitor who is not signed in |
 | `Matara-User-Role` | `owner`, `admin`, `member` or `viewer`. Left out for a visitor who is not signed in |
 | `Matara-Base-Url` | The public address of the Extension Routes, such as `https://matara.example.com/ext/com.example.clone/` |
 
-Matara removes the browser's `Cookie`, `Authorization` and `Matara-*` headers, and hop-by-hop headers.
+Matara removes the caller's `Cookie`, `Authorization` and `Matara-*` headers, and hop-by-hop headers.
 
 Rules:
 
@@ -617,6 +690,7 @@ It ignores any other reply to a request it did not send.
 | `-32008` | Transfer failed | The file could not be fetched or written in time. `data` says why. |
 | `-32012` | Workbench unavailable | The Workbench is not ready, or its provider is not connected. |
 | `-32013` | Unknown timer | See `timer/cancel`. |
+| `-32014` | Unknown Work Item | The Work Item does not exist. |
 
 ## Closing
 

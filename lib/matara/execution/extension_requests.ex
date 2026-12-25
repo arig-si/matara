@@ -1,10 +1,11 @@
 defmodule Matara.Execution.ExtensionRequests do
-  @moduledoc "Answers what Extensions ask about Workbenches."
+  @moduledoc "Answers what Extensions ask about Workbenches and Work Items."
   @behaviour Matara.Extensions.RequestHandler
 
   alias Matara.Access.Scope
   alias Matara.Execution.Workbenches
   alias Matara.Ids
+  alias Matara.Work
   alias Matara.WorkbenchProviders
   alias Matara.WorkbenchProviders.Command
   alias Matara.WorkbenchProviders.FileWrite
@@ -16,6 +17,7 @@ defmodule Matara.Execution.ExtensionRequests do
 
   @invalid_params {:error, -32_602, "Invalid params"}
   @unknown_workbench {:error, -32_004, "Unknown Workbench"}
+  @unknown_work_item {:error, -32_014, "Unknown Work Item"}
   @timed_out {:error, -32_007, "Command timed out"}
   @no_answer {:error, -32_008, "Transfer failed", "the Workbench Provider did not answer"}
   @unavailable {:error, -32_012, "Workbench unavailable"}
@@ -47,6 +49,18 @@ defmodule Matara.Execution.ExtensionRequests do
       |> outcome(file_write.timeout_ms, @no_answer)
     end
   end
+
+  def handle_request(_identifier, "workItem/get", %{"workItemId" => work_item_id})
+      when is_binary(work_item_id) do
+    with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
+         {:ok, item} <- Work.fetch_work_item(id) do
+      {:ok, %{ended: Work.work_item_ended?(item)}}
+    else
+      _none -> @unknown_work_item
+    end
+  end
+
+  def handle_request(_identifier, "workItem/get", _params), do: @invalid_params
 
   defp parse(%{"workbenchId" => workbench_id, "command" => command} = params)
        when is_binary(workbench_id) and is_list(command) do
