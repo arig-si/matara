@@ -490,6 +490,7 @@
         :planning_app,
         :runtime_domain,
         :runtime_app,
+        :timesheets_app,
         :execution_app,
         :cross_context,
         :json_rpc
