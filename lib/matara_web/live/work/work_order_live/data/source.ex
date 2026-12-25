@@ -40,6 +40,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
         ),
       events: events,
       stretches: stretches,
+      lines: %{},
       ask_log: EventFacts.ask_log(events),
       send_backs: EventFacts.send_backs(events),
       push_backs: EventFacts.push_backs(events, order.root_item_id),
@@ -48,6 +49,9 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
       selected: selected(items, selected_work_item_id)
     }
   end
+
+  def put_timesheets(source, timesheets),
+    do: %{source | lines: Map.new(timesheets, &{to_string(&1.work_item_id), &1.lines})}
 
   defp order(view, items) do
     root = Enum.find(items, &(&1.id == to_string(view.root_work_item_id)))

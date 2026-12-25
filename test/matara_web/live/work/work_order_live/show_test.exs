@@ -327,6 +327,81 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
              } = item(view)
     end
 
+    test "shows no Workbench Wait and no time worked before there is any", ctx do
+      settle(ctx)
+
+      {:ok, view, _html} =
+        live(ctx.conn, ~p"/orders/#{ctx.order.id}?item=#{ctx.order.root_item_id}")
+
+      assert %{"worked" => "not yet", "turns" => 0, "waitedForWorkbench" => nil} = item(view)
+    end
+
+    test "shows its Timesheet, and follows it", ctx do
+      settle(ctx)
+      timesheet = timesheet(ctx)
+      system = Scope.system()
+      at = &DateTime.shift(~U[2026-12-24 10:00:00.000000Z], second: &1)
+      ago = &DateTime.shift(DateTime.utc_now(), second: -&1)
+
+      :ok =
+        Timesheets.workbench_wait_started(
+          system,
+          timesheet,
+          "no offer carries isa=arm64",
+          at.(0)
+        )
+
+      :ok = Timesheets.workbench_wait_ended(system, timesheet, at.(120))
+      :ok = Timesheets.turn_started(system, timesheet, at.(120))
+      :ok = Timesheets.turn_ended(system, timesheet, at.(300))
+
+      {:ok, _} =
+        post_ask(ctx.worker, ctx.order.root_item_id, %{
+          "text" => "Which release?",
+          "wait" => false
+        })
+
+      settle(ctx)
+
+      {:ok, view, _html} =
+        live(ctx.conn, ~p"/orders/#{ctx.order.id}?item=#{ctx.order.root_item_id}")
+
+      assert %{
+               "worked" => "3 min",
+               "turns" => 1,
+               "waitedForWorkbench" => "2 min",
+               "happenings" => [
+                 %{
+                   "heading" => "Waited 2 min for a Workbench",
+                   "at" => %{"datetime" => "2026-12-24T10:00:00" <> _},
+                   "sanitizedHtml" => "<p>No offer carries isa=arm64</p>" <> _
+                 },
+                 %{"heading" => "builder asked you"}
+               ]
+             } = item(view)
+
+      assert order(view)["items"]["now"] == nil
+
+      :ok = Timesheets.turn_started(system, timesheet, ago.(120))
+
+      assert %{"worked" => "5 min", "turns" => 2} = item(view)
+      assert order(view)["items"]["now"] == "Ship the page"
+
+      :ok = Timesheets.turn_ended(system, timesheet, DateTime.utc_now())
+
+      :ok =
+        Timesheets.workbench_wait_started(
+          system,
+          timesheet,
+          "Extensions are not healthy",
+          DateTime.utc_now()
+        )
+
+      assert %{"happenings" => [_, _, %{"heading" => heading}]} = item(view)
+      assert heading == "Waiting for a Workbench for under a minute"
+      assert order(view)["items"]["now"] == nil
+    end
+
     test "opens for someone who may only look", ctx do
       conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
       settle(ctx)

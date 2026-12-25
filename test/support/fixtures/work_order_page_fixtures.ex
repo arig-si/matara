@@ -5,10 +5,14 @@ defmodule Matara.WorkOrderPageFixtures do
   import Matara.WorkFixtures, only: [act: 4, create_child: 3, report_spend: 3, worker_scope: 1]
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.Repo
   alias Matara.Revisions
+  alias Matara.Timesheets
+  alias Matara.Work.Views.WorkItem
   alias Matara.WorkSubscribers
 
   def floor_with_stations do
@@ -62,6 +66,13 @@ defmodule Matara.WorkOrderPageFixtures do
   def commit(worker, item_id) do
     {:ok, _item} = act(worker, item_id, "commit", %{"understanding" => "Ready"})
     :ok
+  end
+
+  def work(ctx, item_id) do
+    settle(ctx)
+    item = Repo.get!(WorkItem, item_id)
+    {:ok, timesheet} = Timesheets.create_timesheet(Scope.system(), item)
+    :ok = Timesheets.turn_started(Scope.system(), timesheet, DateTime.utc_now())
   end
 
   def child(worker, parent_id, attrs \\ %{}) do
