@@ -111,6 +111,31 @@ defmodule MataraWeb.Volt.GanttMathTest do
     end
   end
 
+  describe "the scale of a timeline" do
+    test "is 1 minute a slot while the Work Order fits the card, and 5 after", ctx do
+      slot = fn minutes ->
+        chart(ctx, [item("a", turns: [{0, nil}])], minutes)["slotMinutes"]
+      end
+
+      assert slot.(1 / @minute) == 1
+      assert slot.(4.5) == 1
+      assert slot.(5) == 5
+      assert slot.(600) == 5
+    end
+
+    test "counts from the tick the Work Order starts in", ctx do
+      late = item("a", createdAt: at_ms(0.9), turns: [{0.9, nil}])
+      assert chart(ctx, [late], 4.5)["slotMinutes"] == 1
+      assert chart(ctx, [late], 5)["slotMinutes"] == 5
+    end
+
+    test "counts a fold as one slot", ctx do
+      folded = item("a", turns: [{0, 1}, {60, nil}])
+      assert chart(ctx, [folded], 62)["slotMinutes"] == 1
+      assert chart(ctx, [folded], 63)["slotMinutes"] == 5
+    end
+  end
+
   describe "the Gantt layout" do
     test "is one tick wide and has no rows when empty", ctx do
       assert %{"lanes" => [], "tasks" => [], "width" => 100, "height" => 0} = layout(ctx, [])
