@@ -1,7 +1,6 @@
 defmodule Matara.Planning do
   @moduledoc false
 
-  import Ecto.Changeset, only: [optimistic_lock: 2, unique_constraint: 3]
   import Ecto.Query
 
   alias Matara.Access.Principal
@@ -13,8 +12,6 @@ defmodule Matara.Planning do
   alias Matara.Work.Views.WorkOrder
 
   @upsert_states ~w(in_handoff pushed_back in_work)
-  @changed "Another call changed your Work Plan at the same time, so nothing of this one was " <>
-             "saved. Call upsert_work_plan again."
 
   def get_work_plan(%Scope{} = scope, work_item),
     do:
@@ -40,6 +37,8 @@ defmodule Matara.Planning do
     with :ok <- authorize_subscriber(scope, work_order), do: Events.subscribe(work_order)
   end
 
+  def preload(work_plans), do: Repo.preload(work_plans, :parts)
+
   def fetch_work_part(%Scope{} = scope, work_item, key) do
     work_plan = get_work_plan(scope, work_item) || new_work_plan(work_item)
 
@@ -58,7 +57,6 @@ defmodule Matara.Planning do
              conflict_target: :work_item_id,
              returning: true
            ) do
-      work_plan = Repo.preload(work_plan, :parts, force: true)
       :ok = Events.publish(work_plan)
       {:ok, work_plan}
     end
@@ -66,10 +64,16 @@ defmodule Matara.Planning do
 
   def upsert_work_plan(%Scope{} = scope, work_item, attrs) do
     with :ok <- authorize(scope, work_item),
-         :ok <- check_state(work_item) do
-      work_plan = get_work_plan(scope, work_item) || new_work_plan(work_item)
-
-      work_plan |> WorkPlan.changeset(attrs, DateTime.utc_now(:second)) |> save()
+         :ok <- check_state(work_item),
+         work_plan = get_work_plan(scope, work_item) || new_work_plan(work_item),
+         changeset = WorkPlan.changeset(work_plan, attrs, DateTime.utc_now(:second)),
+         {:ok, work_plan} <-
+           Repo.insert_or_update(changeset,
+             stale_error_field: :parts,
+             stale_error_message: WorkPlan.changed_message()
+           ) do
+      :ok = Events.publish(work_plan)
+      {:ok, Repo.preload(work_plan, :parts, force: true)}
     end
   end
 
@@ -126,22 +130,5 @@ defmodule Matara.Planning do
       parent_work_item_id: work_item.parent_id,
       parts: []
     }
-  end
-
-  defp save(changeset) do
-    changeset =
-      changeset
-      |> unique_constraint(:work_item_id, error_key: :parts, message: @changed)
-      |> optimistic_lock(:lock_version)
-
-    with {:ok, work_plan} <-
-           Repo.insert_or_update(changeset,
-             stale_error_field: :parts,
-             stale_error_message: @changed
-           ) do
-      work_plan = %{work_plan | parts: Enum.sort_by(work_plan.parts, & &1.position)}
-      :ok = Events.publish(work_plan)
-      {:ok, work_plan}
-    end
   end
 end

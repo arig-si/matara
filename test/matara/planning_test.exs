@@ -320,7 +320,16 @@ defmodule Matara.PlanningTest do
     assert list.(stranger_scope(ctx.root)) == []
   end
 
-  test "a subscriber hears every change to a Work Plan of the Work Order", ctx do
+  defp heard do
+    assert_received {:updated, %WorkPlan{} = work_plan}
+    refute Ecto.assoc_loaded?(work_plan.parts)
+    work_plan
+  end
+
+  defp loaded_keys(work_plan), do: Enum.map(Planning.preload(work_plan).parts, & &1.key)
+
+  test "a subscriber hears every change to a Work Plan of the Work Order, without its Work Parts",
+       ctx do
     order = order(ctx)
     :ok = Planning.subscribe_work_plans(ctx.member, order)
     other = assigned_work_order(ctx)
@@ -331,23 +340,23 @@ defmodule Matara.PlanningTest do
     refute_received {:updated, _}
 
     {:ok, _} = Planning.create_work_plan(ctx.member, work_item(ctx), nil)
-    assert_received {:updated, %WorkPlan{lock_version: created, parts: []}}
+    created = heard()
+    assert loaded_keys(created) == []
 
     {:ok, _} = upsert(ctx, [part("core")])
-    assert_received {:updated, %WorkPlan{lock_version: added, parts: [%{key: "core"}]}}
-    assert added > created
+    added = heard()
+    assert loaded_keys(added) == ["core"]
+    assert added.lock_version > created.lock_version
 
     {:ok, _} = upsert(ctx, [part("build"), %{"key" => "core", "depends_on" => ["build"]}])
-
-    assert_received {:updated,
-                     %WorkPlan{lock_version: moved, parts: [%{key: "build"}, %{key: "core"}]}}
-
-    assert moved > added
+    moved = heard()
+    assert loaded_keys(moved) == ~w(build core)
+    assert moved.lock_version > added.lock_version
 
     {:ok, _} = Planning.create_work_plan(ctx.member, work_item(ctx), nil)
-    assert_received {:updated, %WorkPlan{lock_version: relinked} = work_plan}
-    assert relinked > moved
-    assert Planning.list_work_plans(ctx.member, order) == [work_plan]
+    relinked = heard()
+    assert relinked.lock_version > moved.lock_version
+    assert Planning.list_work_plans(ctx.member, order) == [Planning.preload(relinked)]
 
     assert [_] = refusal(ctx, [part("core", ["docs"])])
     refute_received {:updated, _}
