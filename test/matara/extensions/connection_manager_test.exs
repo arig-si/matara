@@ -123,7 +123,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
                depends_on: [],
                ui: %Announcement.Ui{settings: nil},
                routes: [],
-               models: []
+               media_models: false
              }
            ]
   end
@@ -138,26 +138,17 @@ defmodule Matara.Extensions.ConnectionManagerTest do
              Extensions.connected(ctx.connection_manager)
   end
 
-  test "gives the image models of the connected Extensions", ctx do
+  test "names the connected Extensions that offer media models", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
+    assert Extensions.media_model_extensions(ctx.connection_manager) == []
 
-    healthy(ctx, %{
-      "models" => [
-        %{"name" => "film", "output" => "video"},
-        %{
-          "name" => "paint",
-          "output" => "image",
-          "parameters" => %{"aspectRatio" => ["1:1", "16:9"]}
-        }
-      ]
-    })
+    healthy(ctx, %{"mediaModels" => true})
 
-    assert [{@identifier, %{name: "paint", parameters: %{"aspectRatio" => ["1:1", "16:9"]}}}] =
-             Extensions.image_models(ctx.connection_manager)
+    assert Extensions.media_model_extensions(ctx.connection_manager) == [@identifier]
   end
 
-  test "closes a connection whose ui, routes or models do not fit", ctx do
+  test "closes a connection whose ui, routes or mediaModels do not fit", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
 
@@ -168,12 +159,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
             %{"routes" => [%{"public" => true}]},
             %{"routes" => [%{"path" => "return"}]},
             %{"routes" => [%{"path" => "/*/return"}]},
-            %{"models" => [%{"name" => "paint"}]},
-            %{
-              "models" => [
-                %{"name" => "p", "output" => "image", "parameters" => %{"resolution" => "1K"}}
-              ]
-            }
+            %{"mediaModels" => "yes"}
           ] do
         {socket, request} = connect()
         ScriptedExtension.answer_initialize(socket, request, result)

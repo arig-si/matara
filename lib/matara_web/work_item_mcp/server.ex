@@ -31,18 +31,16 @@ defmodule MataraWeb.WorkItemMcp.Server do
   component Tools.Ask
   component Tools.Answer
   component Tools.Inbox
-  component Tools.GenerateImage
+  component Tools.ListMediaModels
+  component Tools.GetMediaModel
+  component Tools.GenerateMedia
+
+  @media_tools [Tools.ListMediaModels, Tools.GetMediaModel, Tools.GenerateMedia]
 
   @impl true
   def server_tools(tools, _frame) do
-    case Extensions.image_models() do
-      [] -> Enum.reject(tools, &(&1.handler == Tools.GenerateImage))
-      models -> Enum.map(tools, &describe(&1, models))
-    end
+    if Extensions.media_model_extensions() == [],
+      do: Enum.reject(tools, &(&1.handler in @media_tools)),
+      else: tools
   end
-
-  defp describe(%{handler: Tools.GenerateImage} = tool, models),
-    do: Tools.GenerateImage.describe(tool, models)
-
-  defp describe(tool, _models), do: tool
 end

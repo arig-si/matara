@@ -214,11 +214,10 @@ defmodule Matara.Extensions do
   def connected(connection_manager \\ ConnectionManager),
     do: read_health(connection_manager, :connected, [])
 
-  @doc "The image models of the connected Extensions, each with its Extension's identifier."
-  def image_models(connection_manager \\ ConnectionManager) do
-    for %{identifier: identifier, models: models} <- connected(connection_manager),
-        %{output: "image"} = model <- models,
-        do: {identifier, model}
+  @doc "The identifiers of the connected Extensions that offer media models."
+  def media_model_extensions(connection_manager \\ ConnectionManager) do
+    for %{identifier: identifier, media_models: true} <- connected(connection_manager),
+        do: identifier
   end
 
   @doc "The connected Extensions, dependencies first, read at one moment at which they are healthy."

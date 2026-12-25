@@ -42,7 +42,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
-- Let agents generate images with an Extension's model (#494)
+- Let agents generate images, videos and audio with an Extension's models (#494, #NNN)
 - Carry posts to Extensions and stream both ways (#493)
 - Let an Extension put a file from a URL into a Workbench (#492)
 - Let an Extension declare routes that need no sign-in (#489)
