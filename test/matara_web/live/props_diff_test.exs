@@ -62,8 +62,6 @@ defmodule MataraWeb.PropsDiffTest do
     order = submit(ctx)
     worker = worker(ctx, order.root_item_id)
     commit(worker, order.root_item_id)
-
-    blocker_fixture(order.root_item_id)
     settle(ctx)
 
     {:ok, view, _html} = live(ctx.conn, ~p"/orders/#{order.id}")

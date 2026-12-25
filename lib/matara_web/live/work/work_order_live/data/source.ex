@@ -81,7 +81,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
       returned_attachments: attachments(view, "returned", view.returned_attempt),
       budget_nano: view.budget_nano,
       spent_nano: view.spent_nano,
-      own_spend_nano: view.own_spend_nano,
       blocked: not is_nil(blocker),
       blocker_reason: blocker && blocker.reason,
       blocker_detail: blocker && blocker.detail

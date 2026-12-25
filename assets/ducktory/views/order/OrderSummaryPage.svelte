@@ -9,7 +9,7 @@
 
   interface Props {
     order: OrderSummaryProps
-    timeline: OrderTimelineProps | null
+    timeline: OrderTimelineProps
     outcome: OutcomeProps
     request: RequestProps
     item: WorkItemProps | null

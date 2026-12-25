@@ -42,7 +42,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
       assert slices.summary.submitted_by =~ "@"
       assert slices.outcome.status == :none
-      refute slices.gantt.shown?
     end
   end
 
@@ -57,9 +56,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
                slices.summary.phase
 
       assert %{total: 1, done: 0} = slices.summary.items
-
-      assert %DateTime{} = slices.gantt.now
-      assert slices.gantt.ended_at == nil
     end
 
     test "counts the Work Items done", ctx do
@@ -171,8 +167,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       assert %{now: []} = slices.summary.items
       assert %{status: :accepted, result: "All done.", attempt: 1} = slices.outcome
       assert %DateTime{} = slices.outcome.decided_at
-      assert slices.gantt.now == nil
-      assert %DateTime{} = slices.gantt.ended_at
     end
 
     test "cancelled: stops at Cancelled with its reason",
@@ -191,13 +185,12 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
                slices.summary.phase
 
       assert %{status: :cancelled, cancel_reason: "Not needed"} = slices.outcome
-      assert slices.gantt.now == nil
       assert %{now: []} = slices.summary.items
     end
   end
 
-  describe "the Gantt" do
-    test "marks a blocked Work Item and the details open for the selected one", ctx do
+  describe "a blocked Work Item" do
+    test "is counted, and its details open when it is selected", ctx do
       {order, worker} = started(ctx)
       child = child(worker, order.root_item_id)
       commit(worker(ctx, child.id), child.id)
@@ -207,20 +200,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       slices = Read.read(ctx.customer, order.id, child.id)
 
       assert slices.summary.phase.detail == "1 Work Item blocked"
-
-      assert %{blocked?: true, blocks: [%{from: %DateTime{}, to: nil}]} =
-               Enum.find(slices.gantt.work_items, &(&1.id == child.id))
-
-      assert slices.gantt.selected_id == child.id
-      assert slices.work_item
-    end
-
-    test "lists the root Work Item first", ctx do
-      {order, worker} = started(ctx)
-      child(worker, order.root_item_id)
-      slices = read(ctx, order)
-
-      assert [%{root?: true}, %{root?: false, title: "Check it"}] = slices.gantt.work_items
+      assert slices.work_item.id == child.id
     end
   end
 end

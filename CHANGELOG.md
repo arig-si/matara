@@ -25,6 +25,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Draw the Work Order page's Gantt from Timesheets (#480)
 - Name a Worker `worker:<work item id>` (#481)
 - Upgrading: existing Extensions are disabled; register one again with its `websocket_url` to use it (#449)
 - Leave websocket_url empty for Extensions registered before the upgrade (#456)

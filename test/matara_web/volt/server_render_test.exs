@@ -335,55 +335,24 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     start = DateTime.to_unix(~U[2026-12-02 10:00:00Z], :millisecond)
     minute = fn minutes -> start + minutes * 60_000 end
 
-    item = fn attrs ->
-      Map.merge(
-        %{
-          station: nil,
-          root: false,
-          blocked: false,
-          startedAt: start,
-          endedAt: nil,
-          pausedAt: nil,
-          blockedAt: nil,
-          inWork: nil,
-          working: [],
-          blocks: []
-        },
-        attrs
-      )
+    item = fn id, parent_id, title, station, turns ->
+      %{
+        id: id,
+        parentId: parent_id,
+        title: title,
+        station: station,
+        createdAt: start,
+        endedAt: nil,
+        turns: turns
+      }
     end
 
     timeline = %{
-      startedAt: start,
       now: minute.(65),
-      rootStates: [
-        %{state: "in_work", from: start, to: minute.(5)},
-        %{state: "paused", from: minute.(5), to: nil}
-      ],
       items: [
-        item.(%{
-          id: "root",
-          title: "Ship it",
-          station: "builder",
-          root: true,
-          pausedAt: minute.(5),
-          inWork: [%{from: start, to: minute.(5)}]
-        }),
-        item.(%{
-          id: "child",
-          title: "Check it",
-          station: "tester",
-          blocked: true,
-          blockedAt: minute.(2),
-          blocks: [%{from: minute.(2), to: minute.(5)}]
-        }),
-        item.(%{
-          id: "late",
-          title: "Retry it",
-          station: "tester",
-          inWork: [%{from: minute.(60), to: nil}],
-          working: [%{from: minute.(60), to: nil}]
-        })
+        item.("root", nil, "Ship it", "builder", [%{from: start, to: minute.(5)}]),
+        item.("child", "root", "Check it", "tester", []),
+        item.("late", "child", "Retry it", "tester", [%{from: minute.(60), to: nil}])
       ]
     }
 
@@ -482,8 +451,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     refute html =~ "drawer-backdrop"
     assert html =~ ~s(data-phx-link-state="replace")
     assert html =~ "builder"
-    assert html =~ "Check it, tester, Blocked"
-    assert html =~ "paused, out of budget"
+    assert html =~ "Check it, tester"
     assert html =~ "55 min"
     assert html =~ "Now 11:05"
   end
@@ -586,7 +554,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
 
     props = %{
       order: order,
-      timeline: nil,
+      timeline: %{now: nil, items: []},
       item: nil,
       dialog: nil,
       error: nil,

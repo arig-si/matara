@@ -8,6 +8,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
 
   alias Matara.CrossContext
   alias Matara.Money
+  alias Matara.Timesheets
   alias Matara.Work
   alias MataraWeb.Markdown
   alias MataraWeb.Moment
@@ -26,6 +27,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
     socket =
       assign(socket,
         work_order: nil,
+        timesheets: nil,
         item_id: nil,
         dialog: nil,
         error: nil,
@@ -40,7 +42,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
     work_order = Work.get_work_order!(socket.assigns.current_scope, id)
     socket = assign(socket, item_id: params["item"])
 
-    {:noreply, socket |> assign_read(work_order) |> follow()}
+    {:noreply, socket |> follow_timesheets(work_order) |> assign_read(work_order) |> follow()}
   end
 
   @impl true
@@ -89,6 +91,20 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
 
   @impl true
   def handle_info({:work_order_history, _order_id}, socket), do: {:noreply, refresh(socket)}
+
+  def handle_info({:updated, timesheet}, socket) do
+    %{timesheets: timesheets} = socket.assigns
+    held = timesheets[timesheet.work_item_id]
+
+    if held && held.version >= timesheet.version do
+      {:noreply, socket}
+    else
+      timesheets =
+        Map.put(timesheets, timesheet.work_item_id, Timesheets.preload(timesheet))
+
+      {:noreply, socket |> assign(timesheets: timesheets) |> assign_timeline()}
+    end
+  end
 
   def handle_info(:tick, socket), do: {:noreply, socket |> refresh() |> tick_later()}
 
@@ -153,7 +169,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
     scope = socket.assigns.current_scope
     source = Source.load(scope, work_order, socket.assigns.item_id)
     summary = Summary.build(source)
-    gantt = Gantt.build(source)
 
     socket =
       socket
@@ -161,13 +176,19 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
         work_order: work_order,
         summary: summary,
         order: props(summary, hd(source.events).at, work_order.id),
-        timeline: timeline(gantt),
+        station_names: source.station_names,
         item: item(WorkItem.build(source)),
         page_title: summary.title
       )
       |> assign(outcome: outcome(Outcome.build(source)), request: request(Request.build(source)))
+      |> assign_timeline()
 
     if actionable?(summary), do: socket, else: close_dialog(socket)
+  end
+
+  defp assign_timeline(socket) do
+    %{work_order: work_order, timesheets: timesheets, station_names: names} = socket.assigns
+    assign(socket, timeline: Gantt.build(work_order, timesheets, names))
   end
 
   defp refresh(socket) do
@@ -178,6 +199,18 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   defp close_dialog(socket), do: assign(socket, dialog: nil, error: nil)
 
   defp actionable?(summary), do: summary.actionable? and is_nil(summary.ended_at)
+
+  defp follow_timesheets(%{assigns: %{timesheets: nil}} = socket, work_order) do
+    scope = socket.assigns.current_scope
+    if connected?(socket), do: :ok = Timesheets.subscribe_timesheets(scope, work_order)
+    {:ok, timesheets} = Timesheets.list_timesheets(scope, work_order)
+
+    assign(socket,
+      timesheets: timesheets |> Timesheets.preload() |> Map.new(&{&1.work_item_id, &1})
+    )
+  end
+
+  defp follow_timesheets(socket, _work_order), do: socket
 
   defp follow(%{assigns: %{following?: true}} = socket), do: socket
 
@@ -316,48 +349,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   defp heading(%{kind: :answered, by: by}), do: "#{by || "Someone"} answered"
   defp heading(%{kind: :closed, by: by}), do: "#{by || "Someone"} closed the Ask unanswered"
   defp heading(%{kind: :send_back, by: by}), do: "#{by || "Someone"} sent it back"
-
-  defp timeline(%{shown?: false}), do: nil
-
-  defp timeline(gantt) do
-    %{
-      startedAt: unix_ms(gantt.started_at),
-      now: unix_ms(gantt.now),
-      rootStates: Enum.flat_map(gantt.work_items, &root_states/1),
-      items: Enum.map(gantt.work_items, &timeline_item/1)
-    }
-  end
-
-  defp root_states(%{root?: true, states: states}),
-    do: for(s <- states, do: Map.put(interval(s.from, s.to), :state, s.state))
-
-  defp root_states(_item), do: []
-
-  defp timeline_item(item) do
-    %{
-      id: item.id,
-      title: item.title,
-      station: item.station,
-      root: item.root?,
-      blocked: item.blocked?,
-      startedAt: unix_ms(item.started_at),
-      endedAt: unix_ms(item.ended_at),
-      pausedAt: unix_ms(item.paused_at),
-      blockedAt: unix_ms(item.blocked_at),
-      inWork: in_work(item.states),
-      working: for(w <- item.working, do: interval(w.from, w.to)),
-      blocks: for(b <- item.blocks, do: interval(b.from, b.to))
-    }
-  end
-
-  defp in_work([]), do: nil
-
-  defp in_work(states), do: for(%{state: "in_work"} = s <- states, do: interval(s.from, s.to))
-
-  defp interval(from, to), do: %{from: unix_ms(from), to: unix_ms(to)}
-
-  defp unix_ms(%DateTime{} = at), do: DateTime.to_unix(at, :millisecond)
-  defp unix_ms(_none), do: nil
 
   defp submission(summary) do
     [
