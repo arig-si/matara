@@ -96,7 +96,9 @@ Version 1 defines these methods:
 | [`workbench/prepare`](#workbenchprepare) | request, an Extension Hook | Matara |
 | [`workbench/exec`](#workbenchexec) | request | Extension |
 | [`file/write`](#filewrite) | request | Extension |
-| [`image/generate`](#imagegenerate) | request | Matara |
+| [`mediaModel/list`](#mediamodellist) | request | Matara |
+| [`mediaModel/get`](#mediamodelget) | request | Matara |
+| [`media/generate`](#mediagenerate) | request | Matara |
 | [`workbench/destroyed`](#workbenchdestroyed) | notification, an Extension Event | Matara |
 | [`timer/create`](#timercreate) | request | Extension |
 | [`timer/fired`](#timerfired) | request | Matara |
@@ -112,7 +114,7 @@ Version 1 defines these methods:
 | --- | --- |
 | Direction | Matara to Extension, first message on the connection |
 | Params | `protocolVersion`: integer; `extension.identifier`: string |
-| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui`, `routes` and `models` |
+| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui`, `routes` and `mediaModels` |
 | Errors | "Unsupported protocol version" |
 
 Matara sends `initialize` on every connection.
@@ -137,7 +139,7 @@ The Extension says what it wants in its answer:
 | `events` | The Extension Events this Extension wants to be told. May be empty or left out. |
 | `dependsOn` | Identifiers of Extensions whose answer to an Extension Hook must come before this one is called. May be empty or left out. |
 | `routes` | What Matara should know about some of the [Extension Routes](#extension-routes), see [Public routes](#public-routes). May be empty or left out. |
-| `models` | The [models](#models) this Extension offers to agents. May be empty or left out. |
+| `mediaModels` | `true` when this Extension offers [Media Models](#media-models) to agents. `false` when left out. |
 | `ui.settings` | The [path](#paths) from which Matara fetches the Extension's Settings card. There is no card when left out. |
 
 The Extension Hook Matara knows is [`workbench/prepare`](#workbenchprepare) and the Extension Event is [`workbench/destroyed`](#workbenchdestroyed).
@@ -155,24 +157,19 @@ Rules for `dependsOn`:
 - Extensions with no dependency between them are ordered by their identifiers.
 - A dependency that is not registered on the instance, one that is disabled, or one that closes a cycle, is a fault. Matara keeps the connection.
 
-#### Models
+#### Media Models
 
-A model makes something for agents. An Extension declares each one it offers in `initialize`:
+A Media Model makes images, videos or audio for agents, and each has an input of its own.
+While an Extension with `"mediaModels":true` is connected, every agent has three tools:
 
-```json
-"models":[
-  {"name":"grok-imagine-image-2.0","output":"image",
-   "parameters":{"aspectRatio":["1:1","16:9","9:16"],"resolution":["1K","2K"]}}]
-```
-
-| Field | Meaning |
+| Tool | What Matara asks the Extension |
 | --- | --- |
-| `name` | The name an agent asks for it by. |
-| `output` | What it makes: `image`. Matara ignores a model with another `output`. |
-| `parameters` | The values it takes for each option of [`image/generate`](#imagegenerate), each a list of strings. An option it does not take is left out. May be left out. |
+| `list_media_models` | [`mediaModel/list`](#mediamodellist), of every such Extension |
+| `get_media_model` | [`mediaModel/get`](#mediamodelget) |
+| `generate_media` | [`media/generate`](#mediagenerate) |
 
-While a connected Extension declares an image model, every agent has the tool `generate_image`, whose description lists the image models and their `parameters`.
-When an agent names no model, Matara takes the first.
+Agents name a model by the Extension's identifier and the model's name, such as `com.example.studio/kling-video/v3/pro`.
+The Extension is sent only the name.
 
 ### `workbench/prepare`
 
@@ -273,38 +270,86 @@ Rules:
 - The rules of [`workbench/exec`](#workbenchexec) for which Workbenches it is allowed hold here too.
 - "Transfer failed" carries a string in `data` that says why.
 
-### `image/generate`
+### `mediaModel/list`
 
 | | |
 | --- | --- |
 | Direction | Matara to Extension |
-| Params | `workbenchId`, `model`, `prompt`, `path`: string; `aspectRatio`, `resolution`: string, optional |
-| Result | `path`, `mediaType`: string; `warnings`: list of strings |
+| Params | `kind`: `image`, `video` or `audio`, optional |
+| Result | `models`: list of objects |
 | Errors | Any; its `message` is shown to the agent |
 
-An agent asks for an image.
-Matara sends it to the Extension that declared the [model](#models) and waits.
-The Extension makes the image, puts it into the Workbench with [`file/write`](#filewrite) and answers once it is there.
+The Extension names the models it offers that make this kind, the best first, or all of them when `kind` is left out:
 
 ```json
-{"jsonrpc":"2.0","id":41,"method":"image/generate","params":{
-  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
-  "model":"grok-imagine-image-2.0",
-  "prompt":"A cat asleep on a windowsill",
-  "aspectRatio":"16:9",
-  "resolution":"1K",
-  "path":"images/cat"}}
-{"jsonrpc":"2.0","id":41,"result":{
-  "path":"images/cat.png","mediaType":"image/png","warnings":[]}}
+{"jsonrpc":"2.0","id":41,"method":"mediaModel/list","params":{"kind":"video"}}
+{"jsonrpc":"2.0","id":41,"result":{"models":[
+  {"name":"kling-video/v3/pro","kind":"video",
+   "description":"Video from a start picture, with several shots and sound."}]}}
+```
+
+Each model has a `name`, the `kind` it makes and a `description` of what it is for.
+
+Matara waits up to 30 seconds.
+
+### `mediaModel/get`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `model`: string |
+| Result | `inputSchema`: object; `returns`: string |
+| Errors | Any; its `message` is shown to the agent |
+
+```json
+{"jsonrpc":"2.0","id":42,"method":"mediaModel/get","params":{"model":"kling-video/v3/pro"}}
+{"jsonrpc":"2.0","id":42,"result":{
+  "inputSchema":{
+    "type":"object",
+    "required":["start_image_url"],
+    "additionalProperties":false,
+    "properties":{
+      "start_image_url":{"type":"string"},
+      "prompt":{"type":"string"},
+      "generate_audio":{"type":"boolean"}}},
+  "returns":"One MP4 file."}}
 ```
 
 | Field | Meaning |
 | --- | --- |
-| `aspectRatio`, `resolution` | What the agent asked for, passed on as written. It may be a value the model did not declare. Left out when the agent did not ask. |
-| `path` in the params | Where the image goes, without a file extension. |
-| `path` in the result | Where the image is: the requested path with the file extension of the image's format. |
-| `mediaType` | The image's media type. |
-| `warnings` | The options the model ignored. |
+| `inputSchema` | The [JSON Schema](https://json-schema.org) of the model's input, the provider's own where it publishes one. With `"additionalProperties":false`, an agent that misspells a name is told so. |
+| `returns` | What the model gives back. |
+
+Matara waits up to 30 seconds.
+
+### `media/generate`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `workbenchId`, `model`, `folder`: string; `input`: object |
+| Result | `files`: list of objects; `data`: object |
+| Errors | Any; its `message` is shown to the agent |
+
+The Extension runs the model, puts the files into the Workbench with [`file/write`](#filewrite) and answers once they are there:
+
+```json
+{"jsonrpc":"2.0","id":43,"method":"media/generate","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "model":"kling-video/v3/pro",
+  "input":{"start_image_url":"https://example.com/hero.png","generate_audio":true},
+  "folder":"generated/7k2m"}}
+{"jsonrpc":"2.0","id":43,"result":{
+  "files":[{"path":"generated/7k2m/video.mp4","mediaType":"video/mp4"}],
+  "data":{"seed":42}}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `input` | The input as the agent wrote it. Matara does not check it against the model's `inputSchema`. |
+| `folder` | The folder in the Workbench the files go in. |
+| `files` | The `path` and `mediaType` of each file. |
+| `data` | What else the provider said that is worth keeping, such as an id the agent uses in a later `input`. May be empty. |
 
 Matara waits up to 10 minutes.
 
