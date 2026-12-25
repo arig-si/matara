@@ -19,7 +19,7 @@
 ## Relationships
 
 - **Execution → Timesheets**: Execution tells Timesheets when a *Turn* or a wait for a *Workbench* starts and ends, and keeps none of it
-- **Work → Planning**: Planning asks Work who the *Worker* of a *Work Item* is and which state it is in, and a *Work Item* with a planned or started *Work Part* cannot be returned
+- **Work → Planning**: Planning asks Work who the *Worker* and the *Customer* of a *Work Item* are and which state it is in, and a *Work Item* with a planned or started *Work Part* cannot be returned
 - **Work → Runtime**: the Runtime closes the *Approval Requests* of a *Work Item* that ended
 
 [`.reach.exs`](./.reach.exs) defines the architecture's layers and which may depend on which; `mix matara.arch.check` enforces it.

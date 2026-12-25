@@ -13,7 +13,9 @@ defmodule Matara.Planning.WorkPlan do
   schema "planning_work_plans" do
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
+    field :parent_work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
     field :lock_version, :integer, default: 1
+    belongs_to :contributes_to_work_part, WorkPart
     has_many :parts, WorkPart, preload_order: [asc: :position]
 
     timestamps(type: :utc_datetime)
@@ -36,6 +38,13 @@ defmodule Matara.Planning.WorkPlan do
     |> put_order()
   end
 
+  def fetch_work_part(work_plan, key) do
+    case Enum.find(work_plan.parts, &(&1.key == key)) do
+      nil -> {:error, {:rule, unknown_key(key, Enum.map(work_plan.parts, & &1.key))}}
+      work_part -> {:ok, work_part}
+    end
+  end
+
   def check_all_work_parts_ended(work_plan) do
     case for part <- work_plan.parts, not WorkPart.ended?(part), do: part.key do
       [] ->
@@ -47,6 +56,24 @@ defmodule Matara.Planning.WorkPlan do
           "These Work Parts are not done or cancelled: #{Enum.join(keys, ", ")}. " <>
             "Update them with upsert_work_plan, then call return_result again."}}
     end
+  end
+
+  defp unknown_key(key, keys),
+    do: "Your Work Plan has no Work Part with key #{key}. " <> use_instead(keys)
+
+  defp use_instead([]),
+    do: "It has no Work Parts. Add one with upsert_work_plan first, or leave work_part out."
+
+  defp use_instead(keys),
+    do:
+      "It has #{to_sentence(keys)}. Use one of them, add a new one with upsert_work_plan first, " <>
+        "or leave work_part out."
+
+  defp to_sentence([key]), do: key
+
+  defp to_sentence(keys) do
+    {others, [last]} = Enum.split(keys, -1)
+    "#{Enum.join(others, ", ")} and #{last}"
   end
 
   defp put_ids(%{"parts" => given} = attrs, parts) when is_list(given) do

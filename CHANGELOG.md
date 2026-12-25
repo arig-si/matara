@@ -35,6 +35,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Let a Work Item mark a Work Part and its Customer read its Work Plan (#482)
 - Let a Worker keep a Work Plan for its Work Item (#477)
 - Show Extension settings cards on a new Settings page (#469)
 - Reach an Extension's HTTP routes through Matara (#467)

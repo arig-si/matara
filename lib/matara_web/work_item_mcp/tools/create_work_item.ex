@@ -6,8 +6,8 @@ defmodule MataraWeb.WorkItemMcp.Tools.CreateWorkItem do
   import MataraWeb.OpenApiRender, only: [render: 2]
   import MataraWeb.WorkItemMcp.ToolResponse, only: [reply: 2]
 
+  alias Matara.CrossContext
   alias Matara.OpenApiSchema.WorkItemResponse
-  alias Matara.Work
   alias MataraWeb.WorkItemMcp.Arguments
 
   schema do
@@ -34,6 +34,10 @@ defmodule MataraWeb.WorkItemMcp.Tools.CreateWorkItem do
       description:
         "Positive budget in nanodollars (1 USD is 1 billion), taken from your own budget."
 
+    field :work_part, :string,
+      description:
+        "Key of the Work Part in your Work Plan that this Work Item contributes to. Leave it out if it contributes to none."
+
     embeds_many :attachments,
       description:
         "Up to 100 attachments in supplied order, each with a label and either file_sha256 or url." do
@@ -54,14 +58,9 @@ defmodule MataraWeb.WorkItemMcp.Tools.CreateWorkItem do
   @impl true
   def execute(params, frame) do
     reply(frame, fn scope ->
-      id = to_string(Work.new_work_item_id())
-      attrs = params |> Arguments.to_attrs() |> Map.put("id", id)
+      attrs = Arguments.to_attrs(params)
 
-      with {:ok, work_order, version} <-
-             Work.create_child_work_item(scope, scope.subject_id, attrs),
-           :ok <- Work.await_work_items(work_order.id, version),
-           :ok <- Work.await_attachments(work_order.id, version),
-           {:ok, child} <- Work.acted_work_item(id),
+      with {:ok, child} <- CrossContext.create_child_work_item(scope, scope.subject_id, attrs),
            do: {:ok, render(child, WorkItemResponse)}
     end)
   end
