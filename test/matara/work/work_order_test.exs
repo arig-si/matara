@@ -1144,6 +1144,36 @@ defmodule Matara.Work.WorkOrderTest do
     end
   end
 
+  describe "clear_blocker/2" do
+    test "succeeds and records nothing for a cleared Blocker", %{work_order: order, root: root} do
+      blocker_id = Ids.new_blocker_id()
+      at = DateTime.utc_now()
+
+      raised = %{
+        blocker_id: blocker_id,
+        work_item_id: root,
+        reason: "needs_access",
+        detail: nil,
+        raised_by: "packer",
+        raised_at: at
+      }
+
+      clear = %{
+        blocker_id: blocker_id,
+        work_item_id: root,
+        reason: nil,
+        cleared_by_user_id: nil,
+        cleared_by: "packer",
+        cleared_at: at
+      }
+
+      {:ok, events} = WorkOrder.raise_blocker(order, raised)
+      order = act!(rebuild(order, events), :clear_blocker, clear)
+
+      assert {:ok, [], ^order} = act(order, :clear_blocker, clear)
+    end
+  end
+
   describe "report_spend/2" do
     setup :budget_tree
 
