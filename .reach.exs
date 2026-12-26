@@ -436,7 +436,8 @@
         :workbench_providers_app,
         :revisions_app,
         :work_app,
-        :planning_app
+        :planning_app,
+        :execution_app
       ],
       web: [
         :shared_domain,

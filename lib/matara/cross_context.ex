@@ -3,6 +3,7 @@ defmodule Matara.CrossContext do
   alias Matara.Access
   alias Matara.Access.Scope
   alias Matara.Accounts
+  alias Matara.Execution
   alias Matara.Floors
   alias Matara.Floors.Floor
   alias Matara.Input
@@ -219,8 +220,8 @@ defmodule Matara.CrossContext do
          do: token_scope(token)
   end
 
-  defp token_scope(%{principal: %{kind: "worker"} = principal, id: id}),
-    do: {:ok, %{Access.worker_scope(principal) | token_id: id}}
+  defp token_scope(%{principal: %{kind: "worker"}} = token),
+    do: Execution.authenticate_token(token)
 
   defp token_scope(token), do: Accounts.authenticate_token(token)
 

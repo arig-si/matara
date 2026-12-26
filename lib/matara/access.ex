@@ -5,7 +5,6 @@ defmodule Matara.Access do
   alias Matara.Access.Tokens
 
   defdelegate system_scope, to: Scope, as: :system
-  defdelegate worker_scope(principal), to: Scope, as: :worker
   defdelegate create_token(attrs), to: Tokens
   defdelegate revoke_token(token), to: Tokens
   defdelegate access_tokens(scope), to: Tokens

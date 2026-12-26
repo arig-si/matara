@@ -2,13 +2,21 @@ defmodule Matara.Execution do
   @moduledoc "Places Work Items on Workbenches and drives their agents."
   @behaviour Bodyguard.Policy
 
+  alias Matara.Access.AccessToken
+  alias Matara.Access.Principal
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.Media
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.Workbenches
+  alias Matara.Execution.WorkerScope
   alias Matara.Execution.WorkItemEvents
 
   defdelegate authorize(action, scope, params), to: Matara.Execution.Policy
+
+  def authenticate_token(%AccessToken{
+        id: token_id,
+        principal: %Principal{kind: "worker", id: work_item_id}
+      }), do: {:ok, %{WorkerScope.scope(work_item_id) | token_id: token_id}}
 
   def list_workbenches(scope) do
     with :ok <- Bodyguard.permit(__MODULE__, :read_workbenches, scope),
