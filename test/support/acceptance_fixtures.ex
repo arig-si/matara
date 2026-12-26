@@ -24,9 +24,9 @@ defmodule Matara.AcceptanceFixtures do
     {owner, user_token(owner).token}
   end
 
-  def user_token(user) do
+  def user_token(user, attrs \\ []) do
     principal = UserPrincipal.to_principal(%UserPrincipal{user_id: user.id})
-    {:ok, token} = Tokens.create(%AccessToken{principal: principal})
+    {:ok, token} = Tokens.create(struct!(%AccessToken{principal: principal}, attrs))
     %{id: token.id, token: token.token}
   end
 

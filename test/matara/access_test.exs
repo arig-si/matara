@@ -1,7 +1,7 @@
 defmodule Matara.AccessTest do
   use Matara.DataCase, async: true
 
-  import Matara.AcceptanceFixtures, only: [user: 1, user_token: 1]
+  import Matara.AcceptanceFixtures, only: [user: 1, user_token: 1, user_token: 2]
 
   alias Matara.Access
   alias Matara.Access.AccessToken
@@ -38,8 +38,7 @@ defmodule Matara.AccessTest do
     setup do
       viewer = user(:viewer)
       %{id: current} = user_token(viewer)
-      %{id: revoked} = user_token(viewer)
-      :ok = Tokens.revoke(revoked)
+      %{id: revoked} = user_token(viewer, revoked_at: DateTime.utc_now())
 
       %{viewer: viewer, current: current, revoked: revoked}
     end
