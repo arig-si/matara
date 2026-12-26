@@ -5,10 +5,10 @@ defmodule Matara.IdentitiesTest do
   import Matara.AccountsFixtures
   import Matara.CrossContext, only: [authenticate_token: 1]
 
+  alias Matara.Access
   alias Matara.Access.AccessToken
   alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.Access.Tokens
   alias Matara.Accounts
   alias Matara.CrossContext
 
@@ -75,17 +75,17 @@ defmodule Matara.IdentitiesTest do
 
   test "a token whose principal kind has no owner does not authenticate" do
     principal = %Principal{kind: "robot", id: "r2"}
-    {:ok, %{id: id, token: raw}} = Tokens.create(%AccessToken{principal: principal})
+    {:ok, %{id: id, token: raw}} = Access.create_token(%{principal: principal})
 
     assert {:error, :not_user_principal} = authenticate_token(raw)
-    assert_raise CaseClauseError, fn -> CrossContext.revoke_token(admin_scope(), id) end
+    assert {:error, :unsupported_principal} = CrossContext.revoke_token(admin_scope(), id)
 
     assert {:error, :not_user_principal} =
              CrossContext.refresh_scope(%Scope{kind: :user, token_id: id})
   end
 
   test "a token needs a principal" do
-    assert {:error, changeset} = Tokens.create(%AccessToken{})
+    assert {:error, changeset} = Access.create_token(%{})
     assert %{principal: ["can't be blank"]} = errors_on(changeset)
   end
 

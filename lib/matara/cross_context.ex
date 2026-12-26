@@ -238,6 +238,9 @@ defmodule Matara.CrossContext do
 
         "user" ->
           Accounts.delete_access_token(scope, token)
+
+        _ ->
+          {:error, :unsupported_principal}
       end
     end
   end

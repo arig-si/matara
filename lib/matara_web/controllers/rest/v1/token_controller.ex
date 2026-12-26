@@ -5,6 +5,7 @@ defmodule MataraWeb.Rest.V1.TokenController do
   alias Matara.CrossContext
   alias Matara.OpenApiSchema.IssuedTokenResponse
   alias Matara.OpenApiSchema.TokenResponse
+  alias MataraWeb.Rest.Errors
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
 
@@ -20,7 +21,13 @@ defmodule MataraWeb.Rest.V1.TokenController do
   end
 
   def delete(conn, scope, %{id: id}) do
-    respond(conn, CrossContext.revoke_token(scope, id), :ok, TokenResponse)
+    case CrossContext.revoke_token(scope, id) do
+      {:error, :unsupported_principal} ->
+        Errors.invalid(conn, %{id: ["names a token that cannot be revoked here"]})
+
+      result ->
+        respond(conn, result, :ok, TokenResponse)
+    end
   end
 
   def open_api_operation(:create) do

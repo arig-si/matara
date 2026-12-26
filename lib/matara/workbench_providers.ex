@@ -177,14 +177,14 @@ defmodule Matara.WorkbenchProviders do
     with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope),
          {:ok, %{name: name}} <- Input.parse_input(attrs, name: {:nonempty_string, 200}) do
       with {:ok, token} <-
-             Tokens.create(%AccessToken{principal: principal(workbench_provider), name: name}),
+             Access.create_token(%{principal: principal(workbench_provider), name: name}),
            do: {:ok, WorkbenchProviderToken.from_access_token(token)}
     end
   end
 
   def delete_workbench_provider_token(scope, %AccessToken{} = token) do
     with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope),
-         :ok <- Tokens.revoke(token.id) do
+         :ok <- Access.revoke_token(token) do
       Tokens.notify_revoked(token.id)
       {:ok, token}
     end

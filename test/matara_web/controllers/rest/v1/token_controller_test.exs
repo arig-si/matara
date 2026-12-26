@@ -5,6 +5,8 @@ defmodule MataraWeb.Rest.V1.TokenControllerTest do
   import Matara.WorkbenchProvidersFixtures
   import OpenApiSpex.TestAssertions
 
+  alias Matara.Access
+  alias Matara.Access.Principal
   alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.WorkbenchProviders
@@ -82,6 +84,13 @@ defmodule MataraWeb.Rest.V1.TokenControllerTest do
 
       conn = delete(conn, ~p"/rest/v1/tokens/#{id}")
       assert json_response(conn, 404)
+    end
+
+    test "renders errors for an unsupported principal", %{conn: conn} do
+      {:ok, %{id: id}} = Access.create_token(%{principal: %Principal{kind: "robot", id: "r2"}})
+
+      conn = delete(conn, ~p"/rest/v1/tokens/#{id}")
+      assert %{"id" => [_]} = json_response(conn, 422)["errors"]
     end
   end
 
