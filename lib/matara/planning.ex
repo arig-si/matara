@@ -1,5 +1,6 @@
 defmodule Matara.Planning do
   @moduledoc false
+
   @behaviour Bodyguard.Policy
 
   import Ecto.Query
@@ -10,28 +11,11 @@ defmodule Matara.Planning do
   alias Matara.Planning.WorkPart
   alias Matara.Planning.WorkPlan
   alias Matara.Repo
-  alias Matara.Work
   alias Matara.Work.Views.WorkOrder
 
+  defdelegate authorize(action, scope, params), to: Matara.Planning.Policy
+
   @upsert_states ~w(in_handoff pushed_back in_work)
-
-  @impl true
-  def authorize(:create_work_plan, scope, work_item) do
-    Work.customer?(work_item, scope) ||
-      forbidden("Only the Customer of Work Item #{work_item.id} can create its Work Plan.")
-  end
-
-  def authorize(:upsert_work_plan, scope, work_item) do
-    Work.worker?(work_item, scope) ||
-      forbidden("Only the Worker of Work Item #{work_item.id} can change its Work Plan.")
-  end
-
-  def authorize(:subscribe_work_plans, %Scope{kind: :user}, _work_order), do: true
-
-  def authorize(:subscribe_work_plans, _scope, work_order),
-    do: forbidden("Only a user can subscribe to the Work Plans of Work Order #{work_order.id}.")
-
-  def authorize(_action, _scope, _params), do: false
 
   def get_work_plan(%Scope{} = scope, work_item),
     do:
@@ -136,8 +120,6 @@ defmodule Matara.Planning do
       work_plan -> WorkPlan.check_all_work_parts_ended(work_plan)
     end
   end
-
-  defp forbidden(message), do: {:error, {:forbidden, message}}
 
   defp readable_by(query, %Scope{kind: :user}), do: query
 
