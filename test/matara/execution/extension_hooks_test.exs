@@ -159,15 +159,17 @@ defmodule Matara.Execution.ExtensionHooksTest do
            } = first["params"]
 
     refute_receive {:from_matara, ^alpha, %{"method" => "workbench/prepare"}}, 100
-    refute_received {:from_matara, "workbench/exec", _}
+    refute_received {:from_matara, "workbench/exec", %{"stdin" => "true\n"}}
     succeed(beta, first)
 
     second = prepare_of(alpha, wb)
     assert second["params"]["configuration"] == %{}
-    refute_receive {:from_matara, "workbench/exec", _}, 50
+    refute_receive {:from_matara, "workbench/exec", %{"stdin" => "true\n"}}, 50
     succeed(alpha, second)
 
-    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^wb}}, 3_000
+    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^wb, "stdin" => "true\n"}},
+                   3_000
+
     assert_receive {:from_matara, "agent/start", _}, 3_000
   end
 
@@ -202,7 +204,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
     assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
     assert_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     refute_received {:from_matara, ^beta, %{"method" => "workbench/prepare"}}
-    refute_received {:from_matara, "workbench/exec", _}
+    refute_received {:from_matara, "workbench/exec", %{"stdin" => "true\n"}}
 
     detail = "Setup failed at Extension #{@alpha}: no token"
     assert [%{detail: ^detail}] = blockers(id)
@@ -248,10 +250,22 @@ defmodule Matara.Execution.ExtensionHooksTest do
     beta = extension(@beta, %{"hooks" => []})
 
     %{id: id, wb: wb} =
-      place(healthy(ctx, 2), [setup: "true\n"], script: %{"workbench/exec" => :no_answer})
+      place(healthy(ctx, 2), [setup: "true\n"],
+        script: %{
+          "workbench/exec" => fn
+            %{"stdin" => "true\n"} ->
+              :no_answer
+
+            _git ->
+              {:ok, %{"exitCode" => 0, "stdout" => "", "stderr" => "", "truncated" => false}}
+          end
+        }
+      )
 
     succeed(alpha, prepare_of(alpha, wb))
-    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^wb}}, 3_000
+
+    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^wb, "stdin" => "true\n"}},
+                   3_000
 
     ScriptedExtension.disconnect(beta)
 
@@ -373,7 +387,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
 
     assert [%{detail: ^detail}] = blockers(id)
     assert_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
-    refute_received {:from_matara, "workbench/exec", _}
+    refute_received {:from_matara, "workbench/exec", %{"stdin" => "true\n"}}
     refute_received {:from_matara, ^alpha, %{"method" => "workbench/prepare"}}
   end
 

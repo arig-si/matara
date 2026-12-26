@@ -7,6 +7,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     only: [offer: 3, workbench: 4]
 
   alias Matara.Access.Scope
+  alias Matara.CrossContext
   alias Matara.Execution
   alias Matara.Execution.AcpLinks
   alias Matara.Execution.Dispatcher
@@ -27,6 +28,13 @@ defmodule Matara.Execution.WorkbenchesTest do
     ScriptedWorkbenchProvider.script(pid, "workbench/create", {:ok, %{}})
     ScriptedWorkbenchProvider.script(pid, "workbench/destroy", {:ok, %{}})
     ScriptedWorkbenchProvider.script(pid, "agent/start", {:ok, %{}})
+
+    ScriptedWorkbenchProvider.script(
+      pid,
+      "workbench/exec",
+      {:ok, %{"exitCode" => 0, "stdout" => "", "stderr" => "", "truncated" => false}}
+    )
+
     ScriptedWorkbenchProvider.script(pid, "agent/attach", {:ok, %{"lastReceived" => 0}})
     assert_receive {:workbench_provider, _, {:offers, _}}
     pid
@@ -96,6 +104,24 @@ defmodule Matara.Execution.WorkbenchesTest do
     assert_receive {:from_matara, "workbench/destroy", _}, 2_000
     assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
     assert [%{reason: "workbench_failed"}] = open_blockers(id)
+  end
+
+  test "a Workbench gets a token of its Worker, revoked when it is destroyed", ctx do
+    id = work_item(ctx.provider)
+    pid = connect(ctx, [offer("a", %{}, 1)])
+    Execution.ensure_work_item(id, ctx.options)
+
+    assert_receive {:from_matara, "workbench/create",
+                    %{"workbenchId" => wb, "accessToken" => token}}
+
+    assert {:ok, %Scope{kind: :worker, subject_id: ^id}} = CrossContext.authenticate_token(token)
+
+    ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
+      "workbench" => workbench(wb, "a", "failed", "r")
+    })
+
+    assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 3_000
+    assert {:error, _reason} = CrossContext.authenticate_token(token)
   end
 
   test "an agent that cannot be started destroys the Workbench and raises a Blocker", ctx do

@@ -411,6 +411,7 @@
         :infrastructure,
         :event_store,
         :access_domain,
+        :access_app,
         :floors_app,
         :revisions_domain,
         :revisions_app,

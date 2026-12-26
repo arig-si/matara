@@ -14,6 +14,7 @@ defmodule Matara.Execution.Workbench do
     field :state, Ecto.Enum, values: [:creating, :ready, :failed]
     field :reference, :string
     field :message, :string
+    field :access_token_id, Ecto.UUID
     field :setup_started_at, :utc_datetime_usec
 
     timestamps(type: :utc_datetime_usec)

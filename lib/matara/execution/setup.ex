@@ -2,6 +2,7 @@ defmodule Matara.Execution.Setup do
   @moduledoc "The steps of Setup, what happens to a new Workbench before its agent starts."
 
   alias JSONRPC.Error
+  alias Matara.Execution.TreeConfig
   alias Matara.Extensions
   alias Matara.Floors
   alias Matara.Revisions
@@ -11,6 +12,13 @@ defmodule Matara.Execution.Setup do
   @hook "workbench/prepare"
   @hook_timeout_ms to_timeout(hour: 1)
   @script_timeout_ms to_timeout(hour: 1)
+  @git_timeout_ms to_timeout(minute: 1)
+  @git_script """
+  set -eu
+  command -v git >/dev/null || exit 0
+  git config --global "url.$MATARA_URL/.insteadOf" "$PUBLIC_URL/"
+  git config --global "http.$MATARA_URL/.extraHeader" "Authorization: Bearer $MATARA_TOKEN"
+  """
 
   defmodule Step do
     @moduledoc false
@@ -18,8 +26,8 @@ defmodule Matara.Execution.Setup do
     defstruct [:name, :action, :task]
   end
 
-  def steps(workbench, connection_manager) do
-    with {:ok, extensions} <- Extensions.healthy_connected(connection_manager),
+  def steps(workbench, %TreeConfig{} = options) do
+    with {:ok, extensions} <- Extensions.healthy_connected(options.extensions),
          {:ok, context} <- context(workbench),
          :ok <- declared_are_registered(context.station, extensions) do
       hooks =
@@ -27,7 +35,7 @@ defmodule Matara.Execution.Setup do
           extension_hook(identifier, context)
         end
 
-      {:ok, hooks ++ station_script(context)}
+      {:ok, [git(options.endpoint.url()) | hooks] ++ station_script(context)}
     end
   end
 
@@ -69,6 +77,17 @@ defmodule Matara.Execution.Setup do
     else
       _unreadable -> {:error, :not_found}
     end
+  end
+
+  def git(public_url) do
+    command = %Command{
+      command: ["sh", "-s"],
+      stdin: @git_script,
+      env: %{"PUBLIC_URL" => public_url},
+      timeout_ms: @git_timeout_ms
+    }
+
+    %Step{name: "the configuration of git", action: {:exec, command}}
   end
 
   defp extension_hook(identifier, %{station: station} = context) do
