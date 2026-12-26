@@ -1,5 +1,6 @@
 defmodule Matara.Planning do
   @moduledoc false
+  @behaviour Bodyguard.Policy
 
   import Ecto.Query
 
@@ -13,6 +14,24 @@ defmodule Matara.Planning do
   alias Matara.Work.Views.WorkOrder
 
   @upsert_states ~w(in_handoff pushed_back in_work)
+
+  @impl true
+  def authorize(:create_work_plan, scope, work_item) do
+    Work.customer?(work_item, scope) ||
+      forbidden("Only the Customer of Work Item #{work_item.id} can create its Work Plan.")
+  end
+
+  def authorize(:upsert_work_plan, scope, work_item) do
+    Work.worker?(work_item, scope) ||
+      forbidden("Only the Worker of Work Item #{work_item.id} can change its Work Plan.")
+  end
+
+  def authorize(:subscribe_work_plans, %Scope{kind: :user}, _work_order), do: true
+
+  def authorize(:subscribe_work_plans, _scope, work_order),
+    do: forbidden("Only a user can subscribe to the Work Plans of Work Order #{work_order.id}.")
+
+  def authorize(_action, _scope, _params), do: false
 
   def get_work_plan(%Scope{} = scope, work_item),
     do:
@@ -35,7 +54,8 @@ defmodule Matara.Planning do
       |> Repo.all()
 
   def subscribe_work_plans(%Scope{} = scope, %WorkOrder{} = work_order) do
-    with :ok <- authorize_subscriber(scope, work_order), do: Events.subscribe(work_order)
+    with :ok <- Bodyguard.permit(__MODULE__, :subscribe_work_plans, scope, work_order),
+         do: Events.subscribe(work_order)
   end
 
   def preload(work_plans), do: Repo.preload(work_plans, :parts)
@@ -51,7 +71,7 @@ defmodule Matara.Planning do
     work_plan = %{new_work_plan(work_item) | contributes_to_work_part_id: part_id}
     relink = [contributes_to_work_part_id: part_id, updated_at: DateTime.utc_now(:second)]
 
-    with :ok <- authorize_customer(scope, work_item),
+    with :ok <- Bodyguard.permit(__MODULE__, :create_work_plan, scope, work_item),
          {:ok, work_plan} <-
            Repo.insert(work_plan,
              on_conflict: [set: relink, inc: [lock_version: 1]],
@@ -64,7 +84,7 @@ defmodule Matara.Planning do
   end
 
   def upsert_work_plan(%Scope{} = scope, work_item, attrs) do
-    with :ok <- authorize(scope, work_item),
+    with :ok <- Bodyguard.permit(__MODULE__, :upsert_work_plan, scope, work_item),
          :ok <- check_state(work_item),
          work_plan = get_work_plan(scope, work_item) || new_work_plan(work_item),
          changeset = WorkPlan.changeset(work_plan, attrs, DateTime.utc_now(:second)),
@@ -117,28 +137,7 @@ defmodule Matara.Planning do
     end
   end
 
-  defp authorize(scope, work_item) do
-    if Work.worker?(work_item, scope),
-      do: :ok,
-      else:
-        {:error,
-         {:forbidden, "Only the Worker of Work Item #{work_item.id} can change its Work Plan."}}
-  end
-
-  defp authorize_customer(scope, work_item) do
-    if Work.customer?(work_item, scope),
-      do: :ok,
-      else:
-        {:error,
-         {:forbidden, "Only the Customer of Work Item #{work_item.id} can create its Work Plan."}}
-  end
-
-  defp authorize_subscriber(%Scope{kind: :user}, _work_order), do: :ok
-
-  defp authorize_subscriber(%Scope{}, work_order),
-    do:
-      {:error,
-       {:forbidden, "Only a user can subscribe to the Work Plans of Work Order #{work_order.id}."}}
+  defp forbidden(message), do: {:error, {:forbidden, message}}
 
   defp readable_by(query, %Scope{kind: :user}), do: query
 
