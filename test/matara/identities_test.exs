@@ -78,9 +78,7 @@ defmodule Matara.IdentitiesTest do
     {:ok, %{id: id, token: raw}} = Access.create_token(principal)
 
     assert {:error, :not_user_principal} = authenticate_token(raw)
-
-    assert {:error, changeset} = CrossContext.revoke_token(admin_scope(), id)
-    assert %{id: ["names a token that cannot be revoked here"]} = errors_on(changeset)
+    assert {:error, :unsupported_principal} = CrossContext.revoke_token(admin_scope(), id)
 
     assert {:error, :not_user_principal} =
              CrossContext.refresh_scope(%Scope{kind: :user, token_id: id})

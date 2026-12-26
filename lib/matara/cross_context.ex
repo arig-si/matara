@@ -240,7 +240,7 @@ defmodule Matara.CrossContext do
           Accounts.delete_access_token(scope, token)
 
         _ ->
-          Input.invalid_input(:id, "names a token that cannot be revoked here")
+          {:error, :unsupported_principal}
       end
     end
   end
