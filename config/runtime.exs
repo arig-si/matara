@@ -23,6 +23,20 @@ if System.get_env("PHX_SERVER") do
 end
 
 port = String.to_integer(System.get_env("PORT", "4000"))
+default_scheme = if config_env() == :prod, do: "https", else: "http"
+
+scheme =
+  case System.get_env("PHX_SCHEME", default_scheme) do
+    scheme when scheme in ["http", "https"] -> scheme
+    _ -> raise "PHX_SCHEME must be http or https"
+  end
+
+public_port =
+  case System.get_env("PHX_PUBLIC_PORT") do
+    value when value in [nil, ""] -> if scheme == "https", do: 443, else: port
+    value -> String.to_integer(value)
+  end
+
 config :matara, MataraWeb.Endpoint, http: [port: port]
 
 if endpoint = System.get_env("MATARA_STORAGE_ENDPOINT") do
@@ -69,7 +83,8 @@ if config_env() == :dev do
       ]
     ]
 
-  config :matara, MataraWeb.Endpoint, url: [host: System.get_env("PHX_HOST", "localhost")]
+  config :matara, MataraWeb.Endpoint,
+    url: [host: System.get_env("PHX_HOST", "localhost"), port: public_port, scheme: scheme]
 end
 
 if config_env() == :prod do
@@ -115,18 +130,6 @@ if config_env() == :prod do
     end
 
   host = System.get_env("PHX_HOST", "example.com")
-
-  scheme =
-    case System.get_env("PHX_SCHEME", "https") do
-      scheme when scheme in ["http", "https"] -> scheme
-      _ -> raise "PHX_SCHEME must be http or https"
-    end
-
-  public_port =
-    case System.get_env("PHX_PUBLIC_PORT") do
-      value when value in [nil, ""] -> if scheme == "https", do: 443, else: port
-      value -> String.to_integer(value)
-    end
 
   check_origin =
     if host in ["localhost", "127.0.0.1"] do
