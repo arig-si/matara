@@ -87,7 +87,7 @@ defmodule MataraWeb.Rest.V1.TokenControllerTest do
     end
 
     test "renders errors for an unsupported principal", %{conn: conn} do
-      {:ok, %{id: id}} = Access.create_token(%Principal{kind: "robot", id: "r2"})
+      {:ok, %{id: id}} = Access.create_token(%{principal: %Principal{kind: "robot", id: "r2"}})
 
       conn = delete(conn, ~p"/rest/v1/tokens/#{id}")
       assert %{"id" => [_]} = json_response(conn, 422)["errors"]

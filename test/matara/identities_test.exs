@@ -75,7 +75,7 @@ defmodule Matara.IdentitiesTest do
 
   test "a token whose principal kind has no owner does not authenticate" do
     principal = %Principal{kind: "robot", id: "r2"}
-    {:ok, %{id: id, token: raw}} = Access.create_token(principal)
+    {:ok, %{id: id, token: raw}} = Access.create_token(%{principal: principal})
 
     assert {:error, :not_user_principal} = authenticate_token(raw)
     assert {:error, :unsupported_principal} = CrossContext.revoke_token(admin_scope(), id)
@@ -85,7 +85,7 @@ defmodule Matara.IdentitiesTest do
   end
 
   test "a token needs a principal" do
-    assert {:error, changeset} = Access.create_token(nil)
+    assert {:error, changeset} = Access.create_token(%{})
     assert %{principal: ["can't be blank"]} = errors_on(changeset)
   end
 

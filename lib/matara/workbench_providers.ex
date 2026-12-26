@@ -177,7 +177,7 @@ defmodule Matara.WorkbenchProviders do
     with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope),
          {:ok, %{name: name}} <- Input.parse_input(attrs, name: {:nonempty_string, 200}) do
       with {:ok, token} <-
-             Access.create_token(principal(workbench_provider), name: name),
+             Access.create_token(%{principal: principal(workbench_provider), name: name}),
            do: {:ok, WorkbenchProviderToken.from_access_token(token)}
     end
   end

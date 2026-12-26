@@ -180,7 +180,7 @@ defmodule Matara.Accounts do
   end
 
   defp create_token(%UserPrincipal{} = principal),
-    do: Access.create_token(UserPrincipal.to_principal(principal))
+    do: Access.create_token(%{principal: UserPrincipal.to_principal(principal)})
 
   defp insert_user(attrs) do
     password = generate_password()

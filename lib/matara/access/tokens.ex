@@ -1,5 +1,6 @@
 defmodule Matara.Access.Tokens do
   @moduledoc false
+  import Ecto.Changeset, only: [change: 2]
   import Ecto.Query
   import Matara.Access.Scope, only: [is_admin: 1]
 
@@ -46,16 +47,16 @@ defmodule Matara.Access.Tokens do
     )
   end
 
-  def create(principal, attrs) do
+  def create_token(attrs) do
     raw = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
-    %AccessToken{principal: principal}
-    |> struct!(attrs)
-    |> AccessToken.changeset(%{token: raw, digest: digest(raw)})
+    %AccessToken{}
+    |> AccessToken.changeset(attrs)
+    |> change(token: raw, digest: digest(raw))
     |> Repo.insert()
   end
 
-  def revoke(%AccessToken{id: id}) do
+  def revoke_token(%AccessToken{id: id}) do
     case revoke_all(from token in access_tokens(Scope.system()), where: token.id == ^id) do
       [_id] -> :ok
       [] -> {:error, :not_found}
