@@ -1,6 +1,5 @@
 defmodule Matara.Access.Tokens do
   @moduledoc false
-  import Ecto.Changeset, only: [change: 2]
   import Ecto.Query
   import Matara.Access.Scope, only: [is_admin: 1]
 
@@ -50,9 +49,8 @@ defmodule Matara.Access.Tokens do
   def create_token(attrs) do
     raw = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
-    %AccessToken{}
+    %AccessToken{token: raw, digest: digest(raw)}
     |> AccessToken.changeset(attrs)
-    |> change(token: raw, digest: digest(raw))
     |> Repo.insert()
   end
 
