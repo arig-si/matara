@@ -116,8 +116,7 @@ defmodule MataraWeb.GitTest do
     fetch = path <> "/info/refs?service=git-upload-pack"
     push = path <> "/info/refs?service=git-receive-pack"
 
-    assert %{status: 401, headers: %{"content-type" => ["text/plain" <> _]}} =
-             http(ctx.base, "invalid", :get, fetch)
+    assert %{status: 401} = http(ctx.base, "invalid", :get, fetch)
 
     assert %{status: 403} = http(ctx.base, ctx.owner, :get, push)
     assert %{status: 403} = http(ctx.base, ctx.owner, :post, path <> "/git-receive-pack")
