@@ -4,6 +4,7 @@ defmodule MataraWeb.Plugs.ApiAuth do
 
   import Plug.Conn
 
+  alias Matara.Access.Scope
   alias Matara.CrossContext
   alias MataraWeb.Plugs.BearerToken
   alias MataraWeb.Rest.Errors
@@ -16,7 +17,7 @@ defmodule MataraWeb.Plugs.ApiAuth do
     conn = put_resp_header(conn, "cache-control", "no-store")
 
     with {:ok, token} <- BearerToken.fetch(conn),
-         {:ok, scope} <- CrossContext.authenticate_token(token) do
+         {:ok, %Scope{kind: :user} = scope} <- CrossContext.authenticate_token(token) do
       assign(conn, :current_scope, scope)
     else
       _ -> conn |> Errors.context(:unauthenticated) |> halt()

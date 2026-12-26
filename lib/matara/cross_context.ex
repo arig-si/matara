@@ -216,8 +216,13 @@ defmodule Matara.CrossContext do
   def authenticate_token(raw) do
     with {:ok, token} <- Access.fetch_token_by_raw(raw),
          :ok <- check_token(token),
-         do: Accounts.authenticate_token(token)
+         do: token_scope(token)
   end
+
+  defp token_scope(%{principal: %{kind: "worker"} = principal, id: id}),
+    do: {:ok, %{Access.worker_scope(principal) | token_id: id}}
+
+  defp token_scope(token), do: Accounts.authenticate_token(token)
 
   def refresh_scope(%Scope{token_id: nil} = scope), do: Accounts.refresh_scope(scope)
 

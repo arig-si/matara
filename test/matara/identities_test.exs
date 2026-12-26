@@ -73,6 +73,14 @@ defmodule Matara.IdentitiesTest do
     assert %{email: ["has already been taken"]} = errors_on(changeset)
   end
 
+  test "a Worker's token authenticates as that Worker" do
+    principal = %Principal{kind: "worker", id: "wi_1"}
+    {:ok, %{id: id, token: raw}} = Access.create_token(%{principal: principal})
+
+    assert {:ok, %Scope{kind: :worker, principal: ^principal, token_id: ^id}} =
+             authenticate_token(raw)
+  end
+
   test "a token whose principal kind has no owner does not authenticate" do
     principal = %Principal{kind: "robot", id: "r2"}
     {:ok, %{id: id, token: raw}} = Access.create_token(%{principal: principal})

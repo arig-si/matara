@@ -7,12 +7,7 @@ defmodule Matara.Execution.WorkerScope do
 
   def principal(work_item_id), do: %Principal{kind: "worker", id: to_string(work_item_id)}
 
-  def scope(work_item_id),
-    do: %Scope{
-      kind: :worker,
-      subject_id: to_string(work_item_id),
-      principal: principal(work_item_id)
-    }
+  def scope(work_item_id), do: work_item_id |> principal() |> Scope.worker()
 
   def dumped_principal(work_item_id) do
     {:ok, worker} = Principal.dump(principal(work_item_id))

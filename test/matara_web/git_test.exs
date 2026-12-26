@@ -3,6 +3,7 @@ defmodule MataraWeb.GitTest do
 
   import Matara.AcceptanceFixtures
 
+  alias Matara.Access
   alias Matara.CrossContext
   alias Matara.Repositories.GitStorage.Walgit
   alias Matara.Work.Projections
@@ -72,7 +73,8 @@ defmodule MataraWeb.GitTest do
     assert %{"result" => ^authored_result} = resource(ctx.owner, :get, "/items/#{ctx.item}")
   end
 
-  test "a user clones a Repository over HTTP and a root return attaches all refs", ctx do
+  test "a Worker pushes and a user clones a Repository over HTTP, and a root return attaches all refs",
+       ctx do
     assert {:ok, %{name: "app"}} =
              create_repository(ctx, %{"name" => "app", "deliverable" => true})
 
@@ -85,10 +87,9 @@ defmodule MataraWeb.GitTest do
 
     git(local, ~w(-c user.name=Test -c user.email=test@example.test commit -m Change))
     git(local, ["tag", "release"])
-    [stored] = Path.wildcard(Path.join(ctx.tmp_dir, "files/**/*.git"))
-    git(local, ["push", "--tags", stored, "main"])
-    auth = ["-c", "http.#{ctx.base}/.extraHeader=Authorization: Bearer #{ctx.owner}"]
-    git(ctx.tmp_dir, auth ++ ["clone", url, copy])
+    {:ok, %{token: worker}} = Access.create_token(%{principal: ctx.scope.principal})
+    git(local, bearer(ctx, worker) ++ ["push", "--tags", url, "main"])
+    git(ctx.tmp_dir, bearer(ctx, ctx.owner) ++ ["clone", url, copy])
     assert git(copy, ["symbolic-ref", "HEAD"]) == "refs/heads/main"
     assert git(copy, ["rev-parse", "HEAD"]) == git(local, ["rev-parse", "HEAD"])
 
@@ -211,6 +212,9 @@ defmodule MataraWeb.GitTest do
       [url: base <> path, method: method, auth: {:bearer, token}, retry: false] ++ options
     )
   end
+
+  defp bearer(ctx, token),
+    do: ["-c", "http.#{ctx.base}/.extraHeader=Authorization: Bearer #{token}"]
 
   defp git(dir, args) do
     {output, status} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)

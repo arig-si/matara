@@ -5,6 +5,8 @@ defmodule MataraWeb.Contracts.RestTest do
   import Matara.WorkbenchProvidersFixtures
   import OpenApiSpex.TestAssertions
 
+  alias Matara.Access
+  alias Matara.Access.Principal
   alias Matara.Accounts
   alias Matara.WorkbenchProviders
 
@@ -17,6 +19,13 @@ defmodule MataraWeb.Contracts.RestTest do
 
     assert %{"delete" => %{"responses" => %{"200" => _, "401" => _, "404" => _}}} =
              document["paths"]["/rest/v1/tokens/{id}"]
+  end
+
+  test "refuses a Worker's token" do
+    principal = %Principal{kind: "worker", id: "wi_1"}
+    {:ok, %{token: token}} = Access.create_token(%{principal: principal})
+
+    assert json_response(request(token, :get, "/floors"), 401)
   end
 
   test "malformed JSON receives the documented JSON error even without an Accept header" do
