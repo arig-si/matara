@@ -26,6 +26,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Use the public scheme and port in development links (#504)
 - Draw the Work Parts in the Work Order page's Gantt (#495)
 - Give every Extension a row with a switch on the Settings page (#490)
 - Upgrading: an Extension needs a `title` at registration; clear a database that holds Extensions (#490)
