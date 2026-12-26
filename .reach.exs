@@ -245,8 +245,7 @@
       "Matara.Execution.Workbench",
       "Matara.Execution.AcpLink",
       "Matara.Execution.RetransmissionBuffer.Message",
-      "Matara.Execution.WorkbenchPlacement",
-      "Matara.Execution.Policy"
+      "Matara.Execution.WorkbenchPlacement"
     ],
     execution_core: [
       "Matara.Execution.Acp",
@@ -264,6 +263,7 @@
     ],
     execution_app: [
       "Matara.Execution",
+      "Matara.Execution.Policy",
       "Matara.Execution.Supervisor",
       "Matara.Execution.Dispatcher",
       "Matara.Execution.Dispatcher.State",
@@ -539,7 +539,6 @@
          "Matara.Execution.ProviderErrors",
          "Matara.Execution.Turns",
          "Matara.Execution.WorkbenchPlacement",
-         "Matara.Execution.Policy",
          "Matara.Work.WorkOrder",
          "Matara.Work.WorkOrder.*",
          "Matara.Work.Events.*",
