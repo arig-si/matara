@@ -30,24 +30,33 @@ defmodule MataraWeb.Router do
     plug :accept_rest_json
   end
 
-  pipeline :user_bearer do
-    plug ApiAuth
+  pipeline :require_user do
+    plug ApiAuth, allow: [:user]
   end
 
-  pipeline :workbench_provider_bearer do
+  pipeline :require_user_or_worker do
+    plug ApiAuth, allow: [:user, :worker]
+  end
+
+  pipeline :require_workbench_provider do
     plug MataraWeb.Plugs.WorkbenchProviderAuth
   end
 
   scope "/", MataraWeb, log: false do
-    pipe_through :user_bearer
+    pipe_through :require_user
 
     match :*, "/mcp", CustomerMcp.Transport, []
   end
 
   scope "/work_orders/:id/git", MataraWeb, log: false do
-    get "/:repo/info/refs", GitController, :refs
-    post "/:repo/git-upload-pack", GitController, :upload
-    post "/:repo/git-receive-pack", GitController, :receive_pack
+    scope "/" do
+      pipe_through :require_user_or_worker
+
+      get "/:repo/info/refs", GitController, :refs
+      post "/:repo/git-upload-pack", GitController, :upload
+      post "/:repo/git-receive-pack", GitController, :receive_pack
+    end
+
     match :*, "/*path", GitController, :not_found
   end
 
@@ -58,7 +67,7 @@ defmodule MataraWeb.Router do
       get "/openapi.json", RenderSpec, []
 
       scope "/", V1, log: false do
-        pipe_through :user_bearer
+        pipe_through :require_user
 
         get "/extensions", ExtensionController, :index
         put "/extensions/:identifier", ExtensionController, :update
@@ -128,7 +137,7 @@ defmodule MataraWeb.Router do
 
     # Downloads and wake streams use their own response content types.
     scope "/", V1, log: false do
-      pipe_through :user_bearer
+      pipe_through :require_user
 
       get "/floors/:id/files/:sha256", FileController, :show
       get "/revisions/:id/skills/:name", SkillController, :show
@@ -136,7 +145,7 @@ defmodule MataraWeb.Router do
   end
 
   scope "/workbench-provider/v1", MataraWeb.WorkbenchProviderApi.V1, log: false do
-    pipe_through :workbench_provider_bearer
+    pipe_through :require_workbench_provider
 
     get "/socket", SocketController, :show
   end

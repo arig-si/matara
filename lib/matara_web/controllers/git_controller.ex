@@ -4,10 +4,7 @@ defmodule MataraWeb.GitController do
   alias Matara.CrossContext
   alias Matara.Repositories
   alias MataraWeb.Endpoint
-  alias MataraWeb.Plugs.GitAuth
   alias MataraWeb.Rest.Errors
-
-  plug GitAuth when action != :not_found
 
   def clone_url(%{work_order_id: order_id, name: name}),
     do: Endpoint.url() <> Endpoint.path("/work_orders/#{order_id}/git/#{name}.git")
@@ -41,8 +38,6 @@ defmodule MataraWeb.GitController do
 
   defp error(conn, {:unknown_repository, id, name}),
     do: conn |> put_status(404) |> text("Work Order #{id} has no Repository #{name}")
-
-  defp error(conn, :unauthenticated), do: GitAuth.unauthenticated(conn)
 
   defp error(conn, {:rule, message}), do: text(put_status(conn, :conflict), message)
   defp error(conn, {:forbidden, message}), do: text(put_status(conn, :forbidden), message)
