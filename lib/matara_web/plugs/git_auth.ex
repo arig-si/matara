@@ -9,14 +9,15 @@ defmodule MataraWeb.Plugs.GitAuth do
   alias MataraWeb.Rest.Errors
 
   @impl true
-  def init(opts), do: opts
+  def init(opts), do: Keyword.fetch!(opts, :allow)
 
   @impl true
-  def call(conn, _opts) do
+  def call(conn, allow) do
     conn = put_resp_header(conn, "cache-control", "no-store")
 
     with {:ok, token} <- BearerToken.fetch(conn),
-         {:ok, scope} <- CrossContext.authenticate_token(token) do
+         {:ok, scope} <- CrossContext.authenticate_token(token),
+         true <- scope.kind in allow do
       assign(conn, :current_scope, scope)
     else
       _ -> conn |> unauthenticated() |> halt()

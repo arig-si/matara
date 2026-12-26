@@ -7,8 +7,6 @@ defmodule MataraWeb.GitController do
   alias MataraWeb.Plugs.GitAuth
   alias MataraWeb.Rest.Errors
 
-  plug GitAuth when action != :not_found
-
   def clone_url(%{work_order_id: order_id, name: name}),
     do: Endpoint.url() <> Endpoint.path("/work_orders/#{order_id}/git/#{name}.git")
 

@@ -4,6 +4,7 @@ defmodule MataraWeb.Router do
   import MataraWeb.UserAuth
 
   alias MataraWeb.Plugs.ApiAuth
+  alias MataraWeb.Plugs.GitAuth
   alias MataraWeb.Rest.Errors
   alias MataraWeb.Rest.V1
   alias OpenApiSpex.Plug.PutApiSpec
@@ -31,7 +32,11 @@ defmodule MataraWeb.Router do
   end
 
   pipeline :user_bearer do
-    plug ApiAuth
+    plug ApiAuth, allow: [:user]
+  end
+
+  pipeline :git do
+    plug GitAuth, allow: [:user, :worker]
   end
 
   pipeline :workbench_provider_bearer do
@@ -45,9 +50,14 @@ defmodule MataraWeb.Router do
   end
 
   scope "/work_orders/:id/git", MataraWeb, log: false do
-    get "/:repo/info/refs", GitController, :refs
-    post "/:repo/git-upload-pack", GitController, :upload
-    post "/:repo/git-receive-pack", GitController, :receive_pack
+    scope "/" do
+      pipe_through :git
+
+      get "/:repo/info/refs", GitController, :refs
+      post "/:repo/git-upload-pack", GitController, :upload
+      post "/:repo/git-receive-pack", GitController, :receive_pack
+    end
+
     match :*, "/*path", GitController, :not_found
   end
 
