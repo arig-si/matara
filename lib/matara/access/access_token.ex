@@ -54,8 +54,8 @@ defmodule Matara.Access.AccessToken do
 
   def changeset(token, attrs) do
     token
-    |> cast(attrs, [:principal, :token, :digest])
-    |> validate_required([:principal, :token, :digest])
+    |> cast(attrs, [:principal, :name, :expires_at])
+    |> validate_required([:principal])
     |> unique_constraint(:digest)
   end
 end

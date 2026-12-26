@@ -7,6 +7,7 @@ defmodule Matara.Accounts do
 
   import Ecto.Query, warn: false
 
+  alias Matara.Access
   alias Matara.Access.AccessToken
   alias Matara.Access.Scope
   alias Matara.Access.Tokens
@@ -159,7 +160,7 @@ defmodule Matara.Accounts do
     outermost? = not Repo.in_transaction?()
 
     with :ok <- Bodyguard.permit(__MODULE__, :delete_access_token, scope, token),
-         :ok <- Tokens.revoke(token.id) do
+         :ok <- Access.revoke_token(token) do
       if outermost?, do: Tokens.notify_revoked(token.id)
       {:ok, token}
     end
@@ -179,7 +180,7 @@ defmodule Matara.Accounts do
   end
 
   defp create_token(%UserPrincipal{} = principal),
-    do: Tokens.create(%AccessToken{principal: UserPrincipal.to_principal(principal)})
+    do: Access.create_token(%{principal: UserPrincipal.to_principal(principal)})
 
   defp insert_user(attrs) do
     password = generate_password()
