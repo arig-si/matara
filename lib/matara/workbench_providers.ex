@@ -3,7 +3,6 @@ defmodule Matara.WorkbenchProviders do
   @behaviour Bodyguard.Policy
 
   import Ecto.Query
-  import Matara.Access.Scope, only: [is_owner: 1]
 
   alias Matara.Access
   alias Matara.Access.AccessToken
@@ -22,9 +21,7 @@ defmodule Matara.WorkbenchProviders do
   alias Matara.WorkbenchProviders.WorkbenchProviderToken
   alias Matara.WorkbenchProviders.Workers.TokenCleanup
 
-  @impl true
-  def authorize(:manage_workbench_providers, scope, _) when is_owner(scope), do: true
-  def authorize(_, _, _), do: false
+  defdelegate authorize(action, scope, params), to: Matara.WorkbenchProviders.Policy
 
   defdelegate parse_workbench_provider_principal(principal),
     to: WorkbenchProviderPrincipal,
