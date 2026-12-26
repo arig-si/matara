@@ -2,18 +2,13 @@ defmodule Matara.Execution do
   @moduledoc "Places Work Items on Workbenches and drives their agents."
   @behaviour Bodyguard.Policy
 
-  alias Matara.Access.Scope
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.Media
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkItemEvents
 
-  @impl true
-  def authorize(:read_workbenches, %Scope{kind: :user}, _params), do: true
-  def authorize(:read_media_models, %Scope{kind: :worker}, _params), do: true
-  def authorize(:generate_media, %Scope{kind: :worker, subject_id: id}, id), do: true
-  def authorize(_action, _scope, _params), do: false
+  defdelegate authorize(action, scope, params), to: Matara.Execution.Policy
 
   def list_workbenches(scope) do
     with :ok <- Bodyguard.permit(__MODULE__, :read_workbenches, scope),

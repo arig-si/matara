@@ -126,6 +126,7 @@
       "Matara.WorkbenchProviders.CommandResult",
       "Matara.WorkbenchProviders.FileWrite",
       "Matara.WorkbenchProviders.Inference",
+      "Matara.WorkbenchProviders.Policy",
       "Matara.OpenApiSchema.WorkbenchProviderRequest",
       "Matara.OpenApiSchema.WorkbenchProviderResponse",
       "Matara.OpenApiSchema.WorkbenchProviderTokenRequest",
@@ -232,7 +233,8 @@
     planning_app: ["Matara.Planning", "Matara.Planning.Events", "Matara.Planning.Policy"],
     timesheets_domain: [
       "Matara.Timesheets.Timesheet",
-      "Matara.Timesheets.Line"
+      "Matara.Timesheets.Line",
+      "Matara.Timesheets.Policy"
     ],
     timesheets_app: [
       "Matara.Timesheets",
@@ -261,6 +263,7 @@
     ],
     execution_app: [
       "Matara.Execution",
+      "Matara.Execution.Policy",
       "Matara.Execution.Supervisor",
       "Matara.Execution.Dispatcher",
       "Matara.Execution.Dispatcher.State",
@@ -526,6 +529,7 @@
          "Matara.WorkbenchProviders.CommandResult",
          "Matara.WorkbenchProviders.FileWrite",
          "Matara.WorkbenchProviders.Inference",
+         "Matara.WorkbenchProviders.Policy",
          "Matara.Execution.Workbench",
          "Matara.Execution.AcpLink",
          "Matara.Execution.RetransmissionBuffer.Message",
@@ -547,7 +551,8 @@
          "Matara.Planning.WorkPart",
          "Matara.Planning.WorkPlan",
          "Matara.Timesheets.Timesheet",
-         "Matara.Timesheets.Line"
+         "Matara.Timesheets.Line",
+         "Matara.Timesheets.Policy"
        ],
        [
          "Phoenix.PubSub.*",

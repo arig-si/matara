@@ -4,7 +4,6 @@ defmodule Matara.Timesheets do
 
   import Ecto.Query
 
-  alias Matara.Access.Scope
   alias Matara.Repo
   alias Matara.Timesheets.Events
   alias Matara.Timesheets.Lines
@@ -12,10 +11,7 @@ defmodule Matara.Timesheets do
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkOrder
 
-  @impl true
-  def authorize(:read_timesheets, %Scope{kind: kind}, _params), do: kind in [:user, :system]
-  def authorize(:write_timesheets, %Scope{kind: :system}, _params), do: true
-  def authorize(_action, _scope, _params), do: false
+  defdelegate authorize(action, scope, params), to: Matara.Timesheets.Policy
 
   def list_timesheets(scope, %WorkOrder{} = work_order) do
     with :ok <- Bodyguard.permit(__MODULE__, :read_timesheets, scope) do
