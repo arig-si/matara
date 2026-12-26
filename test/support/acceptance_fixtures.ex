@@ -4,8 +4,7 @@ defmodule Matara.AcceptanceFixtures do
   import Phoenix.ConnTest
   import Plug.Conn
 
-  alias Matara.Access.AccessToken
-  alias Matara.Access.Tokens
+  alias Matara.Access
   alias Matara.Accounts.UserPrincipal
   alias Matara.Repo
 
@@ -26,7 +25,7 @@ defmodule Matara.AcceptanceFixtures do
 
   def user_token(user, attrs \\ []) do
     principal = UserPrincipal.to_principal(%UserPrincipal{user_id: user.id})
-    {:ok, token} = Tokens.create(struct!(%AccessToken{principal: principal}, attrs))
+    {:ok, token} = Access.create_token(principal, attrs)
     %{id: token.id, token: token.token}
   end
 

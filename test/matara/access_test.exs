@@ -7,7 +7,6 @@ defmodule Matara.AccessTest do
   alias Matara.Access.AccessToken
   alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.Access.Tokens
   alias Matara.Accounts
 
   describe "valid_token?/1" do
@@ -71,11 +70,12 @@ defmodule Matara.AccessTest do
 
   test "revoking a token records when, once" do
     %{id: id} = user_token(user(:viewer))
+    token = Repo.get!(AccessToken, id)
 
-    assert :ok = Tokens.revoke(id)
+    assert :ok = Access.revoke_token(token)
     assert %{revoked_at: %DateTime{} = revoked_at} = Repo.get!(AccessToken, id)
 
-    assert {:error, :not_found} = Tokens.revoke(id)
+    assert {:error, :not_found} = Access.revoke_token(token)
     assert %{revoked_at: ^revoked_at} = Repo.get!(AccessToken, id)
   end
 

@@ -46,15 +46,16 @@ defmodule Matara.Access.Tokens do
     )
   end
 
-  def create(%AccessToken{} = token) do
+  def create(principal, attrs) do
     raw = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
-    token
+    %AccessToken{principal: principal}
+    |> struct!(attrs)
     |> AccessToken.changeset(%{token: raw, digest: digest(raw)})
     |> Repo.insert()
   end
 
-  def revoke(id) do
+  def revoke(%AccessToken{id: id}) do
     case revoke_all(from token in access_tokens(Scope.system()), where: token.id == ^id) do
       [_id] -> :ok
       [] -> {:error, :not_found}
