@@ -13,8 +13,12 @@ defmodule Matara.Access.AccessToken do
     field :token, :string, virtual: true, redact: true
     field :principal, Principal
     field :name, :string
+    field :expires_at, :utc_datetime_usec
+    field :revoked_at, :utc_datetime_usec
     field :kind, :string, virtual: true
     field :subject_id, :string, virtual: true
+
+    timestamps(type: :utc_datetime_usec)
   end
 
   open_api_property(key: :id, schema: uuid())
@@ -46,11 +50,6 @@ defmodule Matara.Access.AccessToken do
 
   def derive(%__MODULE__{principal: %{kind: kind, id: id}} = token) do
     %{token | kind: kind, subject_id: id}
-  end
-
-  def issued_at(%__MODULE__{id: id}) do
-    {:ok, <<milliseconds::48, _::80>>} = Ecto.UUID.dump(id)
-    DateTime.from_unix!(milliseconds, :millisecond)
   end
 
   def changeset(token, attrs) do

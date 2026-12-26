@@ -214,17 +214,24 @@ defmodule Matara.CrossContext do
     do: for({_id, %{state: :cancelled} = work_item} <- work_order.work_items, do: work_item)
 
   def authenticate_token(raw) do
-    with {:ok, token} <- Access.fetch_token_by_raw(raw), do: Accounts.authenticate_token(token)
+    with {:ok, token} <- Access.fetch_token_by_raw(raw),
+         :ok <- check_token(token),
+         do: Accounts.authenticate_token(token)
   end
 
   def refresh_scope(%Scope{token_id: nil} = scope), do: Accounts.refresh_scope(scope)
 
   def refresh_scope(%Scope{token_id: token_id} = scope) do
-    with {:ok, token} <- Access.fetch_token(token_id), do: Accounts.refresh_scope(scope, token)
+    with {:ok, token} <- Access.fetch_token(Access.system_scope(), token_id),
+         :ok <- check_token(token),
+         do: Accounts.refresh_scope(scope, token)
   end
 
+  defp check_token(token),
+    do: if(Access.valid_token?(token), do: :ok, else: {:error, :invalid_token})
+
   def revoke_token(scope, id) do
-    with {:ok, token} <- Access.fetch_token(id) do
+    with {:ok, token} <- Access.fetch_token(scope, id) do
       case token.principal.kind do
         "workbench_provider" ->
           WorkbenchProviders.delete_workbench_provider_token(scope, token)

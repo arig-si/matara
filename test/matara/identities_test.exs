@@ -42,6 +42,19 @@ defmodule Matara.IdentitiesTest do
     assert {:ok, %Scope{role: :member}} = authenticate_token(second)
   end
 
+  test "an expired token does not authenticate or refresh a scope" do
+    %{id: id, token: raw} = user_token(user_fixture())
+    assert {:ok, scope} = authenticate_token(raw)
+
+    AccessToken
+    |> Repo.get!(id)
+    |> change(expires_at: DateTime.shift(DateTime.utc_now(), minute: -1))
+    |> Repo.update!()
+
+    assert {:error, :invalid_token} = authenticate_token(raw)
+    assert {:error, :invalid_token} = CrossContext.refresh_scope(scope)
+  end
+
   test "refreshing a signed-in user's scope keeps when they signed in" do
     signed_in_at = DateTime.shift(DateTime.utc_now(:second), minute: -30)
     user = %{user_fixture() | authenticated_at: signed_in_at}

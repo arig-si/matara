@@ -40,7 +40,7 @@ defmodule Matara.WorkbenchProviders.WorkbenchProviderToken do
     do: %__MODULE__{
       id: token.id,
       name: token.name,
-      issued_at: AccessToken.issued_at(token),
+      issued_at: token.inserted_at,
       token: token.token
     }
 end

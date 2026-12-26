@@ -93,8 +93,10 @@ defmodule Matara.WorkbenchProvidersTest do
       assert {:ok, _} = WorkbenchProviders.delete_workbench_provider(@owner, workbench_provider)
       assert %{success: 1} = Oban.drain_queue(queue: :default, with_safety: false)
 
-      for token <- tokens, do: assert(Tokens.fetch(token.id) == {:error, :not_found})
-      assert {:ok, _} = Tokens.fetch(kept.id)
+      for token <- tokens,
+          do: assert(Tokens.fetch(Scope.system(), token.id) == {:error, :not_found})
+
+      assert {:ok, _} = Tokens.fetch(Scope.system(), kept.id)
     end
 
     test "duplicate names return a changeset error" do
@@ -140,6 +142,16 @@ defmodule Matara.WorkbenchProvidersTest do
 
       assert provider.id == ctx.provider.id
       assert token_id == ctx.token.id
+    end
+
+    test "authenticate_workbench_provider/1 refuses an expired token", ctx do
+      ctx.token
+      |> access_token()
+      |> change(expires_at: DateTime.shift(DateTime.utc_now(), minute: -1))
+      |> Repo.update!()
+
+      assert {:error, :unauthenticated} =
+               WorkbenchProviders.authenticate_workbench_provider(ctx.token.token)
     end
 
     test "authenticate_workbench_provider/1 refuses unknown tokens and deleted providers", ctx do
@@ -192,6 +204,7 @@ defmodule Matara.WorkbenchProvidersTest do
         WorkbenchProviders.delete_workbench_provider_token(@owner, access_token(ctx.token))
 
       assert_receive :token_revoked
+      assert WorkbenchProviders.list_workbench_provider_tokens(@owner, ctx.provider) == []
     end
 
     test "list and get say which providers are connected", ctx do
@@ -318,7 +331,7 @@ defmodule Matara.WorkbenchProvidersTest do
     do: WorkbenchProviders.get_workbench_provider!(@owner, provider.id).connected
 
   defp access_token(%{id: id}) do
-    {:ok, token} = Tokens.fetch(id)
+    {:ok, token} = Tokens.fetch(Scope.system(), id)
     token
   end
 
