@@ -24,6 +24,7 @@ defmodule Matara.Work.WorkOrder do
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
   alias Matara.Work.WorkOrder.Ask
+  alias Matara.Work.WorkOrder.Blocker
   alias Matara.Work.WorkOrder.WorkItem
 
   @work_item_changes [
@@ -120,11 +121,11 @@ defmodule Matara.Work.WorkOrder do
 
   def clear_blocker(%__MODULE__{} = work_order, params) do
     case work_order.blockers[params.blocker_id] do
-      %{work_item_id: item_id, open?: true} when item_id == params.work_item_id ->
+      %Blocker{work_item_id: item_id, state: :open} when item_id == params.work_item_id ->
         {:ok, [blocker_cleared(work_order, params)]}
 
-      %{work_item_id: item_id} when item_id == params.work_item_id ->
-        {:error, {:rule, "Blocker #{params.blocker_id} is already cleared."}}
+      %Blocker{work_item_id: item_id, state: :cleared} when item_id == params.work_item_id ->
+        {:ok, []}
 
       _ ->
         {:error,
@@ -133,7 +134,7 @@ defmodule Matara.Work.WorkOrder do
   end
 
   def clear_blockers(%__MODULE__{} = work_order, %{work_item_id: item_id} = params) do
-    case for {id, %{work_item_id: ^item_id, open?: true}} <- work_order.blockers, do: id do
+    case for {id, %Blocker{work_item_id: ^item_id, state: :open}} <- work_order.blockers, do: id do
       [] ->
         {:error, {:rule, "Work Item #{item_id} has no open Blocker to clear."}}
 
@@ -724,15 +725,13 @@ defmodule Matara.Work.WorkOrder do
       when event_type in [AskAnswered, AskClosed],
       do: update_in(work_order.asks[event.ask_id], &Ask.apply_event(&1, event))
 
-  def apply_event(%__MODULE__{} = work_order, %BlockerRaised{} = event),
-    do:
-      put_in(work_order.blockers[event.blocker_id], %{
-        work_item_id: event.work_item_id,
-        open?: true
-      })
+  def apply_event(%__MODULE__{} = work_order, %BlockerRaised{} = event) do
+    blocker = Blocker.apply_event(%Blocker{}, event)
+    put_in(work_order.blockers[event.blocker_id], blocker)
+  end
 
   def apply_event(%__MODULE__{} = work_order, %BlockerCleared{} = event),
-    do: put_in(work_order.blockers[event.blocker_id].open?, false)
+    do: update_in(work_order.blockers[event.blocker_id], &Blocker.apply_event(&1, event))
 
   defp add_child(work_order, nil, _child_id), do: work_order
 
