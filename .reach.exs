@@ -229,7 +229,7 @@
       "Matara.OpenApiSchema.WorkPlanRequest",
       "Matara.OpenApiSchema.WorkPlanResponse"
     ],
-    planning_app: ["Matara.Planning", "Matara.Planning.Events"],
+    planning_app: ["Matara.Planning", "Matara.Planning.Events", "Matara.Planning.Policy"],
     timesheets_domain: [
       "Matara.Timesheets.Timesheet",
       "Matara.Timesheets.Line"
