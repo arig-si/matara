@@ -5,6 +5,7 @@ defmodule Matara.WorkbenchProviders do
   import Ecto.Query
   import Matara.Access.Scope, only: [is_owner: 1]
 
+  alias Matara.Access
   alias Matara.Access.AccessToken
   alias Matara.Access.Scope
   alias Matara.Access.Tokens
@@ -31,6 +32,7 @@ defmodule Matara.WorkbenchProviders do
 
   def authenticate_workbench_provider(raw) do
     with {:ok, token} <- Tokens.fetch_by_raw(raw),
+         true <- Access.valid_token?(token),
          {:ok, %{workbench_provider_id: id}} <-
            parse_workbench_provider_principal(token.principal),
          %WorkbenchProvider{} = provider <- Repo.get(WorkbenchProvider, id) do
@@ -166,7 +168,7 @@ defmodule Matara.WorkbenchProviders do
     with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope),
          do:
            Enum.map(
-             Tokens.list_for(principal(workbench_provider)),
+             Tokens.list_for(scope, principal(workbench_provider)),
              &WorkbenchProviderToken.from_access_token/1
            )
   end
@@ -182,7 +184,7 @@ defmodule Matara.WorkbenchProviders do
 
   def delete_workbench_provider_token(scope, %AccessToken{} = token) do
     with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope),
-         :ok <- Tokens.delete(token.id) do
+         :ok <- Tokens.revoke(token.id) do
       Tokens.notify_revoked(token.id)
       {:ok, token}
     end

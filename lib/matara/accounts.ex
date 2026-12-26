@@ -148,12 +148,7 @@ defmodule Matara.Accounts do
   end
 
   defp replace_user_token(id) do
-    {_, revoked_ids} =
-      Repo.delete_all(
-        from token in AccessToken,
-          where: token.principal == ^UserPrincipal.to_principal(%UserPrincipal{user_id: id}),
-          select: token.id
-      )
+    revoked_ids = Tokens.revoke_for(UserPrincipal.to_principal(%UserPrincipal{user_id: id}))
 
     with {:ok, issued} <- create_token(%UserPrincipal{user_id: id}) do
       {:ok, {issued, revoked_ids}}
@@ -164,7 +159,7 @@ defmodule Matara.Accounts do
     outermost? = not Repo.in_transaction?()
 
     with :ok <- Bodyguard.permit(__MODULE__, :delete_access_token, scope, token),
-         :ok <- Tokens.delete(token.id) do
+         :ok <- Tokens.revoke(token.id) do
       if outermost?, do: Tokens.notify_revoked(token.id)
       {:ok, token}
     end

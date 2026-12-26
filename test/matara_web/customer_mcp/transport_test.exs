@@ -306,7 +306,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     %{id: token_id, token: token} = user_token(user(:member))
     session = client |> bearer(token) |> open_session(@path)
 
-    Matara.Repo.delete!(Matara.Repo.get!(Matara.Access.AccessToken, token_id))
+    :ok = Matara.Access.Tokens.revoke(token_id)
 
     assert %{status: 401} = rpc(session, @path, "tools/list")
   end

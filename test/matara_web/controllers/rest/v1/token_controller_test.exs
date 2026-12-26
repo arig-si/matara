@@ -5,6 +5,7 @@ defmodule MataraWeb.Rest.V1.TokenControllerTest do
   import Matara.WorkbenchProvidersFixtures
   import OpenApiSpex.TestAssertions
 
+  alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.WorkbenchProviders
 
@@ -103,7 +104,7 @@ defmodule MataraWeb.Rest.V1.TokenControllerTest do
     test "renders forbidden for an Admin", %{provider_token: %{id: id}} do
       conn = authorize(build_conn(), user_token(user(:admin)).token)
       assert json_response(delete(conn, ~p"/rest/v1/tokens/#{id}"), 403)
-      assert {:ok, _} = Tokens.fetch(id)
+      assert {:ok, _} = Tokens.fetch(Scope.system(), id)
     end
   end
 

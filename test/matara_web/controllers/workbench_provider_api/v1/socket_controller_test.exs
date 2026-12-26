@@ -239,7 +239,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketControllerTest do
   end
 
   defp revoke(%{id: id}) do
-    {:ok, token} = Tokens.fetch(id)
+    {:ok, token} = Tokens.fetch(Scope.system(), id)
     {:ok, _} = WorkbenchProviders.delete_workbench_provider_token(@owner, token)
   end
 

@@ -39,7 +39,7 @@
       "Matara.OpenApiSchema.IssuedTokenRequest",
       "Matara.OpenApiSchema.IssuedTokenResponse"
     ],
-    access_app: ["Matara.Access", "Matara.Access.Tokens"],
+    access_app: ["Matara.Access", "Matara.Access.Tokens", "Matara.Access.Workers.*"],
     accounts_domain: [
       "Matara.Accounts.User",
       "Matara.Accounts.UserToken",
