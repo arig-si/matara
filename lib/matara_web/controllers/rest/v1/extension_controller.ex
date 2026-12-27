@@ -107,7 +107,7 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
         200,
         response,
         Operations.request_body(
-          Schemas.object(request_fields([:title, :short_name, :websocket_url, :enabled]), [
+          Schemas.object(request_fields([:title, :handle, :websocket_url, :enabled]), [
             :title,
             :websocket_url
           ])

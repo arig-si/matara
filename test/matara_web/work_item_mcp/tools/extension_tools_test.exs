@@ -71,7 +71,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.ExtensionToolsTest do
         request(ctx, "tools/call", %{"name" => name, "arguments" => arguments})
       end)
 
-  test "are offered under the Extension's short name, as the Extension describes them", ctx do
+  test "are offered under the Extension's handle, as the Extension describes them", ctx do
     socket = connect_extension("com.example.grok", "Grok")
     listing = start_listing(ctx)
     assert list(socket, [@x_search]) == %{}
