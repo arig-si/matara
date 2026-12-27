@@ -148,7 +148,7 @@ defmodule MataraWeb.Router do
     end
   end
 
-  scope "/worker/v1", MataraWeb.WorkerApi.V1, log: false do
+  scope "/worker/v1", MataraWeb.Worker.V1, log: false do
     pipe_through :require_worker
 
     get "/files/:sha256", FileController, :show

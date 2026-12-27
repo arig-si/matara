@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkerApi.V1.FileControllerTest do
+defmodule MataraWeb.Worker.V1.FileControllerTest do
   use MataraWeb.ConnCase, async: true
 
   import Matara.AttachmentsFixtures

@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkerApi.V1.FileController do
+defmodule MataraWeb.Worker.V1.FileController do
   use MataraWeb, :controller
 
   alias Matara.Work
