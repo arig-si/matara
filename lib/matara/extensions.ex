@@ -220,6 +220,12 @@ defmodule Matara.Extensions do
         do: identifier
   end
 
+  @doc "The identifiers of the connected Extensions that offer web providers."
+  def web_provider_extensions(connection_manager \\ ConnectionManager) do
+    for %{identifier: identifier, web_providers: true} <- connected(connection_manager),
+        do: identifier
+  end
+
   @doc "The connected Extensions, dependencies first, read at one moment at which they are healthy."
   def healthy_connected(connection_manager \\ ConnectionManager) do
     case read_health(connection_manager, :healthy_connected, :unhealthy) do

@@ -12,6 +12,7 @@ defmodule Matara.Extensions.Announcement do
     field :events, {:array, :string}, default: []
     field :depends_on, {:array, :string}, default: []
     field :media_models, :boolean, default: false
+    field :web_providers, :boolean, default: false
 
     embeds_one :ui, Ui, primary_key: false do
       field :settings, :string
@@ -26,13 +27,20 @@ defmodule Matara.Extensions.Announcement do
   def parse(result, identifier) do
     {depends_on, result} = Map.pop(result, "dependsOn", [])
     {media_models, result} = Map.pop(result, "mediaModels", false)
-    result = Map.merge(result, %{"depends_on" => depends_on, "media_models" => media_models})
+    {web_providers, result} = Map.pop(result, "webProviders", false)
+
+    result =
+      Map.merge(result, %{
+        "depends_on" => depends_on,
+        "media_models" => media_models,
+        "web_providers" => web_providers
+      })
 
     %__MODULE__{identifier: identifier}
-    |> cast(result, [:hooks, :events, :depends_on, :media_models])
+    |> cast(result, [:hooks, :events, :depends_on, :media_models, :web_providers])
     |> cast_embed(:ui, with: &cast(&1, &2, [:settings]))
     |> cast_embed(:routes, with: &route_changeset/2)
-    |> validate_required([:hooks, :events, :depends_on, :media_models])
+    |> validate_required([:hooks, :events, :depends_on, :media_models, :web_providers])
     |> apply_action(:initialize)
     |> case do
       {:ok, said} ->

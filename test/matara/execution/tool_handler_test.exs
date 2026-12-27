@@ -27,7 +27,7 @@ defmodule Matara.Execution.ToolHandlerTest do
 
     expected =
       Enum.map(MataraWeb.WorkItemMcp.Server.__components__(:tool), & &1.name) --
-        ~w(list_media_models get_media_model generate_media)
+        ~w(list_media_models get_media_model generate_media web_search web_fetch)
 
     assert Enum.sort(Enum.map(tools, & &1["name"])) == Enum.sort(expected)
     assert length(tools) == 21

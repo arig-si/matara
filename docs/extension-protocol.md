@@ -99,6 +99,9 @@ Version 1 defines these methods:
 | [`mediaModel/list`](#mediamodellist) | request | Matara |
 | [`mediaModel/get`](#mediamodelget) | request | Matara |
 | [`media/generate`](#mediagenerate) | request | Matara |
+| [`webProvider/list`](#webproviderlist) | request | Matara |
+| [`web/search`](#websearch) | request | Matara |
+| [`web/fetch`](#webfetch) | request | Matara |
 | [`inference/get`](#inferenceget) | request | Matara |
 | [`workItem/get`](#workitemget) | request | Extension |
 | [`workbench/destroyed`](#workbenchdestroyed) | notification, an Extension Event | Matara |
@@ -116,7 +119,7 @@ Version 1 defines these methods:
 | --- | --- |
 | Direction | Matara to Extension, first message on the connection |
 | Params | `protocolVersion`: integer; `extension.identifier`: string |
-| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui`, `routes` and `mediaModels` |
+| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui`, `routes`, `mediaModels` and `webProviders` |
 | Errors | "Unsupported protocol version" |
 
 Matara sends `initialize` on every connection.
@@ -142,6 +145,7 @@ The Extension says what it wants in its answer:
 | `dependsOn` | Identifiers of Extensions whose answer to an Extension Hook must come before this one is called. May be empty or left out. |
 | `routes` | What Matara should know about some of the [Extension Routes](#extension-routes), see [Public routes](#public-routes). May be empty or left out. |
 | `mediaModels` | `true` when this Extension offers [Media Models](#media-models) to agents. `false` when left out. |
+| `webProviders` | `true` when this Extension offers [Web Providers](#web-providers) to agents. `false` when left out. |
 | `ui.settings` | The [path](#paths) from which Matara fetches the Extension's Settings card. There is no card when left out. |
 
 The Extension Hook Matara knows is [`workbench/prepare`](#workbenchprepare) and the Extension Event is [`workbench/destroyed`](#workbenchdestroyed).
@@ -172,6 +176,23 @@ While an Extension with `"mediaModels":true` is connected, every agent has three
 
 Agents name a model by the Extension's identifier and the model's name, such as `com.example.studio/kling-video/v3/pro`.
 The Extension is sent only the name.
+
+#### Web Providers
+
+A Web Provider searches the web, reads web pages or does both.
+Matara asks the Extensions with `"webProviders":true` what they have with [`webProvider/list`](#webproviderlist), and an agent has the tools some provider can serve:
+
+| Tool | What Matara asks the Extension |
+| --- | --- |
+| `web_search` | [`web/search`](#websearch) |
+| `web_fetch` | [`web/fetch`](#webfetch) |
+
+Agents name a provider by its plain name, such as `grok`, and never the Extension.
+When two Extensions offer a provider of the same name for the same tool, Matara uses the one whose identifier comes first.
+
+When the agent names no provider, Matara asks the first one by name.
+If that one fails, Matara asks the next, and `web_search` tells the agent the `message` of each failure.
+When the agent names one, no other is asked.
 
 ### `workbench/prepare`
 
@@ -366,6 +387,84 @@ The Extension runs the model, puts the files into the Workbench with [`file/writ
 | `data` | What else the provider said that is worth keeping, such as an id the agent uses in a later `input`. May be empty. |
 
 Matara waits up to 10 minutes.
+
+### `webProvider/list`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `{}` |
+| Result | `providers`: list of objects |
+| Errors | Any; its `message` is written to Matara's log |
+
+```json
+{"jsonrpc":"2.0","id":44,"method":"webProvider/list","params":{}}
+{"jsonrpc":"2.0","id":44,"result":{
+  "providers":[{"name":"grok","search":true,"fetch":false}]}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The provider's plain name. |
+| `search` | Whether it answers [`web/search`](#websearch). |
+| `fetch` | Whether it answers [`web/fetch`](#webfetch). |
+
+The Extension lists the providers that can be used now, so it leaves out one that nobody is signed in to.
+Matara asks when an agent lists its tools and each time it searches or reads a page.
+
+Matara waits up to 10 seconds, and goes on without the Extension's providers when it gets no list.
+
+### `web/search`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `query`, `provider`: string; `limit`: integer, 1 or more |
+| Result | `results`: list of objects; `answer`: string, optional |
+| Errors | Any; its `message` is shown to the agent |
+
+```json
+{"jsonrpc":"2.0","id":45,"method":"web/search","params":{
+  "query":"when do ducks molt","limit":5,"provider":"grok"}}
+{"jsonrpc":"2.0","id":45,"result":{
+  "results":[
+    {"title":"Molting","url":"https://example.com/molting",
+     "snippet":"Ducks replace their feathers in late summer."}],
+  "answer":"In late summer."}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `limit` | How many results the agent wants, 5 when it does not say. |
+| `provider` | The name of one of this Extension's providers. |
+| `answer` | What the provider wrote from the results. Left out by a provider that only finds results. |
+
+Matara waits up to 2 minutes.
+
+### `web/fetch`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `workbenchId`, `url`, `provider`: string |
+| Result | `title`: string; and `text` or `path`: string |
+| Errors | Any; its `message` is shown to the agent |
+
+```json
+{"jsonrpc":"2.0","id":46,"method":"web/fetch","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "url":"https://example.com/molting","provider":"reader"}}
+{"jsonrpc":"2.0","id":46,"result":{
+  "title":"Molting","text":"Ducks replace their feathers in late summer."}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `url` | The address as the agent wrote it. Matara does not check it. |
+| `text` | The text of the page. |
+| `path` | Instead of `text`: the file in the Workbench the Extension wrote the text into. The Extension decides when a page is too long to answer as `text`. |
+
+Matara waits up to 2 minutes.
 
 ### `inference/get`
 
