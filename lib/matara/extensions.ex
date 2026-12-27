@@ -19,7 +19,7 @@ defmodule Matara.Extensions do
   defdelegate authorize(action, scope, params), to: Matara.Extensions.Policy
 
   @salt "extension-key:v1"
-  @metadata [:identifier, :title, :short_name, :websocket_url, :enabled, :registered_at]
+  @metadata [:identifier, :title, :handle, :websocket_url, :enabled, :registered_at]
   @private_query [log: false, telemetry_event: nil]
   @registrations_topic "extensions:registrations"
 
@@ -90,7 +90,7 @@ defmodule Matara.Extensions do
             update: [
               set: [
                 title: fragment("EXCLUDED.title"),
-                short_name: fragment("COALESCE(?, EXCLUDED.short_name)", extension.short_name),
+                handle: fragment("COALESCE(?, EXCLUDED.handle)", extension.handle),
                 websocket_url: fragment("EXCLUDED.websocket_url"),
                 enabled: fragment("EXCLUDED.enabled"),
                 ciphertext: fragment("EXCLUDED.ciphertext"),
@@ -98,7 +98,7 @@ defmodule Matara.Extensions do
               ]
             ]
           ),
-        returning: [:short_name]
+        returning: [:handle]
       ]
 
       with {:ok, saved} <- Repo.insert(changeset, options ++ @private_query) do
@@ -227,10 +227,11 @@ defmodule Matara.Extensions do
   def connected(connection_manager \\ ConnectionManager),
     do: read_health(connection_manager, :connected, [])
 
-  @doc "The identifiers of the connected Extensions that offer media models."
+  @doc "The connected Extensions with a handle that offer media models."
   def media_model_extensions(connection_manager \\ ConnectionManager) do
-    for %{identifier: identifier, media_models: true} <- connected(connection_manager),
-        do: identifier
+    with_handles(
+      for %{identifier: id, media_models: true} <- connected(connection_manager), do: id
+    )
   end
 
   @doc "The identifiers of the connected Extensions that offer web providers."
@@ -245,18 +246,18 @@ defmodule Matara.Extensions do
   end
 
   def tool_extensions(connection_manager \\ ConnectionManager) do
-    case for(%{identifier: id, tools: true} <- connected(connection_manager), do: id) do
-      [] ->
-        []
+    with_handles(for %{identifier: id, tools: true} <- connected(connection_manager), do: id)
+  end
 
-      identifiers ->
-        Repo.all(
-          from extension in Extension,
-            where: extension.identifier in ^identifiers and not is_nil(extension.short_name),
-            order_by: extension.identifier,
-            select: map(extension, [:identifier, :short_name])
-        )
-    end
+  defp with_handles([]), do: []
+
+  defp with_handles(identifiers) do
+    Repo.all(
+      from extension in Extension,
+        where: extension.identifier in ^identifiers and not is_nil(extension.handle),
+        order_by: extension.identifier,
+        select: map(extension, [:identifier, :handle])
+    )
   end
 
   @doc "The connected Extensions, dependencies first, read at one moment at which they are healthy."

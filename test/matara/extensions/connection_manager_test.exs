@@ -152,7 +152,8 @@ defmodule Matara.Extensions.ConnectionManagerTest do
 
     healthy(ctx, %{"mediaModels" => true})
 
-    assert Extensions.media_model_extensions(ctx.connection_manager) == [@identifier]
+    assert [%{identifier: @identifier}] =
+             Extensions.media_model_extensions(ctx.connection_manager)
   end
 
   test "names the connected Extensions that offer web providers", ctx do
@@ -175,17 +176,17 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     assert Extensions.decision_provider_extensions(ctx.connection_manager) == [@identifier]
   end
 
-  test "names the connected Extensions that bring tools, with their short names", ctx do
+  test "names the connected Extensions that bring tools, with their handles", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
     assert Extensions.tool_extensions(ctx.connection_manager) == []
 
     healthy(ctx, %{"tools" => true})
 
-    assert [%{identifier: @identifier, short_name: short_name}] =
+    assert [%{identifier: @identifier, handle: handle}] =
              Extensions.tool_extensions(ctx.connection_manager)
 
-    assert short_name == Extensions.get_extension!(ctx.owner, @identifier).short_name
+    assert handle == Extensions.get_extension!(ctx.owner, @identifier).handle
   end
 
   test "closes a connection whose announcement does not fit", ctx do
