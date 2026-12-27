@@ -30,3 +30,6 @@ A call that an *Extension* asks Matara to make to it at a time it chooses. A Tim
 
 **UI Fragment**:
 The markup an *Extension* answers to show something in Matara's UI, built only from the tags Matara draws.
+
+**Web Provider**:
+What an *Extension* offers for searching the web, reading web pages or both, under a plain name. Two Extensions may offer one under the same name.

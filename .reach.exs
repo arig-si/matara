@@ -278,6 +278,8 @@
       "Matara.Execution.Setup.*",
       "Matara.Execution.ExtensionRequests",
       "Matara.Execution.Media",
+      "Matara.Execution.Web",
+      "Matara.Execution.ExtensionFailure",
       "Matara.Execution.LlmWorker",
       "Matara.Execution.LlmWorker.Data",
       "Matara.Execution.AcpLinks",

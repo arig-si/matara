@@ -1,7 +1,8 @@
 defmodule Matara.Execution.Media do
   @moduledoc "The images, videos, audio and 3D models Extensions generate for the agent of a Work Item."
 
-  alias JSONRPC.Error
+  import Matara.Execution.ExtensionFailure, only: [failed: 2]
+
   alias Matara.Execution.Workbenches
   alias Matara.Extensions
 
@@ -140,18 +141,4 @@ defmodule Matara.Execution.Media do
 
   defp default_folder,
     do: "generated/" <> Base.encode32(:crypto.strong_rand_bytes(5), case: :lower)
-
-  defp failed({:ok, _result}, identifier),
-    do: {:error, {:failed, "Extension #{identifier} gave an answer Matara cannot read"}}
-
-  defp failed({:error, %Error{message: message}}, _identifier), do: {:error, {:failed, message}}
-
-  defp failed({:error, :timeout}, identifier),
-    do: {:error, {:failed, "Extension #{identifier} did not answer in time"}}
-
-  defp failed({:error, :not_connected}, identifier),
-    do: {:error, {:failed, "Extension #{identifier} is unavailable"}}
-
-  defp failed({:error, :too_large}, _identifier),
-    do: {:error, {:failed, "The input is too large"}}
 end

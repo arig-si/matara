@@ -7,6 +7,7 @@ defmodule Matara.Execution do
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.Media
   alias Matara.Execution.TreeConfig
+  alias Matara.Execution.Web
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkerScope
   alias Matara.Execution.WorkItemEvents
@@ -41,6 +42,22 @@ defmodule Matara.Execution do
   def generate_media(scope, work_item_id, request) do
     with :ok <- Bodyguard.permit(__MODULE__, :generate_media, scope, work_item_id),
          do: Media.generate(work_item_id, request)
+  end
+
+  @doc "The names of the Web Providers that can `:search` and of those that can `:fetch` now."
+  def web_provider_names(scope) do
+    with :ok <- Bodyguard.permit(__MODULE__, :search_web, scope),
+         do: {:ok, Web.provider_names()}
+  end
+
+  def search_web(scope, request) do
+    with :ok <- Bodyguard.permit(__MODULE__, :search_web, scope),
+         do: Web.search(request)
+  end
+
+  def fetch_web_page(scope, work_item_id, request) do
+    with :ok <- Bodyguard.permit(__MODULE__, :fetch_web_page, scope, work_item_id),
+         do: Web.fetch(work_item_id, request)
   end
 
   def subscribe_work_item(scope, work_item_id) do

@@ -6,6 +6,7 @@ defmodule MataraWeb.WorkItemMcp.InProcess do
   alias Anubis.Protocol.Registry
   alias Anubis.Server.Context
   alias Anubis.Server.Frame
+  alias Matara.Execution
   alias MataraWeb.WorkItemMcp.Server
 
   @protocol "2025-11-25"
@@ -13,7 +14,7 @@ defmodule MataraWeb.WorkItemMcp.InProcess do
 
   @impl true
   def handle_request(scope, %{"method" => method} = request) when method in @methods do
-    case Server.handle_request(request, frame(scope)) do
+    case Server.handle_request(request, scope |> frame() |> assign_web_providers(method)) do
       {:reply, result, _frame} -> {:ok, plain(result)}
       {:error, %Error{} = error, _frame} -> {:error, error.code, message(error)}
     end
@@ -29,6 +30,13 @@ defmodule MataraWeb.WorkItemMcp.InProcess do
       context: %Context{protocol_version: @protocol, protocol_module: protocol_module}
     }
   end
+
+  defp assign_web_providers(frame, "tools/list") do
+    {:ok, names} = Execution.web_provider_names(frame.assigns.current_scope)
+    Frame.assign(frame, :web_provider_names, names)
+  end
+
+  defp assign_web_providers(frame, "tools/call"), do: frame
 
   defp plain(result), do: result |> JSON.encode!() |> JSON.decode!()
 

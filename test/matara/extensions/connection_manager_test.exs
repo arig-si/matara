@@ -124,7 +124,8 @@ defmodule Matara.Extensions.ConnectionManagerTest do
                depends_on: [],
                ui: %Announcement.Ui{settings: nil},
                routes: [],
-               media_models: false
+               media_models: false,
+               web_providers: false
              }
            ]
   end
@@ -149,7 +150,17 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     assert Extensions.media_model_extensions(ctx.connection_manager) == [@identifier]
   end
 
-  test "closes a connection whose ui, routes or mediaModels do not fit", ctx do
+  test "names the connected Extensions that offer web providers", ctx do
+    ctx = with_connection_manager(ctx)
+    register(ctx)
+    assert Extensions.web_provider_extensions(ctx.connection_manager) == []
+
+    healthy(ctx, %{"webProviders" => true})
+
+    assert Extensions.web_provider_extensions(ctx.connection_manager) == [@identifier]
+  end
+
+  test "closes a connection whose ui, routes, mediaModels or webProviders do not fit", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
 
@@ -160,7 +171,8 @@ defmodule Matara.Extensions.ConnectionManagerTest do
             %{"routes" => [%{"public" => true}]},
             %{"routes" => [%{"path" => "return"}]},
             %{"routes" => [%{"path" => "/*/return"}]},
-            %{"mediaModels" => "yes"}
+            %{"mediaModels" => "yes"},
+            %{"webProviders" => "yes"}
           ] do
         {socket, request} = connect()
         ScriptedExtension.answer_initialize(socket, request, result)
