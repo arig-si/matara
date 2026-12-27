@@ -54,13 +54,13 @@ defmodule Matara.Execution.LlmWorker do
       :offer,
       :harness,
       :settings,
+      :access_token,
       :deadline,
       :link,
       :system,
       :request,
       :action,
       :restart,
-      :request_started,
       :turn_span,
       :agent_started_at,
       steps: [],
@@ -174,7 +174,7 @@ defmodule Matara.Execution.LlmWorker do
   def handle_event(:internal, {:reply, kind, reply}, state, data),
     do: reply(state, kind, reply, data)
 
-  def handle_event(:info, {ref, reply}, _state, %Data{request: {ref, kind}} = data) do
+  def handle_event(:info, {ref, reply}, _state, %Data{request: {ref, kind, _started}} = data) do
     Process.demonitor(ref, [:flush])
     answered(data, kind, reply)
   end
@@ -183,10 +183,15 @@ defmodule Matara.Execution.LlmWorker do
         :info,
         {:DOWN, ref, :process, _pid, _reason},
         _state,
-        %Data{request: {ref, kind}} = data
+        %Data{request: {ref, kind, _started}} = data
       ), do: answered(data, kind, {:error, :not_connected})
 
-  def handle_event(:state_timeout, :no_answer, _state, %Data{request: {_ref, kind}} = data) do
+  def handle_event(
+        :state_timeout,
+        :no_answer,
+        _state,
+        %Data{request: {_ref, kind, _started}} = data
+      ) do
     request_finished(data, kind, :no_answer)
     no_answer(forget(data), kind)
   end
@@ -229,7 +234,10 @@ defmodule Matara.Execution.LlmWorker do
         :info,
         {:extension_faults, [_ | _] = faults},
         :setting_up,
-        %Data{request: {_ref, :prepare}, steps: [%{action: {:prepare, identifier, _}} | _]} = data
+        %Data{
+          request: {_ref, :prepare, _started},
+          steps: [%{action: {:prepare, identifier, _}} | _]
+        } = data
       ) do
     if Extensions.unavailable?(faults, identifier),
       do: extension_dropped(data),
@@ -343,8 +351,10 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp go(:assigning, data) do
-    case WorkerScope.assign(data.work_item_id) do
-      :ok -> {:next_state, :creating, fresh(data)}
+    with :ok <- WorkerScope.assign(data.work_item_id),
+         {:ok, token} <- Workbenches.create_token(data.workbench_id, data.work_item_id) do
+      {:next_state, :creating, fresh(%{data | access_token: token})}
+    else
       {:error, :not_found} -> retry(data)
       {:error, reason} -> {:stop, {:shutdown, {:cannot_assign, reason}}}
     end
@@ -357,7 +367,8 @@ defmodule Matara.Execution.LlmWorker do
           Scope.system(),
           data.provider_id,
           data.workbench_id,
-          data.offer
+          data.offer,
+          data.access_token
         )
       end)
 
@@ -480,7 +491,7 @@ defmodule Matara.Execution.LlmWorker do
   defp issue(data, kind, ask) do
     case ask.() do
       {:ok, ref} ->
-        {:keep_state, %{data | request: {ref, kind}, request_started: System.monotonic_time()},
+        {:keep_state, %{data | request: {ref, kind, System.monotonic_time()}},
          [{:state_timeout, Map.fetch!(data.options.timings, kind), :no_answer}]}
 
       {:error, reason} ->
@@ -503,11 +514,11 @@ defmodule Matara.Execution.LlmWorker do
   defp failed?({:error, _reason}), do: true
   defp failed?(_reply), do: false
 
-  defp request_finished(data, kind, result) do
+  defp request_finished(%Data{request: {_ref, _kind, started}} = data, kind, result) do
     Telemetry.emit(
       data,
       [:provider_request, :stop],
-      %{duration: Telemetry.since(data.request_started)},
+      %{duration: Telemetry.since(started)},
       %{
         kind: kind,
         result: result
@@ -798,11 +809,7 @@ defmodule Matara.Execution.LlmWorker do
   defp begin_setup(data) do
     workbench = Map.take(data, [:work_item_id, :workbench_id, :harness])
 
-    case Setup.steps(workbench, data.options.extensions) do
-      {:ok, []} ->
-        Workbenches.update(data.workbench_id, state: :ready)
-        set_up(data)
-
+    case Setup.steps(workbench, data.options) do
       {:ok, steps} ->
         Workbenches.update(data.workbench_id, state: :ready, setup_started_at: DateTime.utc_now())
         {:next_state, :setting_up, %{data | steps: steps}}
@@ -1078,14 +1085,15 @@ defmodule Matara.Execution.LlmWorker do
 
   defp forget(%Data{request: nil} = data), do: data
 
-  defp forget(%Data{request: {ref, _kind}} = data) do
+  defp forget(%Data{request: {ref, _kind, _started}} = data) do
     stop_prepare(data)
     Process.demonitor(ref, [:flush])
     %{data | request: nil}
   end
 
-  defp stop_prepare(%Data{request: {_ref, :prepare}, steps: [%{task: pid} | _rest]} = data),
-    do: Task.Supervisor.terminate_child(data.options.tasks, pid)
+  defp stop_prepare(
+         %Data{request: {_ref, :prepare, _started}, steps: [%{task: pid} | _rest]} = data
+       ), do: Task.Supervisor.terminate_child(data.options.tasks, pid)
 
   defp stop_prepare(_data), do: :ok
 

@@ -6,6 +6,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
   import MataraWeb.ScriptedWorkbenchProvider,
     only: [offer: 1, offer: 3, workbench: 2, workbench: 4]
 
+  alias Matara.Access.AccessToken
   alias Matara.Access.Scope
   alias Matara.WorkbenchProviders
   alias Matara.WorkbenchProviders.Command
@@ -17,6 +18,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
   alias MataraWeb.ScriptedWorkbenchProvider
 
   @owner %Scope{kind: :user, role: :owner}
+  @access_token %AccessToken{token: "secret"}
 
   setup do
     port = ScriptedWorkbenchProvider.start_server!()
@@ -38,6 +40,9 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
   defp call(fun, scope, id), do: outcome(apply(WorkbenchProviders, fun, [scope, id]))
   defp call(fun, scope, id, a), do: outcome(apply(WorkbenchProviders, fun, [scope, id, a]))
   defp call(fun, scope, id, a, b), do: outcome(apply(WorkbenchProviders, fun, [scope, id, a, b]))
+
+  defp call(fun, scope, id, a, b, c),
+    do: outcome(apply(WorkbenchProviders, fun, [scope, id, a, b, c]))
 
   defp outcome({:ok, ref}) do
     receive do
@@ -191,14 +196,14 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
   end
 
   describe "calls" do
-    test "workbench/create sends the Workbench and offer and returns :ok", ctx do
+    test "workbench/create sends the Workbench, offer and access token and returns :ok", ctx do
       provider = connect(ctx)
       ScriptedWorkbenchProvider.script(provider, "workbench/create", {:ok, %{}})
 
-      assert :ok = call(:create_workbench, @owner, ctx.id, "wb_1", "audio")
+      assert :ok = call(:create_workbench, @owner, ctx.id, "wb_1", "audio", @access_token)
 
       assert_receive {:from_matara, "workbench/create",
-                      %{"workbenchId" => "wb_1", "offer" => "audio"}}
+                      %{"workbenchId" => "wb_1", "offer" => "audio", "accessToken" => "secret"}}
     end
 
     test "workbench/list returns Workbenches", ctx do
@@ -273,7 +278,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
       )
 
       assert {:error, %ProviderError{message: message, data: nil}} =
-               call(:create_workbench, @owner, ctx.id, "wb_1", "audio")
+               call(:create_workbench, @owner, ctx.id, "wb_1", "audio", @access_token)
 
       assert String.length(message) == 1_000
     end
@@ -316,9 +321,9 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
           ScriptedWorkbenchProvider.script(provider, "workbench/create", {:ok, %{}})
 
           assert {:error, :invalid_request} =
-                   call(:create_workbench, @owner, ctx.id, <<255>>, "audio")
+                   call(:create_workbench, @owner, ctx.id, <<255>>, "audio", @access_token)
 
-          assert :ok = call(:create_workbench, @owner, ctx.id, "wb_1", "audio")
+          assert :ok = call(:create_workbench, @owner, ctx.id, "wb_1", "audio", @access_token)
 
           assert :ok = WorkbenchProviders.send_agent_message(@owner, ctx.id, "wb_1", 1, <<255>>)
 
@@ -351,7 +356,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
       )
 
       assert {:error, %ProviderError{code: -32_002, message: "No capacity", data: nil}} =
-               call(:create_workbench, @owner, ctx.id, "wb_1", "audio")
+               call(:create_workbench, @owner, ctx.id, "wb_1", "audio", @access_token)
 
       assert {:error, %ProviderError{code: -32_003, data: %{"harness" => "x"}}} =
                call(:start_agent, @owner, ctx.id, "wb_1", "x")
@@ -484,7 +489,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
 
     test "a provider that is not connected cannot be called", ctx do
       assert {:error, :not_connected} =
-               call(:create_workbench, @owner, ctx.id, "wb_1", "a")
+               call(:create_workbench, @owner, ctx.id, "wb_1", "a", @access_token)
 
       assert {:error, :not_connected} =
                WorkbenchProviders.send_agent_message(@owner, ctx.id, "wb_1", 1, "{}")

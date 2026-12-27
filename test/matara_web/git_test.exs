@@ -5,6 +5,7 @@ defmodule MataraWeb.GitTest do
 
   alias Matara.Access
   alias Matara.CrossContext
+  alias Matara.Execution.Setup
   alias Matara.Repositories.GitStorage.Walgit
   alias Matara.Work.Projections
   alias Matara.WorkSubscribers
@@ -88,7 +89,9 @@ defmodule MataraWeb.GitTest do
     git(local, ~w(-c user.name=Test -c user.email=test@example.test commit -m Change))
     git(local, ["tag", "release"])
     {:ok, %{token: worker}} = Access.create_token(%{principal: ctx.scope.principal})
-    git(local, bearer(ctx, worker) ++ ["push", "--tags", url, "main"])
+    home = configure_git(ctx, worker)
+    clone_url = MataraWeb.Endpoint.url() <> repo_path(ctx.order)
+    git(local, ["push", "--tags", clone_url, "main"], env: [{"HOME", home}])
     git(ctx.tmp_dir, bearer(ctx, ctx.owner) ++ ["clone", url, copy])
     assert git(copy, ["symbolic-ref", "HEAD"]) == "refs/heads/main"
     assert git(copy, ["rev-parse", "HEAD"]) == git(local, ["rev-parse", "HEAD"])
@@ -215,8 +218,20 @@ defmodule MataraWeb.GitTest do
   defp bearer(ctx, token),
     do: ["-c", "http.#{ctx.base}/.extraHeader=Authorization: Bearer #{token}"]
 
-  defp git(dir, args) do
-    {output, status} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+  defp configure_git(ctx, token) do
+    %{action: {:exec, command}} = Setup.git(MataraWeb.Endpoint.url())
+    script = Path.join(ctx.tmp_dir, "configure-git")
+    File.write!(script, command.stdin)
+    home = Path.join(ctx.tmp_dir, "home")
+    File.mkdir_p!(home)
+
+    env = [{"HOME", home}, {"MATARA_URL", ctx.base}, {"MATARA_TOKEN", token}]
+    assert {"", 0} = System.cmd("sh", [script], env: env ++ Map.to_list(command.env))
+    home
+  end
+
+  defp git(dir, args, options \\ []) do
+    {output, status} = System.cmd("git", args, [cd: dir, stderr_to_stdout: true] ++ options)
     assert status == 0, output
     String.trim(output)
   end
