@@ -25,7 +25,9 @@ defmodule Matara.Execution.ExtensionHooksTest do
   @beta "com.example.beta"
 
   setup tags do
-    setup_execution(timings: Map.get(tags, :timings, []))
+    ctx = setup_execution(timings: Map.get(tags, :timings, []))
+    Extensions.subscribe_to_faults(ctx.options.extensions)
+    ctx
   end
 
   defp owner, do: Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -47,6 +49,8 @@ defmodule Matara.Execution.ExtensionHooksTest do
                     } = request},
                    3_000
 
+    unavailable = "Extension #{identifier} is unavailable"
+    assert_receive {:extension_faults, [^unavailable]}, 3_000
     {socket, request}
   end
 
@@ -229,12 +233,14 @@ defmodule Matara.Execution.ExtensionHooksTest do
     %{id: id, wb: wb, provider: provider} = place(healthy(ctx, 2))
     prepare_of(alpha, wb)
 
+    ScriptedWorkbenchProvider.script(provider, "workbench/destroy", {:hold, :destroy})
     ScriptedExtension.disconnect(alpha)
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
+    {socket, request} = await_initialize(@alpha)
+    ScriptedWorkbenchProvider.reply(provider, :destroy, {:ok, %{}})
     destroyed(beta, wb)
     assert_no_tasks(ctx)
-    {socket, request} = await_initialize(@alpha)
     refute_receive {:from_matara, "workbench/create", _}, 200
 
     answer(socket, request, %{})

@@ -59,13 +59,16 @@ defmodule MataraWeb.TopBarLiveExtensionsTest do
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.Extensions
+  alias Matara.Extensions.ConnectionManager
   alias MataraWeb.TopBarLive
 
   @unavailable "Extension com.example.clone is unavailable"
 
   setup %{conn: conn} do
     owner = AcceptanceFixtures.user(:owner)
-    start_supervised!({Matara.Extensions.Supervisor, callers: [self()]})
+    Extensions.subscribe_to_faults()
+    start_supervised!({Extensions.Supervisor, callers: [self()]})
+    await_faults([])
 
     %{conn: log_in_user(conn, owner), scope: Accounts.scope_for_user(owner)}
   end
@@ -77,16 +80,19 @@ defmodule MataraWeb.TopBarLiveExtensionsTest do
 
   defp props(view), do: LiveSvelte.Test.get_svelte(view, name: "AppTopBar").props
 
-  defp register(scope) do
-    Extensions.subscribe_to_faults()
+  defp await_faults(faults) do
+    assert_receive {:extension_faults, ^faults}, 2_000
+    :sys.get_state(ConnectionManager)
+  end
 
+  defp register(scope) do
     {:ok, _} =
       Extensions.register(scope, "com.example.clone", %{
         "title" => "Clone",
         "websocket_url" => "ws://127.0.0.1:1"
       })
 
-    assert_receive {:extension_faults, [@unavailable]}, 2_000
+    await_faults([@unavailable])
   end
 
   test "reads the faults when it mounts", ctx do
@@ -103,7 +109,7 @@ defmodule MataraWeb.TopBarLiveExtensionsTest do
 
     extension = Extensions.get_extension!(ctx.scope, "com.example.clone")
     {:ok, _} = Extensions.delete_extension(ctx.scope, extension)
-    assert_receive {:extension_faults, []}, 2_000
+    await_faults([])
     render(view)
     assert props(view)["faults"] == []
   end
