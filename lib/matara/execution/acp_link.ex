@@ -4,6 +4,7 @@ defmodule Matara.Execution.AcpLink do
 
   import Ecto.Changeset
 
+  alias ACP2.Client
   alias Matara.Ids
 
   @primary_key {:workbench_id, TypeID, prefix: Ids.workbench_prefix(), type: :uuid,
@@ -11,7 +12,7 @@ defmodule Matara.Execution.AcpLink do
   schema "execution_acp_links" do
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
 
-    field :client, Matara.Execution.AcpClientType
+    embeds_one :client, Client, on_replace: :delete
     field :ready, :boolean, default: false
     field :prompting, :boolean, default: false
     field :session_id, :string
@@ -27,11 +28,14 @@ defmodule Matara.Execution.AcpLink do
     timestamps(type: :utc_datetime_usec)
   end
 
-  @columns ~w(client ready prompting session_id received sent turns reported_nano stops system_in_prompt generation)a
+  @columns ~w(ready prompting session_id received sent turns reported_nano stops system_in_prompt generation)a
 
   def overwrite(%__MODULE__{} = link) do
+    holding_a_client = change(%{link | client: %Client{}})
+
     @columns
-    |> Enum.reduce(change(link), &force_change(&2, &1, Map.fetch!(link, &1)))
+    |> Enum.reduce(holding_a_client, &force_change(&2, &1, Map.fetch!(link, &1)))
+    |> put_embed(:client, link.client)
     |> optimistic_lock(:lock_version)
   end
 end
