@@ -138,28 +138,30 @@ defmodule Matara.Execution.Prompts do
         %{label: label, file: file} -> "\n- #{label} (#{file.size} bytes, sha256 #{file.sha256})"
       end)
 
-    "\n\nInputs attached to this item:" <>
-      lines <>
-      "\n" <>
-      paragraph([
-        "A Station further down sees an input only if you attach the same File to the child item you create,",
-        "so pass inputs on by intent:",
-        "attach to each child the inputs it needs, and no others,",
-        "with the `attachments` argument of `create_work_item`:",
-        "a File input by its `file_sha256` (the sha256 shown above), a link by its `url`."
-      ]) <> download(attachments)
+    parts = [
+      "Inputs attached to this item:" <> lines <> "\n" <> pass_on(),
+      download(attachments)
+    ]
+
+    "\n\n" <> (parts |> Enum.reject(&blank?/1) |> Enum.join("\n\n"))
+  end
+
+  defp pass_on do
+    paragraph([
+      "A Station further down sees an input only if you attach the same File to the child item you create,",
+      "so pass inputs on by intent:",
+      "attach to each child the inputs it needs, and no others,",
+      "with the `attachments` argument of `create_work_item`:",
+      "a File input by its `file_sha256` (the sha256 shown above), a link by its `url`."
+    ])
   end
 
   defp download(attachments) do
     if Enum.any?(attachments, &Map.has_key?(&1, :file)) do
       """
-
-
       To read a File input, download it by its sha256 and choose the name to save it under:
       curl -fsS -H "Authorization: Bearer $MATARA_TOKEN" -o <name> "$MATARA_URL/worker/v1/files/<sha256>"\
       """
-    else
-      ""
     end
   end
 
