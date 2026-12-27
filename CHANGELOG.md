@@ -46,6 +46,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Always offer agents web search and page reading (#517)
 - Let agents search the web and read pages through Extensions (#516)
 - Let agents download the input Files of their Work Item (#514)
 - Let agents clone and push the Repositories of their Work Order from a Workbench (#511)

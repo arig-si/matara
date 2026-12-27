@@ -180,7 +180,7 @@ The Extension is sent only the name.
 #### Web Providers
 
 A Web Provider searches the web, reads web pages or does both.
-Matara asks the Extensions with `"webProviders":true` what they have with [`webProvider/list`](#webproviderlist), and an agent has the tools some provider can serve:
+Matara asks the Extensions with `"webProviders":true` what they have with [`webProvider/list`](#webproviderlist), and names them to agents in the descriptions of two tools:
 
 | Tool | What Matara asks the Extension |
 | --- | --- |
@@ -193,6 +193,9 @@ When two Extensions offer a provider of the same name for the same tool, Matara 
 When the agent names no provider, Matara asks the first one by name.
 If that one fails, Matara asks the next, and `web_search` tells the agent the `message` of each failure.
 When the agent names one, no other is asked.
+
+Every agent has both tools, also when no Extension has a provider for them.
+A call then tells the agent that none is available on this installation, and that it can report this if it cannot complete its Work Item without one.
 
 ### `workbench/prepare`
 
