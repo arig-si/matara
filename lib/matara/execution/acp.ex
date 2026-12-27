@@ -20,6 +20,7 @@ defmodule Matara.Execution.Acp do
   @cwd "/workspace"
   @server "matara"
   @max_line 7_900_000
+  @null_character "The arguments hold a null character, which cannot be stored. Make the call again without it."
   @stop_window to_timeout(minute: 10)
   @max_stops 2
 
@@ -172,8 +173,11 @@ defmodule Matara.Execution.Acp do
 
   defp handle_effect(step, {:cost_reported, cost}, _context), do: effect(step, {:cost, cost})
 
-  defp handle_effect(step, {:mcp_requested, id, request}, _context),
-    do: effect(step, {:tool_request, tool_key(step.link, id), request})
+  defp handle_effect(step, {:mcp_requested, id, request}, _context) do
+    if null_character?(request.params),
+      do: answer_tool(step, id, {:error, -32_602, @null_character}),
+      else: effect(step, {:tool_request, tool_key(step.link, id), request})
+  end
 
   defp handle_effect(step, {:permission_requested, id, request}, _context) do
     {:ok, client, message} =
@@ -181,6 +185,14 @@ defmodule Matara.Execution.Acp do
 
     send_message(step, client, message)
   end
+
+  defp null_character?(text) when is_binary(text), do: String.contains?(text, <<0>>)
+  defp null_character?(list) when is_list(list), do: Enum.any?(list, &null_character?/1)
+
+  defp null_character?(map) when is_map(map),
+    do: Enum.any?(map, fn {key, value} -> null_character?(key) or null_character?(value) end)
+
+  defp null_character?(_scalar), do: false
 
   defp permission(options) do
     option =

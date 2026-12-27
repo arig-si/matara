@@ -352,6 +352,29 @@ defmodule Matara.Execution.AcpTest do
       assert {:error, :unknown_request} = Acp.answer(link, "0:7", {:result, %{}})
     end
 
+    test "refuses a tool call that holds a null character, and keeps none of it" do
+      for arguments <- [%{"result" => "a\0b"}, %{"notes" => [%{"a\0b" => 1}]}] do
+        step =
+          feed(
+            configured_link(),
+            request("tool-1", "mcp/message", %{
+              "serverId" => "matara",
+              "requestId" => "r-1",
+              "method" => "tools/call",
+              "params" => %{"name" => "return_result", "arguments" => arguments}
+            })
+          )
+
+        assert [] = step.effects
+        assert step.link.client.mcp_requests == []
+
+        assert [%{"id" => "tool-1", "result" => %{"error" => %{"message" => message}}}] =
+                 sent(step)
+
+        assert message =~ "null character"
+      end
+    end
+
     test "answers a result that is too large with an error" do
       step = tool_request(configured_link(), 7)
 
