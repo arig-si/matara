@@ -16,6 +16,5 @@ defmodule MataraWeb.WorkItemMcp.Tools.WebFetch do
   end
 
   @impl true
-  def execute(params, frame),
-    do: reply(frame, &Execution.fetch_web_page(&1, &1.subject_id, params))
+  def execute(params, frame), do: reply(frame, &Execution.fetch_web_page(&1, params))
 end

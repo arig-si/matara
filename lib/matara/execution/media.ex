@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Media do
-  @moduledoc "The images, videos, audio and 3D models Extensions generate for the agent of a Work Item."
+  @moduledoc "The images, videos, audio and 3D models Extensions generate for a Harness."
 
   import Matara.Execution.ExtensionFailure, only: [failed: 2]
 
@@ -106,9 +106,9 @@ defmodule Matara.Execution.Media do
     end
   end
 
-  def generate(work_item_id, %{model: model, input: input} = request) do
+  def generate(scope, %{model: model, input: input} = request) do
     with {:ok, identifier, name} <- find(model),
-         {:ok, workbench} <- Workbenches.fetch_for_work_item(work_item_id) do
+         {:ok, workbench} <- Workbenches.fetch_for_caller(scope) do
       params = %{
         workbenchId: to_string(workbench.id),
         model: name,

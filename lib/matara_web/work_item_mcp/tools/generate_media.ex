@@ -22,6 +22,5 @@ defmodule MataraWeb.WorkItemMcp.Tools.GenerateMedia do
   end
 
   @impl true
-  def execute(params, frame),
-    do: reply(frame, &Execution.generate_media(&1, &1.subject_id, params))
+  def execute(params, frame), do: reply(frame, &Execution.generate_media(&1, params))
 end

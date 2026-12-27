@@ -6,6 +6,8 @@ defmodule ACP2.Incoming do
   alias ACP2.ConfigOptionUpdate
   alias ACP2.InitializeResponse
   alias ACP2.McpRequest
+  alias ACP2.MessageChunk
+  alias ACP2.MessageUpdate
   alias ACP2.NewSessionResponse
   alias ACP2.PermissionRequest
   alias ACP2.PromptResponse
@@ -13,6 +15,7 @@ defmodule ACP2.Incoming do
   alias ACP2.SessionNotification
   alias ACP2.SetConfigOptionResponse
   alias ACP2.StateUpdate
+  alias ACP2.ToolCallUpdate
   alias ACP2.UsageUpdate
   alias JSONRPC.Error
   alias JSONRPC.Notification
@@ -30,8 +33,11 @@ defmodule ACP2.Incoming do
   }
 
   @updates %{
+    "agent_message" => %MessageUpdate{},
+    "agent_message_chunk" => %MessageChunk{},
     "config_option_update" => %ConfigOptionUpdate{},
     "state_update" => %StateUpdate{},
+    "tool_call_update" => %ToolCallUpdate{},
     "usage_update" => %UsageUpdate{}
   }
 
@@ -167,4 +173,19 @@ defmodule ACP2.Incoming do
 
   defp updated(client, %ConfigOptionUpdate{config_options: options}),
     do: {%{client | config_options: options}, [], []}
+
+  defp updated(client, %MessageChunk{content: %{"type" => "text", "text" => text}} = chunk)
+       when is_binary(text), do: {client, [], [{:text_added, chunk.message_id, text}]}
+
+  defp updated(client, %MessageChunk{}), do: {client, [], []}
+  defp updated(client, %MessageUpdate{content: nil}), do: {client, [], []}
+
+  defp updated(client, %MessageUpdate{message_id: message_id, content: content}) do
+    text =
+      for %{"type" => "text", "text" => text} when is_binary(text) <- content, into: "", do: text
+
+    {client, [], [{:text_replaced, message_id, text}]}
+  end
+
+  defp updated(client, %ToolCallUpdate{tool_call_id: id}), do: {client, [], [{:tool_called, id}]}
 end

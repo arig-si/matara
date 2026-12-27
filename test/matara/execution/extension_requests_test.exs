@@ -4,7 +4,6 @@ defmodule Matara.Execution.ExtensionRequestsTest do
   import Matara.ExecutionFixtures
 
   alias Matara.Execution.ExtensionRequests
-  alias Matara.Execution.Workbenches
   alias Matara.Ids
   alias MataraWeb.ScriptedWorkbenchProvider
 
@@ -15,20 +14,8 @@ defmodule Matara.Execution.ExtensionRequestsTest do
     setup_execution(dispatcher?: false)
   end
 
-  defp record(ctx, state \\ :ready) do
-    wb = Ids.new_workbench_id()
-
-    {:ok, _} =
-      Workbenches.insert(
-        id: wb,
-        work_item_id: Ids.new_work_item_id(),
-        provider_id: ctx.provider.id,
-        offer: "general",
-        state: state
-      )
-
-    to_string(wb)
-  end
+  defp record(ctx, state \\ :ready),
+    do: record_workbench(session(nil, %{}, %{}, caller: false), ctx.provider, state)
 
   defp exec(params),
     do: ExtensionRequests.handle_request("com.example.a", "workbench/exec", params)
@@ -103,30 +90,6 @@ defmodule Matara.Execution.ExtensionRequestsTest do
           %{"workbenchId" => "wb_1", "command" => [], "timeoutMs" => 3_600_001}
         ] do
       assert {:error, -32_602, "Invalid params"} = exec(params)
-    end
-  end
-
-  describe "workItem/get" do
-    defp get(work_item_id) do
-      params = %{"workItemId" => work_item_id}
-      ExtensionRequests.handle_request("com.example.a", "workItem/get", params)
-    end
-
-    test "says whether the Work Item has ended", ctx do
-      id = work_item(ctx.provider, %{}, %{}, [])
-      assert get(id) == {:ok, %{ended: false}}
-
-      member = Matara.Accounts.scope_for_user(Matara.AcceptanceFixtures.user(:member))
-      Matara.WorkFixtures.cancel_work_item(member, id, %{})
-      Matara.WorkSubscribers.run(Matara.WorkSubscribers.all())
-      assert get(id) == {:ok, %{ended: true}}
-    end
-
-    test "does not know a Work Item that does not exist" do
-      unknown = {:error, -32_014, "Unknown Work Item"}
-      assert get(to_string(Ids.new_work_item_id())) == unknown
-      assert get("nonsense") == unknown
-      assert get(nil) == {:error, -32_602, "Invalid params"}
     end
   end
 

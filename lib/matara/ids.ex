@@ -9,6 +9,7 @@ defmodule Matara.Ids do
   def blocker_prefix, do: "blk"
   def workbench_provider_prefix, do: "wprv"
   def workbench_prefix, do: "wb"
+  def session_prefix, do: "ses"
   def timer_prefix, do: "tmr"
   def extension_storage_entry_prefix, do: "extkv"
 
@@ -21,6 +22,10 @@ defmodule Matara.Ids do
   def new_blocker_id, do: TypeID.new(blocker_prefix())
   def new_workbench_provider_id, do: TypeID.new(workbench_provider_prefix())
   def new_workbench_id, do: TypeID.new(workbench_prefix())
+  def new_session_id, do: TypeID.new(session_prefix())
+
+  def blocker_id_of_session(%TypeID{} = session_id),
+    do: TypeID.from_uuid!(blocker_prefix(), TypeID.uuid(session_id))
 
   def parse_floor_id(value), do: parse(value, floor_prefix())
   def parse_revision_id(value), do: parse(value, revision_prefix())

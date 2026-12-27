@@ -1,5 +1,5 @@
 defmodule Matara.Execution.ExtensionFailure do
-  @moduledoc "Why an Extension did not give an agent what it asked for, in words for the agent."
+  @moduledoc "Why an Extension did not give what it was asked for."
 
   alias JSONRPC.Error
 

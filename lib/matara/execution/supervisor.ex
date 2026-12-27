@@ -5,7 +5,6 @@ defmodule Matara.Execution.Supervisor do
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.SetupDrops
   alias Matara.Execution.TreeConfig
-  alias Matara.Execution.WorkItemWakeups
 
   def child_spec(%TreeConfig{} = options),
     do: %{id: options.supervisor, start: {__MODULE__, :start_link, [options]}, type: :supervisor}
@@ -22,14 +21,11 @@ defmodule Matara.Execution.Supervisor do
         {Registry, keys: :unique, name: options.registry},
         {Task.Supervisor, name: options.tasks},
         {DynamicSupervisor, name: options.workers, strategy: :one_for_one}
-      ] ++ dispatcher(options) ++ wakeups(options)
+      ] ++ dispatcher(options)
 
     Supervisor.init(children, strategy: :rest_for_one)
   end
 
   defp dispatcher(%TreeConfig{dispatcher?: true} = options), do: [{Dispatcher, options}]
   defp dispatcher(%TreeConfig{dispatcher?: false}), do: []
-
-  defp wakeups(%TreeConfig{wakeups?: true} = options), do: [{WorkItemWakeups, options}]
-  defp wakeups(%TreeConfig{wakeups?: false}), do: []
 end

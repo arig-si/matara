@@ -9,6 +9,11 @@ defmodule Matara.Execution.Acp do
   alias ACP2.SystemPrompt
   alias ACP2.TextContent
   alias Matara.Execution.AcpLink
+  alias Matara.Execution.Events.CostReported
+  alias Matara.Execution.Events.SessionBusy
+  alias Matara.Execution.Events.SessionIdle
+  alias Matara.Execution.Events.SessionOpened
+  alias Matara.Execution.Events.TextWritten
   alias Matara.Execution.MessageNumbers
 
   defmodule Step do
@@ -20,9 +25,10 @@ defmodule Matara.Execution.Acp do
   @cwd "/workspace"
   @server "matara"
   @max_line 7_900_000
-  @null_character "The arguments hold a null character, which cannot be stored. Make the call again without it."
+  @null_character "The arguments hold a null character, which cannot be stored."
   @stop_window to_timeout(minute: 10)
   @max_stops 2
+  @nano 1_000_000_000
 
   def begin(%AcpLink{} = link) do
     version = :matara |> Application.spec(:vsn) |> to_string()
@@ -54,24 +60,54 @@ defmodule Matara.Execution.Acp do
     end
   end
 
-  def prompt(%AcpLink{} = link, text, opening?) do
-    cond do
-      opening? and link.turns > 0 ->
-        {:error, :opening_sent}
+  def prompt(%AcpLink{} = link, text, instructions) do
+    if free?(link) do
+      {:ok, client, message} =
+        ACP2.prompt(link.client, with_instructions(link, text, instructions))
 
-      byte_size(text) > @max_line - 1_000 ->
-        {:error, :too_large}
+      link = nothing_written(%{link | turns: link.turns + 1, prompting: true})
 
-      free?(link) ->
-        {:ok, client, message} = ACP2.prompt(link.client, text)
-        link = %{link | turns: link.turns + 1, prompting: true}
-
-        {:ok, %Step{link: link} |> send_message(client, message) |> number()}
-
-      true ->
-        {:error, :busy}
+      {:ok,
+       %Step{link: link}
+       |> send_message(client, message)
+       |> effect({:busy, prompted: true})
+       |> number()}
+    else
+      {:error, :busy}
     end
   end
+
+  defp with_instructions(%{turns: 0, system_in_prompt: true}, text, instructions),
+    do: instructions <> "\n\n" <> text
+
+  defp with_instructions(_link, text, _instructions), do: text
+
+  def events(effects, session_id, model, now) do
+    Enum.flat_map(effects, fn effect ->
+      case event(effect, model) do
+        nil -> []
+        event -> [%{event | session_id: session_id, at: now}]
+      end
+    end)
+  end
+
+  defp event({:ready, opts}, _model), do: struct!(SessionOpened, opts)
+  defp event({:busy, opts}, _model), do: struct!(SessionBusy, opts)
+  defp event({:text, text}, _model), do: %TextWritten{text: text}
+  defp event({:cost, nano}, model), do: %CostReported{amount_nano: nano, model: model}
+  defp event({:idle, :ok, text}, _model), do: %SessionIdle{outcome: :done, text: text}
+
+  defp event({:idle, {:failed, cause}, text}, _model),
+    do: %SessionIdle{outcome: :failed, error: inspect(cause), text: text}
+
+  defp event(_effect, _model), do: nil
+
+  def interruption(%AcpLink{client: %Client{state: state}} = link, session_id, now)
+      when link.prompting or state != :idle do
+    [%SessionIdle{session_id: session_id, outcome: :interrupted, text: text(link), at: now}]
+  end
+
+  def interruption(_link, _session_id, _now), do: []
 
   def pending_tools(%AcpLink{client: nil}), do: []
 
@@ -99,7 +135,9 @@ defmodule Matara.Execution.Acp do
         received: 0,
         stops: stops,
         system_in_prompt: false,
-        generation: link.generation + 1
+        generation: link.generation + 1,
+        written: [],
+        tool_call_ids: []
     }
   end
 
@@ -112,13 +150,13 @@ defmodule Matara.Execution.Acp do
   defp free?(_link), do: false
 
   defp state_changed(%{link: %{prompting: true}} = step, _previous, %{state: :idle} = update),
-    do: turn_ended(step, outcome(update))
+    do: stopped(step, outcome(update))
 
   defp state_changed(%{link: %{prompting: false}} = step, :idle, _update),
-    do: effect(step, :unprompted_started)
+    do: step |> update_link(&nothing_written/1) |> effect({:busy, prompted: false})
 
   defp state_changed(%{link: %{prompting: false}} = step, _previous, %{state: :idle}),
-    do: effect(step, :unprompted_ended)
+    do: stopped(step, :ok)
 
   defp state_changed(step, _previous, _update), do: step
 
@@ -128,8 +166,44 @@ defmodule Matara.Execution.Acp do
 
   defp outcome(%{stop_reason: reason}), do: {:failed, {:incomplete, reason}}
 
-  defp turn_ended(step, outcome),
-    do: step |> put(prompting: false) |> effect({:turn_ended, outcome})
+  defp stopped(step, outcome) do
+    step
+    |> effect({:idle, outcome, text(step.link)})
+    |> put(prompting: false)
+    |> update_link(&nothing_written/1)
+  end
+
+  defp nothing_written(link), do: %{link | written: [], tool_call_ids: []}
+
+  defp text(%{written: written}) do
+    case for(%{"text" => text} <- written, text != "", do: text) do
+      [] -> nil
+      texts -> Enum.join(texts, "\n\n")
+    end
+  end
+
+  defp put_text(link, message_id, change) do
+    if Enum.any?(link.written, &(&1["message_id"] == message_id)) do
+      written =
+        for message <- link.written do
+          if message["message_id"] == message_id,
+            do: Map.update!(message, "text", change),
+            else: message
+        end
+
+      %{link | written: written}
+    else
+      %{link | written: link.written ++ [%{"message_id" => message_id, "text" => change.("")}]}
+    end
+  end
+
+  defp tool_requested(step, %{method: "tools/call"}), do: called_a_tool(step)
+  defp tool_requested(step, _request), do: step
+
+  defp called_a_tool(step) do
+    step = if text = text(step.link), do: effect(step, {:text, text}), else: step
+    put(step, written: [])
+  end
 
   defp handle_effect(step, {:initialized, _capabilities}, context),
     do: open_session(step, context)
@@ -169,14 +243,39 @@ defmodule Matara.Execution.Acp do
   defp handle_effect(step, {:prompt_inserted, _id, _message_id}, _context), do: step
 
   defp handle_effect(step, {:prompt_rejected, _id, error}, _context),
-    do: turn_ended(step, {:failed, {:rpc, error.code, error.message}})
+    do: stopped(step, {:failed, {:rpc, error.code, error.message}})
 
-  defp handle_effect(step, {:cost_reported, cost}, _context), do: effect(step, {:cost, cost})
+  defp handle_effect(step, {:cost_reported, %{amount: amount, currency: "USD"}}, _context)
+       when is_number(amount) do
+    total = round(amount * @nano)
+    more = total - step.link.reported_nano
+
+    if more > 0,
+      do: step |> put(reported_nano: total) |> effect({:cost, more}),
+      else: step
+  end
+
+  defp handle_effect(step, {:cost_reported, _cost}, _context), do: step
+
+  defp handle_effect(step, {:text_added, message_id, text}, _context),
+    do: update_link(step, &put_text(&1, message_id, fn written -> written <> text end))
+
+  defp handle_effect(step, {:text_replaced, message_id, text}, _context),
+    do: update_link(step, &put_text(&1, message_id, fn _written -> text end))
+
+  defp handle_effect(%{link: link} = step, {:tool_called, id}, _context) do
+    if id in link.tool_call_ids,
+      do: step,
+      else: step |> called_a_tool() |> put(tool_call_ids: [id | link.tool_call_ids])
+  end
 
   defp handle_effect(step, {:mcp_requested, id, request}, _context) do
     if null_character?(request.params),
       do: answer_tool(step, id, {:error, -32_602, @null_character}),
-      else: effect(step, {:tool_request, tool_key(step.link, id), request})
+      else:
+        step
+        |> tool_requested(request)
+        |> effect({:tool_request, tool_key(step.link, id), request})
   end
 
   defp handle_effect(step, {:permission_requested, id, request}, _context) do
@@ -211,7 +310,7 @@ defmodule Matara.Execution.Acp do
 
   defp open_session(step, context) do
     params = %NewSessionRequest{cwd: @cwd, mcp_servers: [mcp_server()]}
-    system_prompt = %SystemPrompt{content: [%TextContent{text: context.system}]}
+    system_prompt = %SystemPrompt{content: [%TextContent{text: context.instructions}]}
     step = put(step, reported_nano: 0)
 
     case ACP2.new_session(step.link.client, %{params | system_prompt: system_prompt}) do
@@ -259,7 +358,8 @@ defmodule Matara.Execution.Acp do
     end
   end
 
-  defp configure(step, []), do: step |> put(ready: true) |> effect(:ready)
+  defp configure(step, []),
+    do: step |> put(ready: true) |> effect({:ready, restarted: step.link.generation > 0})
 
   defp offers([]), do: "It offers none."
   defp offers(offered), do: "It offers #{Enum.map_join(offered, ", ", &inspect/1)}."
@@ -283,6 +383,7 @@ defmodule Matara.Execution.Acp do
 
   defp queue(step, line), do: %{step | out: [line | step.out]}
   defp effect(step, effect), do: %{step | effects: [effect | step.effects]}
+  defp update_link(step, change), do: %{step | link: change.(step.link)}
   defp put(step, changes), do: %{step | link: struct(step.link, changes)}
 
   defp number(%Step{link: link, out: out, effects: effects}) do

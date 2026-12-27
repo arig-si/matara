@@ -6,27 +6,17 @@ defmodule Matara.Execution.AcpLinksTest do
   alias Matara.Execution.AcpLink
   alias Matara.Execution.AcpLinks
   alias Matara.Execution.RetransmissionBuffer
-  alias Matara.Execution.Workbenches
 
   setup do
     ctx = setup_execution()
-    id = work_item(ctx.provider)
-    wb = Matara.Ids.new_workbench_id()
+    id = session(ctx.provider)
+    wb = record_workbench(id, ctx.provider)
 
-    {:ok, _} =
-      Workbenches.insert(
-        id: wb,
-        work_item_id: TypeID.from_string!(id),
-        provider_id: ctx.provider.id,
-        offer: "general",
-        state: :ready
-      )
-
-    Map.merge(ctx, %{wb: wb, item: id})
+    Map.merge(ctx, %{wb: wb, id: id})
   end
 
   test "saving bumps the lock version and keeps the buffered lines", ctx do
-    link = AcpLinks.insert(ctx.wb, ctx.item)
+    link = AcpLinks.insert(ctx.wb)
     assert %{lock_version: 1} = link
 
     saved = AcpLinks.save(%{link | sent: 2, turns: 1}, [{1, "a"}, {2, "b"}])
@@ -38,7 +28,7 @@ defmodule Matara.Execution.AcpLinksTest do
   end
 
   test "saving with a confirmation drops the confirmed lines in the same save", ctx do
-    link = AcpLinks.insert(ctx.wb, ctx.item)
+    link = AcpLinks.insert(ctx.wb)
     link = AcpLinks.save(%{link | sent: 2}, [{1, "a"}, {2, "b"}])
 
     AcpLinks.save(%{link | sent: 3}, [{3, "c"}], 2)
@@ -47,7 +37,7 @@ defmodule Matara.Execution.AcpLinksTest do
   end
 
   test "a stale copy cannot be saved", ctx do
-    link = AcpLinks.insert(ctx.wb, ctx.item)
+    link = AcpLinks.insert(ctx.wb)
     AcpLinks.save(%{link | sent: 1}, [{1, "a"}])
 
     assert_raise Ecto.StaleEntryError, fn -> AcpLinks.save(%{link | sent: 5}, [{2, "b"}]) end
@@ -57,14 +47,14 @@ defmodule Matara.Execution.AcpLinksTest do
   end
 
   test "a missing row cannot be saved", ctx do
-    link = AcpLinks.insert(ctx.wb, ctx.item)
+    link = AcpLinks.insert(ctx.wb)
     Repo.delete!(link)
 
     assert_raise Ecto.StaleEntryError, fn -> AcpLinks.save(link, []) end
   end
 
   test "keeps the client of the agent as it was", ctx do
-    link = AcpLinks.insert(ctx.wb, ctx.item)
+    link = AcpLinks.insert(ctx.wb)
 
     client = %ACP2.Client{
       phase: :session_open,
@@ -96,10 +86,10 @@ defmodule Matara.Execution.AcpLinksTest do
   end
 
   test "a reset empties the buffer and keeps the lock current", ctx do
-    link = AcpLinks.insert(ctx.wb, ctx.item)
+    link = AcpLinks.insert(ctx.wb)
     link = AcpLinks.save(%{link | sent: 1}, [{1, "a"}])
 
-    reset = AcpLinks.reset(ctx.wb, %{link | sent: 0, client: nil})
+    reset = AcpLinks.reset(ctx.id, %{link | sent: 0, client: nil}, [])
 
     assert %{lock_version: 3, sent: 0} = reset
     assert [] = RetransmissionBuffer.list(ctx.wb, 0)

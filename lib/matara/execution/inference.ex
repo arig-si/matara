@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Inference do
-  @moduledoc "Asks the Extension a Station names for the model its agent uses."
+  @moduledoc "Asks an Extension for the model a Harness uses."
 
   alias JSONRPC.Error
   alias Matara.Extensions

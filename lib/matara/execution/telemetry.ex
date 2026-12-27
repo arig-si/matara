@@ -1,7 +1,7 @@
 defmodule Matara.Execution.Telemetry do
-  @moduledoc "The events Execution emits to observe a running system, at `[:matara, :execution | path]`. Each carries `work_item_id`, `workbench_id` and `provider_id` where they exist."
+  @moduledoc "The events Execution emits to observe a running system, at `[:matara, :execution | path]`. Each carries `session_id`, `workbench_id` and `provider_id` where they exist."
 
-  @ids [:work_item_id, :workbench_id, :provider_id]
+  @ids [:session_id, :workbench_id, :provider_id]
 
   def emit(ids, path, measurements \\ %{}, meta \\ %{}),
     do: :telemetry.execute([:matara, :execution | path], measurements, Map.merge(take(ids), meta))
@@ -22,6 +22,9 @@ defmodule Matara.Execution.Telemetry do
   end
 
   def since_recorded(nil), do: 0
+
+  defp take(%{session: session} = ids),
+    do: ids |> Map.delete(:session) |> Map.put(:session_id, session.id) |> take()
 
   defp take(ids) do
     ids |> Map.take(@ids) |> Map.new(fn {key, value} -> {key, to_string(value)} end)

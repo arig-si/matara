@@ -10,7 +10,7 @@ defmodule Matara.Execution.Decisions do
 
   @list_timeout_ms to_timeout(second: 10)
   @timeout_ms to_timeout(minute: 2)
-  @none_available "No decision provider is available on this installation now. You can report this if you cannot complete your Work Item without it."
+  @none_available "No decision provider is available on this installation now."
 
   def providers do
     Extensions.decision_provider_extensions()
@@ -37,9 +37,9 @@ defmodule Matara.Execution.Decisions do
     end
   end
 
-  def decide(work_item_id, %{state: state, questions: questions} = request) do
+  def decide(scope, %{state: state, questions: questions} = request) do
     with :ok <- answerable(questions),
-         {:ok, workbench} <- Workbenches.fetch_for_work_item(work_item_id),
+         {:ok, workbench} <- Workbenches.fetch_for_caller(scope),
          {:ok, provider} <- named(providers(), request[:provider]) do
       params = %{
         workbenchId: to_string(workbench.id),

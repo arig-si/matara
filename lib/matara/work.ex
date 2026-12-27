@@ -6,7 +6,6 @@ defmodule Matara.Work do
   import Ecto.Query, only: [where: 2]
 
   alias Matara.Ids
-  alias Matara.Page
   alias Matara.Repo
   alias Matara.Work.Policy
   alias Matara.Work.Queries
@@ -18,12 +17,6 @@ defmodule Matara.Work do
 
   defdelegate fetch_worker_view(scope, work_item_id), to: UseCases.WorkerViews
   defdelegate fetch_worker_wake(scope, work_item_id), to: UseCases.WorkerViews
-
-  def list_work_item_states_on_floor(floor_id, page) do
-    floor_id
-    |> Queries.WorkItemStates.list_on_floor()
-    |> Page.paginate(:id, page, & &1, Ids.work_item_id_format())
-  end
 
   defdelegate get_work_order!(scope, id, opts \\ []), to: UseCases.WorkOrders
 
@@ -43,8 +36,6 @@ defmodule Matara.Work do
   defdelegate get_work_item!(scope, id), to: UseCases.WorkItems
   defdelegate list_work_items(scope, work_order_id, page), to: UseCases.WorkItems
   defdelegate list_children(scope, parent_id, page), to: UseCases.WorkItems
-  defdelegate subscribe_work_item_views, to: UseCases.Subscriptions
-  defdelegate subscribe_work_item_blockers, to: UseCases.Subscriptions
   defdelegate fetch_budget(scope, work_item_id), to: UseCases.WorkItems
 
   defdelegate list_asks(scope, work_order_id, page), to: UseCases.Asks
@@ -78,16 +69,13 @@ defmodule Matara.Work do
   defdelegate list_unread_entries(scope, work_item_id), to: UseCases.Inbox
   defdelegate mark_entries_read(scope, work_item_id, position), to: UseCases.Inbox
   defdelegate read_inbox(scope, work_item_id), to: UseCases.Inbox
-  defdelegate subscribe_inbox(scope, work_item_id), to: UseCases.Inbox
-  defdelegate unsubscribe_inbox(work_item_id), to: UseCases.Inbox
-  defdelegate subscribe_work_item_ended(work_item_id), to: UseCases.Inbox
-  defdelegate unsubscribe_work_item_ended(work_item_id), to: UseCases.Inbox
   defdelegate work_item_ended?(item), to: WorkItemState, as: :ended?
 
   defdelegate post_ask(scope, work_item_id, attrs), to: UseCases.Asks
   defdelegate fetch_ask(scope, ask_id), to: UseCases.Asks
   defdelegate await_asks(work_order_id, version), to: UseCases.Subscriptions
   defdelegate await_work_items(work_order_id, version), to: UseCases.Subscriptions
+  defdelegate await_worker_wake(work_order_id, version), to: UseCases.Subscriptions
   defdelegate await_work_orders(work_order_id, version), to: UseCases.Subscriptions
   defdelegate answer_ask(scope, ask_id, attrs, opts \\ []), to: UseCases.Asks
 

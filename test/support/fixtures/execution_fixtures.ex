@@ -4,21 +4,23 @@ defmodule Matara.ExecutionFixtures do
   import ExUnit.Assertions
   import ExUnit.Callbacks, only: [start_supervised!: 1]
   import Matara.WorkbenchProvidersFixtures
-  import Matara.WorkFixtures, only: [floor_fixture: 0, floor_fixture: 1, submit_work_order: 2]
+  import Matara.WorkFixtures, only: [floor_fixture: 0]
   import MataraWeb.ScriptedWorkbenchProvider, only: [offer: 3, workbench: 4]
 
-  alias Matara.AcceptanceFixtures
+  alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.Accounts
-  alias Matara.ByID
+  alias Matara.Execution
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.ExtensionRequests
+  alias Matara.Execution.Session
+  alias Matara.Execution.SessionEvents
   alias Matara.Execution.TreeConfig
-  alias Matara.Execution.WorkerScope
-  alias Matara.Revisions
-  alias Matara.Work
+  alias Matara.Execution.Workbench
+  alias Matara.Execution.Workbenches
+  alias Matara.Ids
+  alias Matara.Repo
+  alias Matara.ScriptedCaller
   alias Matara.WorkbenchProviders
-  alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedAgent
   alias MataraWeb.ScriptedWorkbenchProvider
 
@@ -33,48 +35,72 @@ defmodule Matara.ExecutionFixtures do
     assert log =~ ":boom"
   end
 
-  def work_item(provider, requires \\ %{}, settings \\ %{"model" => "m"}, opts \\ []) do
-    floor =
-      case opts[:floor_name] do
-        nil -> floor_fixture()
-        name -> floor_fixture(name)
-      end
+  def workbench_fixture(work_item_id) do
+    id = Execution.new_session_id()
 
-    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
-    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-    {:ok, %{data: [station]}} = Revisions.list_stations(owner, floor.default_revision_id, %{})
-
-    {:ok, _} =
-      ByID.update_station(owner, station.id, %{
-        "worker" => %{
-          "llm" => %{
-            "harness" => %{"claude-code" => settings},
-            "workbench" => %{"requires" => requires}
-          }
-        },
-        "setup" => opts[:setup],
-        "extensions" => Keyword.get(opts, :extensions, %{})
+    :ok =
+      Execution.open_session(%{
+        id: id,
+        floor_id: Ids.new_floor_id(),
+        principal: %Principal{kind: "worker", id: work_item_id},
+        harness: "claude-code",
+        instructions: "Do as you are asked."
       })
 
+    record_workbench(to_string(id), %{id: Ids.new_workbench_provider_id()})
+  end
+
+  def session(provider, requires \\ %{}, settings \\ %{"model" => "m"}, opts \\ []) do
+    floor = floor_fixture()
     for provider <- List.wrap(provider), do: grant(provider, floor.id)
 
-    attrs = %{
-      "floor_id" => floor.id,
-      "title" => "Delivery",
-      "request" => "Deliver",
-      "supplying_station_id" => station.id,
-      "budget_nano" => Keyword.get(opts, :budget, 1_000_000_000_000)
-    }
+    id = to_string(Execution.new_session_id())
+    SessionEvents.subscribe(id)
+    if Keyword.get(opts, :caller, true), do: start_supervised!({ScriptedCaller, {id, self()}})
 
-    {:ok, work_order, _} =
-      if opts[:project] == false,
-        do: Work.submit_work_order(member, attrs),
-        else: submit_work_order(member, attrs)
+    :ok =
+      Execution.open_session(%{
+        id: id,
+        floor_id: floor.id,
+        principal: %Principal{kind: "worker", id: to_string(Ids.new_work_item_id())},
+        harness: "claude-code",
+        settings: settings,
+        requires: requires,
+        instructions: "Do as you are asked.",
+        setup: opts[:setup],
+        env: Keyword.get(opts, :env, %{}),
+        extensions: Keyword.get(opts, :extensions, %{}),
+        context: Keyword.get(opts, :context, %{"topic" => "delivery"})
+      })
 
-    id = to_string(work_order.root_work_item_id)
-    Matara.Execution.WorkItemEvents.subscribe(id)
     id
   end
+
+  def fetch_session!(id), do: Repo.get!(Session, id)
+
+  def failure(id) do
+    case fetch_session!(id) do
+      %{failure_reason: nil} -> nil
+      session -> {session.failure_reason, session.failure_detail}
+    end
+  end
+
+  def record_workbench(id, provider, state \\ :ready) do
+    workbench_id = Ids.new_workbench_id()
+
+    {:ok, _workbench} =
+      Workbenches.insert(
+        id: workbench_id,
+        session_id: TypeID.from_string!(id),
+        provider_id: provider.id,
+        offer: "general",
+        state: state
+      )
+
+    to_string(workbench_id)
+  end
+
+  def workbenches, do: Repo.all(Workbench)
 
   def grant(provider, floor_id) do
     {:ok, _} =
@@ -92,8 +118,7 @@ defmodule Matara.ExecutionFixtures do
        callers: [self()],
        handlers: %{
          "workbench/exec" => ExtensionRequests,
-         "file/write" => ExtensionRequests,
-         "workItem/get" => ExtensionRequests
+         "file/write" => ExtensionRequests
        }}
     )
 
@@ -131,12 +156,6 @@ defmodule Matara.ExecutionFixtures do
       end)
 
     TreeConfig.default(Keyword.merge(names, overrides))
-  end
-
-  def timesheet(work_item_id) do
-    {:ok, item} = Work.fetch_work_item(work_item_id)
-    {:ok, timesheet} = Matara.Execution.Timekeeping.fetch_or_create_timesheet(item)
-    timesheet
   end
 
   def shutdown_dispatcher(options) do
@@ -203,17 +222,11 @@ defmodule Matara.ExecutionFixtures do
 
   def make_ready(provider) do
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
-    WorkSubscribers.run(WorkSubscribers.all())
 
     ScriptedWorkbenchProvider.notify(provider, "workbench/changed", %{
       "workbench" => workbench(wb, "general", "ready", "ref")
     })
 
     wb
-  end
-
-  def blockers(id) do
-    WorkSubscribers.run(WorkSubscribers.all())
-    Work.get_work_item!(WorkerScope.scope(id), id).blockers
   end
 end

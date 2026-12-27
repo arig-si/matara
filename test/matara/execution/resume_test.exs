@@ -5,16 +5,8 @@ defmodule Matara.Execution.ResumeTest do
   import Matara.ExecutionFixtures
   import MataraWeb.ScriptedWorkbenchProvider, only: [workbench: 4]
 
-  alias Matara.Access.Scope
-  alias Matara.Execution
-  alias Matara.Execution.Dispatcher
-  alias Matara.Execution.Workbenches
-  alias Matara.Execution.WorkerScope
   alias Matara.Ids
-  alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedAgent
-
-  @owner %Scope{kind: :user, role: :owner}
 
   setup do
     setup_execution()
@@ -27,9 +19,8 @@ defmodule Matara.Execution.ResumeTest do
 
   test "a provider that connects has its unknown Workbenches destroyed", ctx do
     watch([:workbench_cleanup, :stop], %{provider_id: to_string(ctx.provider.id)})
-    id = work_item(ctx.provider)
+    session(ctx.provider)
     {old_agent, provider} = start_agent(ctx, [])
-    Execution.ensure_work_item(id, ctx.options)
     wb = make_ready(provider)
     assert_receive {:prompt, _}
     drop(provider)
@@ -58,20 +49,8 @@ defmodule Matara.Execution.ResumeTest do
   end
 
   test "after a restart a recorded Workbench gets its agent started again", ctx do
-    id = work_item(ctx.provider)
-    wb = Ids.new_workbench_id()
-
-    {:ok, _} =
-      Workbenches.insert(
-        id: wb,
-        work_item_id: TypeID.from_string!(id),
-        provider_id: ctx.provider.id,
-        offer: "general",
-        state: :ready
-      )
-
-    :ok = WorkerScope.assign(id)
-    WorkSubscribers.run(WorkSubscribers.all())
+    id = session(ctx.provider)
+    wb = record_workbench(id, ctx.provider)
 
     {:ok, agent} = ScriptedAgent.start_link(self(), [])
 
@@ -82,33 +61,24 @@ defmodule Matara.Execution.ResumeTest do
       }
     )
 
-    Dispatcher.resync(ctx.options)
+    send(ctx.options.dispatcher, :tick)
 
     wb = to_string(wb)
     assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}
     assert_receive {:from_matara, "agent/attach", %{"workbenchId" => ^wb, "lastReceived" => 0}}
     assert_receive {:prompt, _}
     refute_received {:from_matara, "workbench/create", _}
-    assert {:ok, [%{id: _}]} = Execution.list_workbenches(@owner)
+    assert [%{id: _}] = workbenches()
   end
 
   test "a recorded Workbench the provider no longer has is replaced", ctx do
-    id = work_item(ctx.provider)
-    gone = Ids.new_workbench_id()
-
-    {:ok, _} =
-      Workbenches.insert(
-        id: gone,
-        work_item_id: TypeID.from_string!(id),
-        provider_id: ctx.provider.id,
-        offer: "general",
-        state: :ready
-      )
+    id = session(ctx.provider)
+    gone = record_workbench(id, ctx.provider)
 
     {_agent, _provider} =
       start_agent(ctx, script: %{"workbench/list" => {:ok, %{"workbenches" => []}}})
 
-    Dispatcher.resync(ctx.options)
+    send(ctx.options.dispatcher, :tick)
 
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => created}}
     assert created != to_string(gone)

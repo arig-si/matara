@@ -16,16 +16,13 @@ defmodule Matara.Work.Projections.Blockers do
       name: "blockers",
       partition: Partition.name(),
       decode: &Codec.decode/1,
-      project: &project/2,
-      after_commit: &after_commit/1
+      project: &project/2
     }
   end
 
-  def topic, do: "work_item_blockers"
-
   defp project(multi, %BlockerRaised{} = event) do
-    multi
-    |> Multi.insert(
+    Multi.insert(
+      multi,
       {Blocker, event.blocker_id, :raised},
       %Blocker{
         id: event.blocker_id,
@@ -35,16 +32,12 @@ defmodule Matara.Work.Projections.Blockers do
         detail: event.detail,
         raised_by: event.raised_by,
         raised_at: event.raised_at
-      },
-      on_conflict: :nothing,
-      conflict_target: :id
-    )
-    |> Multi.put(:work_item_id, to_string(event.work_item_id))
+      }, on_conflict: :nothing, conflict_target: :id)
   end
 
   defp project(multi, %BlockerCleared{} = event) do
-    multi
-    |> Multi.update_all(
+    Multi.update_all(
+      multi,
       {Blocker, event.blocker_id, :cleared},
       from(blocker in Blocker, where: blocker.id == ^event.blocker_id),
       set: [
@@ -54,13 +47,7 @@ defmodule Matara.Work.Projections.Blockers do
         cleared_at: event.cleared_at
       ]
     )
-    |> Multi.put(:work_item_id, to_string(event.work_item_id))
   end
 
   defp project(multi, _event), do: multi
-
-  defp after_commit(%{work_item_id: id}),
-    do: Phoenix.PubSub.broadcast(Matara.PubSub, topic(), {:work_item_blockers, id})
-
-  defp after_commit(_changes), do: :ok
 end

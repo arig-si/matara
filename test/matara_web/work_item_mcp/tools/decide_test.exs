@@ -2,12 +2,11 @@ defmodule MataraWeb.WorkItemMcp.Tools.DecideTest do
   use MataraWeb.WorkItemMcpCase, async: false
 
   import ExUnit.CaptureLog
+  import Matara.ExecutionFixtures, only: [workbench_fixture: 1]
 
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
-  alias Matara.Execution.Workbenches
   alias Matara.Extensions
-  alias Matara.Ids
   alias MataraWeb.ScriptedExtension
   alias MataraWeb.WorkItemMcp.InProcess
   alias MataraWeb.WorkItemMcp.Tools.Decide
@@ -39,7 +38,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.DecideTest do
     "anger" => %{"refused" => "No customer is in the state."}
   }
   @ask %{"state" => "Reference product photo.", "questions" => @questions}
-  @none_available "No decision provider is available on this installation now. You can report this if you cannot complete your Work Item without it."
+  @none_available "No decision provider is available on this installation now."
 
   setup do
     Extensions.subscribe_to_faults()
@@ -47,18 +46,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.DecideTest do
     assert_receive {:extension_faults, []}, 2_000
 
     ctx = supplier_fixture()
-    workbench_id = Ids.new_workbench_id()
-
-    {:ok, _workbench} =
-      Workbenches.insert(
-        id: workbench_id,
-        work_item_id: ctx.item_id,
-        provider_id: Ids.new_workbench_provider_id(),
-        offer: "general",
-        state: :ready
-      )
-
-    Map.put(ctx, :workbench_id, to_string(workbench_id))
+    Map.put(ctx, :workbench_id, workbench_fixture(ctx.item_id))
   end
 
   defp connect_extension(identifier) do

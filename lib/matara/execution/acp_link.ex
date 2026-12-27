@@ -10,8 +10,6 @@ defmodule Matara.Execution.AcpLink do
   @primary_key {:workbench_id, TypeID, prefix: Ids.workbench_prefix(), type: :uuid,
                 autogenerate: false}
   schema "execution_acp_links" do
-    field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
-
     embeds_one :client, Client, on_replace: :delete
     field :ready, :boolean, default: false
     field :prompting, :boolean, default: false
@@ -23,12 +21,14 @@ defmodule Matara.Execution.AcpLink do
     field :stops, {:array, :integer}, default: []
     field :system_in_prompt, :boolean, default: false
     field :generation, :integer, default: 0
+    field :written, {:array, :map}, default: []
+    field :tool_call_ids, {:array, :string}, default: []
     field :lock_version, :integer, default: 1
 
     timestamps(type: :utc_datetime_usec)
   end
 
-  @columns ~w(ready prompting session_id received sent turns reported_nano stops system_in_prompt generation)a
+  @columns ~w(ready prompting session_id received sent turns reported_nano stops system_in_prompt generation written tool_call_ids)a
 
   def overwrite(%__MODULE__{} = link) do
     holding_a_client = change(%{link | client: %Client{}})

@@ -3,23 +3,21 @@ defmodule Matara.Execution.AcpLinks do
 
   alias Matara.Execution.AcpLink
   alias Matara.Execution.RetransmissionBuffer
+  alias Matara.Execution.Sessions
   alias Matara.Repo
 
   def fetch(workbench_id), do: Repo.get(AcpLink, workbench_id)
 
-  def insert(workbench_id, work_item_id) do
-    Repo.insert!(
-      %AcpLink{workbench_id: typeid(workbench_id), work_item_id: typeid(work_item_id)},
-      on_conflict: :nothing
-    )
-
+  def insert(workbench_id) do
+    Repo.insert!(%AcpLink{workbench_id: typeid(workbench_id)}, on_conflict: :nothing)
     fetch(workbench_id)
   end
 
-  def reset(workbench_id, %AcpLink{} = link) do
+  def reset(session_id, %AcpLink{} = link, events) do
     {:ok, saved} =
       Repo.transact(fn ->
-        RetransmissionBuffer.clear(workbench_id)
+        RetransmissionBuffer.clear(link.workbench_id)
+        Sessions.record(session_id, events, prompt: nil)
         {:ok, update!(link)}
       end)
 
@@ -33,6 +31,16 @@ defmodule Matara.Execution.AcpLinks do
         RetransmissionBuffer.store(link.workbench_id, lines)
         if confirmed > 0, do: RetransmissionBuffer.confirm(link.workbench_id, confirmed)
         {:ok, saved}
+      end)
+
+    saved
+  end
+
+  def save_and_record(session_id, link, lines, confirmed, events, changes) do
+    {:ok, saved} =
+      Repo.transact(fn ->
+        Sessions.record(session_id, events, changes)
+        {:ok, save(link, lines, confirmed)}
       end)
 
     saved

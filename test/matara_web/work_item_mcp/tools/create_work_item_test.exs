@@ -46,8 +46,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.CreateWorkItemTest do
              call_tool(CreateWorkItem, ctx.supplier, Map.put(args, "work_part", "cor"))
 
     assert message ==
-             "Your Work Plan has no Work Part with key cor. It has core. Use one of them, " <>
-               "add a new one with upsert_work_plan first, or leave work_part out."
+             "Your Work Plan has no Work Part with key cor. It has core."
 
     assert {:ok, %{"id" => "wi_" <> _}} =
              call_tool(CreateWorkItem, ctx.supplier, Map.put(args, "work_part", "core"))

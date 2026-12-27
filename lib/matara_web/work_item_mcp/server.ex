@@ -60,7 +60,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
 
     reply(frame, fn scope ->
       with {:ok, result} <-
-             Execution.call_extension_tool(scope, scope.subject_id, tool, arguments),
+             Execution.call_extension_tool(scope, tool, arguments),
            do: {:ok, readable(result)}
     end)
   end

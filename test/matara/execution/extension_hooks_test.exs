@@ -8,13 +8,9 @@ defmodule Matara.Execution.ExtensionHooksTest do
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.Execution
-  alias Matara.Execution.Dispatcher
+  alias Matara.Execution.Events.SessionClosed
   alias Matara.Execution.SetupDrops
-  alias Matara.Execution.Workbenches
-  alias Matara.Execution.WorkerScope
   alias Matara.Extensions
-  alias Matara.Ids
-  alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedAgent
   alias MataraWeb.ScriptedExtension
   alias MataraWeb.ScriptedWorkbenchProvider
@@ -82,9 +78,8 @@ defmodule Matara.Execution.ExtensionHooksTest do
   end
 
   defp place(ctx, opts \\ [], agent_opts \\ []) do
-    id = work_item(ctx.provider, %{}, %{"model" => "m"}, opts)
+    id = session(ctx.provider, %{}, %{"model" => "m"}, opts)
     {agent, provider} = start_agent(ctx, agent_opts)
-    Execution.ensure_work_item(id, ctx.options)
     %{id: id, agent: agent, provider: provider, wb: make_ready(provider)}
   end
 
@@ -136,27 +131,24 @@ defmodule Matara.Execution.ExtensionHooksTest do
         "workbench" => workbench(wb, "general", "ready", "r")
       })
 
-  test "Extensions prepare the Workbench in dependency order before the Station's script", ctx do
+  test "Extensions prepare the Workbench in dependency order before the setup script", ctx do
     alpha = extension(@alpha, %{"dependsOn" => [@beta]})
     beta = extension(@beta)
     healthy(ctx, 2)
 
     run =
       place(ctx,
-        floor_name: "Story Room",
+        context: %{"workItemId" => "wi_1", "station" => "lead"},
         setup: "true\n",
         extensions: %{@beta => %{"repositories" => ["a/b"]}}
       )
 
-    %{id: id, wb: wb} = run
+    wb = run.wb
 
     first = prepare_of(beta, wb)
 
     assert %{
-             "workItemId" => ^id,
-             "workOrderId" => "wo_" <> _,
-             "floor" => %{"id" => "flr_" <> _, "name" => "Story Room"},
-             "revision" => %{"id" => "rev_" <> _, "number" => 1},
+             "workItemId" => "wi_1",
              "station" => "lead",
              "harness" => "claude-code",
              "configuration" => %{"repositories" => ["a/b"]}
@@ -198,36 +190,40 @@ defmodule Matara.Execution.ExtensionHooksTest do
     assert_receive {:from_matara, "agent/start", _}, 3_000
   end
 
-  test "a failed Extension stops the chain and blocks the Work Item", ctx do
+  test "a failed Extension stops the chain and closes the session", ctx do
     alpha = extension(@alpha, %{"events" => ["workbench/destroyed"]})
     beta = extension(@beta)
     %{id: id, wb: wb} = place(healthy(ctx, 2), setup: "true\n")
 
     fail(alpha, prepare_of(alpha, wb), "no token")
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
+    assert_receive {:execution_session, ^id, %SessionClosed{failure_reason: "setup_failed"}},
+                   3_000
+
     assert_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     refute_received {:from_matara, ^beta, %{"method" => "workbench/prepare"}}
     refute_received {:from_matara, "workbench/exec", %{"stdin" => "true\n"}}
 
     detail = "Setup failed at Extension #{@alpha}: no token"
-    assert [%{detail: ^detail}] = blockers(id)
+    assert {_reason, ^detail} = failure(id)
     destroyed(alpha, wb)
   end
 
   @tag timings: [prepare: 500]
-  test "an Extension that never answers blocks the Work Item and is no longer waited for", ctx do
+  test "an Extension that never answers closes the session and is no longer waited for", ctx do
     alpha = extension(@alpha)
     %{id: id, wb: wb} = place(healthy(ctx, 1))
     prepare_of(alpha, wb)
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
+    assert_receive {:execution_session, ^id, %SessionClosed{failure_reason: "setup_failed"}},
+                   3_000
+
     detail = "Setup failed at Extension #{@alpha}: no answer within 60 minutes"
-    assert [%{detail: ^detail}] = blockers(id)
+    assert {_reason, ^detail} = failure(id)
     assert_no_tasks(ctx)
   end
 
-  test "an Extension that drops during Setup gets a new Workbench and no Blocker", ctx do
+  test "an Extension that drops during Setup gets a new Workbench", ctx do
     alpha = extension(@alpha)
     beta = extension(@beta, %{"hooks" => [], "events" => ["workbench/destroyed"]})
     %{id: id, wb: wb, provider: provider} = place(healthy(ctx, 2))
@@ -248,10 +244,10 @@ defmodule Matara.Execution.ExtensionHooksTest do
     assert new != wb
     ready(provider, new)
     prepare_of(socket, new)
-    assert blockers(id) == []
+    assert failure(id) == nil
   end
 
-  test "any Extension that drops during the Station's script restarts Setup", ctx do
+  test "any Extension that drops during the setup script restarts Setup", ctx do
     alpha = extension(@alpha)
     beta = extension(@beta, %{"hooks" => []})
 
@@ -282,7 +278,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
     answer(socket, request, %{"hooks" => []})
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}, 5_000
     assert new != wb
-    assert blockers(id) == []
+    assert failure(id) == nil
   end
 
   test "a provider that drops while an Extension prepares gets a new Workbench", ctx do
@@ -297,7 +293,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}, 5_000
     ready(new_provider, new)
     prepare_of(alpha, new)
-    assert blockers(id) == []
+    assert failure(id) == nil
   end
 
   test "a provider connection that is replaced while an Extension prepares starts Setup over",
@@ -313,7 +309,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
     refute_received {:workbench_provider, _, :disconnected}
     ready(new_provider, new)
     prepare_of(alpha, new)
-    assert blockers(id) == []
+    assert failure(id) == nil
   end
 
   defp dropped(socket, wb) do
@@ -329,7 +325,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
     {socket, wb}
   end
 
-  test "an Extension that drops every time it prepares blocks the Work Item the third time",
+  test "an Extension that drops every time it prepares closes the session the third time",
        ctx do
     alpha = extension(@alpha)
     %{id: id, wb: wb, provider: provider} = place(healthy(ctx, 1))
@@ -338,16 +334,17 @@ defmodule Matara.Execution.ExtensionHooksTest do
     {socket, wb} = next_workbench(provider, @alpha)
     dropped(socket, wb)
     {socket, wb} = next_workbench(provider, @alpha)
-    assert blockers(id) == []
+    assert failure(id) == nil
     dropped(socket, wb)
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 5_000
+    assert_receive {:execution_session, ^id, %SessionClosed{failure_reason: "setup_failed"}},
+                   5_000
 
     detail =
       "Setup failed at Extension #{@alpha}: " <>
         "its connection dropped 3 times while preparing the Workbench"
 
-    assert [%{detail: ^detail}] = blockers(id)
+    assert {_reason, ^detail} = failure(id)
     assert SetupDrops.add(ctx.options.setup_drops, id) == 1
   end
 
@@ -368,13 +365,13 @@ defmodule Matara.Execution.ExtensionHooksTest do
     assert SetupDrops.add(ctx.options.setup_drops, id) == 1
   end
 
-  test "a Station that declares an Extension that is not registered is blocked", ctx do
+  test "a session that needs an Extension that is not registered is closed", ctx do
     alpha = extension(@alpha)
     extension(@beta, %{"hooks" => []})
     ctx = healthy(ctx, 2)
 
     id =
-      work_item(ctx.provider, %{}, %{"model" => "m"},
+      session(ctx.provider, %{}, %{"model" => "m"},
         setup: "true\n",
         extensions: %{@beta => %{}}
       )
@@ -383,27 +380,27 @@ defmodule Matara.Execution.ExtensionHooksTest do
     healthy(ctx, 1)
 
     {_agent, provider} = start_agent(ctx, [])
-    Execution.ensure_work_item(id, ctx.options)
     wb = make_ready(provider)
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
+    assert_receive {:execution_session, ^id, %SessionClosed{failure_reason: "setup_failed"}},
+                   3_000
 
     detail =
-      "Setup failed at Extension #{@beta}: the Station declares it, and it is not registered"
+      "Setup failed at Extension #{@beta}: the session needs it, and it is not registered"
 
-    assert [%{detail: ^detail}] = blockers(id)
+    assert {_reason, ^detail} = failure(id)
     assert_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     refute_received {:from_matara, "workbench/exec", %{"stdin" => "true\n"}}
     refute_received {:from_matara, ^alpha, %{"method" => "workbench/prepare"}}
   end
 
-  test "a Station that declares a disabled Extension is blocked", ctx do
+  test "a session that needs a disabled Extension is closed", ctx do
     alpha = extension(@alpha)
     extension(@beta, %{"hooks" => []})
     ctx = healthy(ctx, 2)
 
     id =
-      work_item(ctx.provider, %{}, %{"model" => "m"},
+      session(ctx.provider, %{}, %{"model" => "m"},
         setup: "true\n",
         extensions: %{@beta => %{}}
       )
@@ -413,14 +410,14 @@ defmodule Matara.Execution.ExtensionHooksTest do
     healthy(ctx, 1)
 
     {_agent, provider} = start_agent(ctx, [])
-    Execution.ensure_work_item(id, ctx.options)
     make_ready(provider)
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
+    assert_receive {:execution_session, ^id, %SessionClosed{failure_reason: "setup_failed"}},
+                   3_000
 
-    detail = "Setup failed at Extension #{@beta}: the Station declares it, and it is disabled"
+    detail = "Setup failed at Extension #{@beta}: the session needs it, and it is disabled"
 
-    assert [%{detail: ^detail}] = blockers(id)
+    assert {_reason, ^detail} = failure(id)
     refute_received {:from_matara, ^alpha, %{"method" => "workbench/prepare"}}
   end
 
@@ -428,21 +425,10 @@ defmodule Matara.Execution.ExtensionHooksTest do
     register(@alpha)
     {socket, request} = await_initialize(@alpha)
 
-    id = work_item(ctx.provider)
-    wb = Ids.new_workbench_id()
-
-    {:ok, _} =
-      Workbenches.insert(
-        id: wb,
-        work_item_id: TypeID.from_string!(id),
-        provider_id: ctx.provider.id,
-        offer: "general",
-        state: :ready
-      )
+    id = session(ctx.provider)
+    wb = record_workbench(id, ctx.provider)
 
     wb = to_string(wb)
-    :ok = WorkerScope.assign(id)
-    WorkSubscribers.run(WorkSubscribers.all())
     {:ok, agent} = ScriptedAgent.start_link(self(), [])
 
     connect_agent(ctx, agent,
@@ -451,7 +437,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
       }
     )
 
-    Dispatcher.resync(ctx.options)
+    send(ctx.options.dispatcher, :tick)
 
     assert_receive {:from_matara, "workbench/list", _}, 3_000
     refute_receive {:from_matara, "agent/start", _}, 200
@@ -469,9 +455,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
     assert_receive {:from_matara, "agent/start", _}, 3_000
 
     drain(id)
-    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-    Matara.WorkFixtures.cancel_work_item(member, id, %{})
-    WorkSubscribers.run(WorkSubscribers.all())
+    Execution.close_session(id)
 
     assert_receive {:from_matara, ^alpha,
                     %{
@@ -487,9 +471,8 @@ defmodule Matara.Execution.ExtensionHooksTest do
   describe "inference from an Extension" do
     defp place_with_inference(ctx) do
       harness = %{"model" => "gpt-6-luna", "inference" => @alpha}
-      id = work_item(ctx.provider, %{}, harness, [])
+      id = session(ctx.provider, %{}, harness, [])
       {_agent, provider} = start_agent(ctx, [])
-      Execution.ensure_work_item(id, ctx.options)
       make_ready(provider)
       id
     end
@@ -499,29 +482,18 @@ defmodule Matara.Execution.ExtensionHooksTest do
       request
     end
 
-    defp blocker(id) do
-      assert_receive {:from_matara, "workbench/destroy", _params}, 3_000
-      eventually_blocked(id, 100)
-    end
-
-    defp eventually_blocked(id, tries) do
-      case blockers(id) do
-        [] when tries > 0 ->
-          Process.sleep(20)
-          eventually_blocked(id, tries - 1)
-
-        found ->
-          found
-      end
+    defp closed_because(id) do
+      assert_receive {:execution_session, ^id, %SessionClosed{failure_detail: detail}}, 3_000
+      detail
     end
 
     test "is asked for before the agent starts, and handed to its provider", ctx do
       socket = extension(@alpha, %{"hooks" => []})
       healthy(ctx, 1)
-      id = place_with_inference(ctx)
+      place_with_inference(ctx)
 
       request = inference_asked_of(socket)
-      assert request["params"] == %{"workItemId" => id, "model" => "gpt-6-luna"}
+      assert request["params"] == %{"topic" => "delivery", "model" => "gpt-6-luna"}
 
       result = %{
         "path" => "/v1",
@@ -540,20 +512,18 @@ defmodule Matara.Execution.ExtensionHooksTest do
       assert inference == %{result | "path" => "/ext/#{@alpha}/v1"}
     end
 
-    test "that is refused is a Blocker with the Extension's words", ctx do
+    test "that is refused closes the session with the Extension's words", ctx do
       socket = extension(@alpha, %{"hooks" => []})
       healthy(ctx, 1)
       id = place_with_inference(ctx)
       fail(socket, inference_asked_of(socket), "Nobody is signed in.")
 
-      assert [%{detail: detail}] = blocker(id)
-      assert detail =~ "Nobody is signed in."
+      assert closed_because(id) =~ "Nobody is signed in."
     end
 
-    test "of an Extension that is not registered is a Blocker", ctx do
+    test "of an Extension that is not registered closes the session", ctx do
       id = place_with_inference(ctx)
-      assert [%{detail: detail}] = blocker(id)
-      assert detail =~ "it is not registered"
+      assert closed_because(id) =~ "it is not registered"
     end
   end
 end

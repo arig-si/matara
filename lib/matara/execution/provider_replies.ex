@@ -1,7 +1,7 @@
 defmodule Matara.Execution.ProviderReplies do
-  @moduledoc "What each reply of a Workbench Provider or an Extension, or its silence, means for an LLM Worker in each state, as a decision for the worker to apply."
+  @moduledoc "What each reply of a Workbench Provider or an Extension, or its silence, means for a session in each state, as a decision for its SessionServer to apply."
 
-  alias Matara.Execution.Blockers
+  alias Matara.Execution.Failures
   alias Matara.Execution.ProviderErrors
   alias Matara.WorkbenchProviders.ProviderError
 
@@ -18,7 +18,7 @@ defmodule Matara.Execution.ProviderReplies do
           | :step_done
           | :start_over
           | {:retry_destroy, term()}
-          | {:close, {:blocker, String.t(), String.t()}}
+          | {:close, {:failure, String.t(), String.t()}}
           | {:restart, :stop | :no_stop}
           | :begin_handshake
           | {:rejoin, non_neg_integer()}
@@ -33,7 +33,7 @@ defmodule Matara.Execution.ProviderReplies do
   def reply(:creating, :create, {:error, reason}, _ctx) do
     case ProviderErrors.classify(reason) do
       :connection -> {:retry, relist?: true}
-      _answer -> {:close, Blockers.create_refused(reason)}
+      _answer -> {:close, Failures.create_refused(reason)}
     end
   end
 
@@ -45,13 +45,13 @@ defmodule Matara.Execution.ProviderReplies do
   def reply(:setting_up, :setup, {:ok, %{exit_code: 0}}, _ctx), do: :step_done
 
   def reply(:setting_up, :setup, {:ok, %{exit_code: code, stderr: stderr}}, %{step: step}),
-    do: {:close, Blockers.setup_failed(step, exit_reason(code, stderr))}
+    do: {:close, Failures.setup_failed(step, exit_reason(code, stderr))}
 
   def reply(:setting_up, :setup, {:error, reason}, %{step: step}) do
     case ProviderErrors.classify(reason) do
       :connection -> :start_over
       {:fatal, :workbench_gone} -> :replace
-      _failure -> {:close, Blockers.setup_failed(step, error_reason(reason))}
+      _failure -> {:close, Failures.setup_failed(step, error_reason(reason))}
     end
   end
 
@@ -59,13 +59,13 @@ defmodule Matara.Execution.ProviderReplies do
   def reply(:setting_up, :prepare, {:error, :not_connected}, _ctx), do: :extension_dropped
 
   def reply(:setting_up, :prepare, {:error, reason}, %{step: step}),
-    do: {:close, Blockers.setup_failed(step, extension_reason(reason))}
+    do: {:close, Failures.setup_failed(step, extension_reason(reason))}
 
   def reply(:starting_agent, :inference, {:ok, inference}, _ctx), do: {:start_agent, inference}
   def reply(:starting_agent, :inference, {:error, :not_connected}, _ctx), do: {:retry, []}
 
   def reply(:starting_agent, :inference, {:error, reason}, _ctx),
-    do: {:close, Blockers.no_inference(extension_reason(reason))}
+    do: {:close, Failures.no_inference(extension_reason(reason))}
 
   def reply(:starting_agent, :start_agent, :ok, _ctx),
     do: {:next, :attaching, mode: :fresh, attempts: 0}
@@ -101,13 +101,13 @@ defmodule Matara.Execution.ProviderReplies do
   def silence(:destroy, _ctx), do: {:retry, []}
 
   def silence(:prepare, %{step: step}),
-    do: {:close, Blockers.setup_failed(step, extension_reason(:timeout))}
+    do: {:close, Failures.setup_failed(step, extension_reason(:timeout))}
 
   def silence(:setup, %{step: step}),
-    do: {:close, Blockers.setup_failed(step, "Command timed out")}
+    do: {:close, Failures.setup_failed(step, "Command timed out")}
 
   def silence(:create, %{silences: silences}) when silences + 1 >= @max_silences,
-    do: {:close, Blockers.create_unanswered()}
+    do: {:close, Failures.create_unanswered()}
 
   def silence(:create, %{silences: silences}), do: {:retry, silences: silences + 1, relist?: true}
   def silence(_kind, _ctx), do: {:ask_again, []}
@@ -154,20 +154,20 @@ defmodule Matara.Execution.ProviderReplies do
   defp listed(%{state: :creating}), do: {:next, :awaiting_ready, []}
 
   defp listed(%{state: :failed, message: message}),
-    do: {:close, Blockers.workbench_failed(message)}
+    do: {:close, Failures.workbench_failed(message)}
 
   defp problem(reason, ctx) do
     case ProviderErrors.classify(reason) do
       :connection -> {:retry, []}
       {:fatal, :workbench_gone} -> :replace
-      {:fatal, failure} -> {:close, Blockers.from_failure(failure)}
+      {:fatal, failure} -> {:close, Failures.from_failure(failure)}
       _answer -> refused(reason, ctx)
     end
   end
 
   defp refused(reason, %{attempts: attempts}) do
     case ProviderErrors.refusal(attempts) do
-      :give_up -> {:close, Blockers.from_failure({:provider_refused, reason})}
+      :give_up -> {:close, Failures.from_failure({:provider_refused, reason})}
       :retry -> {:retry, attempts: attempts + 1}
     end
   end

@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Workbench do
-  @moduledoc "A Workbench Matara asked a Workbench Provider for, for one Work Item."
+  @moduledoc "A Workbench Matara asked a Workbench Provider for, for one session."
   use Ecto.Schema
 
   import Ecto.Changeset
@@ -8,7 +8,7 @@ defmodule Matara.Execution.Workbench do
 
   @primary_key {:id, TypeID, prefix: Ids.workbench_prefix(), type: :uuid, autogenerate: false}
   schema "execution_workbenches" do
-    field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
+    field :session_id, TypeID, prefix: Ids.session_prefix(), type: :uuid
     field :provider_id, TypeID, prefix: Ids.workbench_provider_prefix(), type: :uuid
     field :offer, :string
     field :state, Ecto.Enum, values: [:creating, :ready, :failed]
@@ -22,8 +22,8 @@ defmodule Matara.Execution.Workbench do
 
   def changeset(workbench, attrs) do
     workbench
-    |> cast(attrs, [:id, :work_item_id, :provider_id, :offer, :state])
-    |> validate_required([:id, :work_item_id, :provider_id, :offer, :state])
-    |> unique_constraint(:work_item_id)
+    |> cast(attrs, [:id, :session_id, :provider_id, :offer, :state])
+    |> validate_required([:id, :session_id, :provider_id, :offer, :state])
+    |> unique_constraint(:session_id)
   end
 end

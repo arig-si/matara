@@ -1,5 +1,5 @@
 defmodule Matara.Execution.WorkbenchPlacement do
-  @moduledoc "Chooses the offer a Work Item's Workbench is created on."
+  @moduledoc "Chooses the offer a session's Workbench is created on."
 
   alias Matara.WorkbenchProviders.Offer
 

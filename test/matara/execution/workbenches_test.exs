@@ -8,16 +8,11 @@ defmodule Matara.Execution.WorkbenchesTest do
 
   alias Matara.Access.Scope
   alias Matara.CrossContext
-  alias Matara.Execution
   alias Matara.Execution.AcpLinks
   alias Matara.Execution.Dispatcher
+  alias Matara.Execution.Events.SessionClosed
   alias Matara.Execution.Workbenches
-  alias Matara.Execution.WorkerScope
-  alias Matara.Work
-  alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedWorkbenchProvider
-
-  @owner %Scope{kind: :user, role: :owner}
 
   setup tags do
     setup_execution(timings: Map.get(tags, :timings, []))
@@ -40,14 +35,8 @@ defmodule Matara.Execution.WorkbenchesTest do
     pid
   end
 
-  defp open_blockers(id) do
-    WorkSubscribers.run(WorkSubscribers.all())
-    Work.get_work_item!(WorkerScope.scope(id), id).blockers
-  end
-
-  test "a Work Item waits for an offer that fits and is placed when one appears", ctx do
-    id = work_item(ctx.provider, %{"gpu" => "nvidia"})
-    Execution.ensure_work_item(id, ctx.options)
+  test "a session waits for an offer that fits and is placed when one appears", ctx do
+    id = session(ctx.provider, %{"gpu" => "nvidia"})
     Dispatcher.settle(ctx.options)
 
     pid = connect(ctx, [offer("plain", %{}, 1)])
@@ -64,9 +53,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     ScriptedWorkbenchProvider.notify(pid, "offers/changed")
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb, "offer" => "gpu"}}
 
-    assert {:ok, [%{state: :creating, offer: "gpu"}]} = Execution.list_workbenches(@owner)
-
-    WorkSubscribers.run(WorkSubscribers.all())
+    assert [%{state: :creating, offer: "gpu"}] = workbenches()
 
     ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
       "workbench" => workbench(wb, "gpu", "ready", "docker:1")
@@ -75,14 +62,13 @@ defmodule Matara.Execution.WorkbenchesTest do
     assert_receive {:from_matara, "agent/start",
                     %{"workbenchId" => ^wb, "harness" => "claude-code"}}
 
-    assert {:ok, %{reference: "docker:1", state: :ready}} =
-             Execution.fetch_workbench_for_work_item(@owner, id)
+    assert [%{reference: "docker:1", state: :ready}] = workbenches()
+    assert failure(id) == nil
   end
 
-  test "a Workbench that fails is destroyed and raises a Blocker", ctx do
-    id = work_item(ctx.provider)
+  test "a Workbench that fails is destroyed and closes the session", ctx do
+    id = session(ctx.provider)
     pid = connect(ctx, [offer("a", %{}, 1)])
-    Execution.ensure_work_item(id, ctx.options)
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
 
     ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
@@ -90,99 +76,86 @@ defmodule Matara.Execution.WorkbenchesTest do
     })
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
-    assert [%{reason: "workbench_failed", detail: "no disk"}] = open_blockers(id)
-    assert {:ok, []} = Execution.list_workbenches(@owner)
+    assert_receive {:execution_session, ^id, %SessionClosed{}}, 3_000
+    assert {"workbench_failed", "no disk"} = failure(id)
+    assert [] = workbenches()
   end
 
   @tag timings: [ready_after: 300]
-  test "a Workbench that is not ready in time raises a Blocker", ctx do
-    id = work_item(ctx.provider)
+  test "a Workbench that is not ready in time closes the session", ctx do
+    id = session(ctx.provider)
     connect(ctx, [offer("a", %{}, 1)])
-    Execution.ensure_work_item(id, ctx.options)
 
     assert_receive {:from_matara, "workbench/destroy", _}, 2_000
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
-    assert [%{reason: "workbench_failed"}] = open_blockers(id)
+    assert_receive {:execution_session, ^id, %SessionClosed{}}, 3_000
+    assert {"workbench_failed", _detail} = failure(id)
   end
 
-  test "a Workbench gets a token of its Worker, revoked when it is destroyed", ctx do
-    id = work_item(ctx.provider)
+  test "a Workbench gets a token of its principal, revoked when it is destroyed", ctx do
+    id = session(ctx.provider)
     pid = connect(ctx, [offer("a", %{}, 1)])
-    Execution.ensure_work_item(id, ctx.options)
 
     assert_receive {:from_matara, "workbench/create",
                     %{"workbenchId" => wb, "accessToken" => token}}
 
-    assert {:ok, %Scope{kind: :worker, subject_id: ^id}} = CrossContext.authenticate_token(token)
+    %{principal: %{id: worker}} = fetch_session!(id)
+
+    assert {:ok, %Scope{kind: :worker, subject_id: ^worker}} =
+             CrossContext.authenticate_token(token)
 
     ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
       "workbench" => workbench(wb, "a", "failed", "r")
     })
 
-    assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 3_000
+    assert_receive {:execution_session, ^id, {:workbench_destroyed, ^wb}}, 3_000
     assert {:error, _reason} = CrossContext.authenticate_token(token)
   end
 
-  test "an agent that cannot be started destroys the Workbench and raises a Blocker", ctx do
-    id = work_item(ctx.provider)
+  test "an agent that cannot be started destroys the Workbench and closes the session", ctx do
+    id = session(ctx.provider)
     pid = connect(ctx, [offer("a", %{}, 1)])
     ScriptedWorkbenchProvider.script(pid, "agent/start", {:error, -32_003, "Unsupported Harness"})
-    Execution.ensure_work_item(id, ctx.options)
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
-
-    WorkSubscribers.run(WorkSubscribers.all())
 
     ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
       "workbench" => workbench(wb, "a", "ready", "r")
     })
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
-    assert [%{reason: "agent_start_failed"}] = open_blockers(id)
+    assert_receive {:execution_session, ^id, %SessionClosed{}}, 3_000
+    assert {"agent_start_failed", _detail} = failure(id)
   end
 
   test "an offer's capacity counts the Workbenches Execution holds", ctx do
-    first = work_item(ctx.provider)
-    second = work_item(ctx.provider)
+    session(ctx.provider)
+    session(ctx.provider)
     connect(ctx, [offer("a", %{}, 1)])
 
-    Execution.ensure_work_item(first, ctx.options)
     assert_receive {:from_matara, "workbench/create", _}
-    Execution.ensure_work_item(second, ctx.options)
     Dispatcher.settle(ctx.options)
 
     refute_received {:from_matara, "workbench/create", _}
   end
 
   test "deleting a Workbench deletes its ACP link and retransmission buffer", ctx do
-    id = work_item(ctx.provider)
-    wb = Matara.Ids.new_workbench_id()
+    id = session(ctx.provider)
+    wb = record_workbench(id, ctx.provider)
 
-    {:ok, _} =
-      Workbenches.insert(
-        id: wb,
-        work_item_id: TypeID.from_string!(id),
-        provider_id: ctx.provider.id,
-        offer: "general",
-        state: :ready
-      )
+    AcpLinks.insert(wb)
+    assert AcpLinks.fetch(wb)
 
-    AcpLinks.insert(to_string(wb), id)
-    assert AcpLinks.fetch(to_string(wb))
+    Workbenches.delete(id, Matara.Extensions.ConnectionManager)
 
-    Workbenches.delete(wb, Matara.Extensions.ConnectionManager)
-
-    assert AcpLinks.fetch(to_string(wb)) == nil
+    assert AcpLinks.fetch(wb) == nil
   end
 
   test "a record holds the longest offer and reference the wire allows", ctx do
-    id = work_item(ctx.provider)
+    id = session(ctx.provider)
 
     assert {:ok, _} =
              Workbenches.insert(
                id: Matara.Ids.new_workbench_id(),
-               work_item_id: TypeID.from_string!(id),
+               session_id: TypeID.from_string!(id),
                provider_id: ctx.provider.id,
                offer: String.duplicate("o", 256),
                reference: String.duplicate("r", 1_000),

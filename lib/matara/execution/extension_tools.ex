@@ -1,5 +1,5 @@
 defmodule Matara.Execution.ExtensionTools do
-  @moduledoc "The tools of their own that Extensions bring to the agent of a Work Item."
+  @moduledoc "The tools of their own that Extensions bring to a Harness."
 
   import Matara.Execution.ExtensionFailure, only: [failed: 2]
 
@@ -40,8 +40,8 @@ defmodule Matara.Execution.ExtensionTools do
     end
   end
 
-  def call(work_item_id, %{identifier: identifier, name: name}, arguments) do
-    with {:ok, workbench} <- Workbenches.fetch_for_work_item(work_item_id) do
+  def call(scope, %{identifier: identifier, name: name}, arguments) do
+    with {:ok, workbench} <- Workbenches.fetch_for_caller(scope) do
       params = %{workbenchId: to_string(workbench.id), name: name, arguments: arguments}
 
       case Extensions.request(identifier, "tool/call", params, @timeout_ms) do

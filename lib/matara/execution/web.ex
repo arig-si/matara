@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Web do
-  @moduledoc "The web search and page reading Extensions give the agent of a Work Item."
+  @moduledoc "The web search and page reading Extensions give a Harness."
 
   import Matara.Execution.ExtensionFailure, only: [failed: 2]
 
@@ -10,7 +10,7 @@ defmodule Matara.Execution.Web do
 
   @list_timeout_ms to_timeout(second: 10)
   @timeout_ms to_timeout(minute: 2)
-  @none_available "No web provider is available on this installation now. You can report this if you cannot complete your Work Item without it."
+  @none_available "No web provider is available on this installation now."
 
   def provider_names do
     providers = list_providers()
@@ -72,8 +72,8 @@ defmodule Matara.Execution.Web do
   defp with_answer(found, nil), do: found
   defp with_answer(found, answer), do: Map.put(found, :answer, answer)
 
-  def fetch(work_item_id, %{url: url} = request) do
-    with {:ok, workbench} <- Workbenches.fetch_for_work_item(work_item_id),
+  def fetch(scope, %{url: url} = request) do
+    with {:ok, workbench} <- Workbenches.fetch_for_caller(scope),
          {:ok, providers} <- choose(:fetch, request[:provider]),
          {:ok, page, _failures} <-
            ask_in_turn(providers, &fetch(&1, to_string(workbench.id), url)) do

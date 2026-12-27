@@ -164,9 +164,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def check_not_paused(_item), do: :ok
 
   def check(%{state: :pushed_back} = item, action) when action in [:commit, :push_back] do
-    rule(
-      "Your push back on Work Item #{item.id} is still waiting for your customer's reply. End your turn. The reply arrives in your inbox."
-    )
+    rule("Your push back on Work Item #{item.id} is still waiting for your customer's reply.")
   end
 
   def check(%{state: state} = item, action)
@@ -177,15 +175,11 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   end
 
   def check(%{state: :in_handoff} = item, :amend) do
-    rule(
-      "Work Item #{item.id} is in handoff and has no push back waiting for your reply. Wait for its supplier to commit or push back, or send it an Ask."
-    )
+    rule("Work Item #{item.id} is in handoff and has no push back waiting for your reply.")
   end
 
   def check(%{state: :in_review} = item, :amend) do
-    rule(
-      "Work Item #{item.id} has returned its result. Use accept(item_id) or reject(item_id, reason)."
-    )
+    rule("Work Item #{item.id} has returned its result, which waits to be accepted or rejected.")
   end
 
   def check(%{state: state} = item, :amend) when state in @ended_states,

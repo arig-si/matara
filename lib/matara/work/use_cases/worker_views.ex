@@ -6,6 +6,7 @@ defmodule Matara.Work.UseCases.WorkerViews do
   alias Matara.Floors
   alias Matara.Repo
   alias Matara.Revisions
+  alias Matara.Work
   alias Matara.Work.Queries
   alias Matara.Work.UseCases
   alias Matara.Work.Views
@@ -57,6 +58,7 @@ defmodule Matara.Work.UseCases.WorkerViews do
       work_order_id: inbox.work_order_id,
       state: to_string(inbox.state),
       unread: unread_count(inbox.id),
+      blocked: Work.work_item_blocked?(inbox.id),
       ended: WorkItemState.ended?(inbox)
     }
   end

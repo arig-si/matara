@@ -6,19 +6,35 @@ defmodule Matara.Execution.Workbenches do
   alias Matara.Access
   alias Matara.Access.AccessToken
   alias Matara.Access.Scope
-  alias Matara.Execution.Timekeeping
+  alias Matara.Execution.Acp
+  alias Matara.Execution.AcpLinks
+  alias Matara.Execution.Session
+  alias Matara.Execution.Sessions
   alias Matara.Execution.Workbench
-  alias Matara.Execution.WorkerScope
   alias Matara.Extensions
   alias Matara.Repo
-  alias Matara.Timesheets
 
   def insert(attrs), do: %Workbench{} |> Workbench.changeset(Map.new(attrs)) |> Repo.insert()
 
-  def list, do: Repo.all(from workbench in Workbench, order_by: workbench.id)
+  def fetch(workbench_id), do: fetch_by(id: workbench_id)
 
-  def fetch_for_work_item(work_item_id) do
-    case Repo.one(from workbench in Workbench, where: workbench.work_item_id == ^work_item_id) do
+  def fetch_for_session(session_id), do: fetch_by(session_id: session_id)
+
+  defp fetch_by(clauses) do
+    case Repo.get_by(Workbench, clauses) do
+      nil -> {:error, :not_found}
+      workbench -> {:ok, workbench}
+    end
+  end
+
+  def fetch_for_caller(%Scope{principal: principal}) do
+    query =
+      from workbench in Workbench,
+        join: session in Session,
+        on: session.id == workbench.session_id,
+        where: session.principal == ^principal
+
+    case Repo.one(query) do
       nil -> {:error, :not_found}
       workbench -> {:ok, workbench}
     end
@@ -33,10 +49,9 @@ defmodule Matara.Execution.Workbenches do
     end
   end
 
-  def create_token(workbench_id, work_item_id) do
+  def create_token(workbench_id, principal) do
     Repo.transact(fn ->
-      with {:ok, token} <-
-             Access.create_token(%{principal: WorkerScope.principal(work_item_id)}) do
+      with {:ok, token} <- Access.create_token(%{principal: principal}) do
         case update(workbench_id, access_token_id: token.id) do
           {:ok, _workbench} -> {:ok, token}
           :none -> {:error, :workbench_gone}
@@ -45,36 +60,28 @@ defmodule Matara.Execution.Workbenches do
     end)
   end
 
-  def fetch(workbench_id) do
-    case Repo.get(Workbench, workbench_id) do
-      nil -> {:error, :not_found}
-      workbench -> {:ok, workbench}
-    end
+  def delete(session_id, connection_manager) do
+    {:ok, workbench} = Repo.transact(fn -> {:ok, remove(session_id)} end)
+    if workbench, do: tell_destroyed(workbench, connection_manager)
+    workbench
   end
 
-  def delete(workbench_id, connection_manager) do
-    query = from(workbench in Workbench, where: workbench.id == ^workbench_id, select: workbench)
+  def remove(session_id) do
+    query =
+      from(workbench in Workbench, where: workbench.session_id == ^session_id, select: workbench)
 
-    deleted =
-      Repo.transact(fn ->
-        case Repo.delete_all(query) do
-          {1, [workbench]} ->
-            revoke_token(workbench)
-            {:ok, workbench}
+    with {:ok, %{id: workbench_id}} <- fetch_for_session(session_id),
+         link = AcpLinks.fetch(workbench_id),
+         {1, [workbench]} <- Repo.delete_all(query) do
+      revoke_token(workbench)
 
-          {0, []} ->
-            {:error, :not_found}
-        end
-      end)
+      Sessions.record(session_id, Acp.interruption(link, session_id, DateTime.utc_now()),
+        prompt: nil
+      )
 
-    case deleted do
-      {:ok, workbench} ->
-        end_turn(workbench)
-        tell_destroyed(workbench, connection_manager)
-        {:ok, workbench}
-
-      {:error, :not_found} ->
-        :none
+      workbench
+    else
+      _gone -> nil
     end
   end
 
@@ -82,12 +89,6 @@ defmodule Matara.Execution.Workbenches do
 
   defp revoke_token(%Workbench{access_token_id: id}),
     do: Access.revoke_token(%AccessToken{id: id})
-
-  defp end_turn(workbench) do
-    with {:ok, timesheet} <-
-           Timesheets.fetch_timesheet(Scope.system(), workbench.work_item_id),
-         do: Timekeeping.turn_ended(timesheet)
-  end
 
   def setup_started?(workbench_id) do
     query =
@@ -100,12 +101,14 @@ defmodule Matara.Execution.Workbenches do
   def list_for_provider(provider_id),
     do: Repo.all(from workbench in Workbench, where: workbench.provider_id == ^provider_id)
 
-  defp tell_destroyed(workbench, connection_manager) do
+  def tell_destroyed(workbench, connection_manager) do
     for %{identifier: identifier, events: events} <- Extensions.connected(connection_manager),
         "workbench/destroyed" in events do
       params = %{workbenchId: to_string(workbench.id)}
       Extensions.notify(identifier, "workbench/destroyed", params, connection_manager)
     end
+
+    :ok
   end
 
   def used do

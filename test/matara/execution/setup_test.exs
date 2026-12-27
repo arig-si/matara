@@ -4,17 +4,14 @@ defmodule Matara.Execution.SetupTest do
   import Matara.ExecutionEvents
   import Matara.ExecutionFixtures
 
-  alias Matara.AcceptanceFixtures
-  alias Matara.Accounts
-  alias Matara.Execution
-  alias Matara.Execution.LlmWorker
-  alias Matara.Work
+  alias Matara.Execution.Events.SessionClosed
+  alias Matara.Execution.SessionServer
   alias MataraWeb.ScriptedWorkbenchProvider
 
   @script "apt-get install -y ripgrep\n"
 
   setup do
-    setup_execution(wakeups?: true)
+    setup_execution()
   end
 
   defp ready(provider, wb),
@@ -24,9 +21,8 @@ defmodule Matara.Execution.SetupTest do
       })
 
   defp place(ctx, opts \\ [], agent_opts \\ []) do
-    id = work_item(ctx.provider, %{}, %{"model" => "m"}, Keyword.put_new(opts, :setup, @script))
+    id = session(ctx.provider, %{}, %{"model" => "m"}, Keyword.put_new(opts, :setup, @script))
     {agent, provider} = start_agent(ctx, agent_opts)
-    Execution.ensure_work_item(id, ctx.options)
     wb = make_ready(provider)
     %{id: id, agent: agent, provider: provider, wb: wb}
   end
@@ -52,9 +48,9 @@ defmodule Matara.Execution.SetupTest do
     new
   end
 
-  test "the Station's script runs in the Workbench before the agent starts", ctx do
-    run = place(ctx, [floor_name: "Story Room"], exec({:hold, "setup"}))
-    %{id: id, wb: wb} = run
+  test "the setup script runs in the Workbench before the agent starts", ctx do
+    run = place(ctx, [env: %{"MATARA_STATION" => "lead"}], exec({:hold, "setup"}))
+    wb = run.wb
 
     assert_receive {:from_matara, "workbench/exec", %{"stdin" => @script} = params}
 
@@ -66,12 +62,7 @@ defmodule Matara.Execution.SetupTest do
              "env" => env
            } = params
 
-    assert env == %{
-             "MATARA_WORK_ITEM_ID" => id,
-             "MATARA_FLOOR" => "Story Room",
-             "MATARA_REVISION" => "1",
-             "MATARA_STATION" => "lead"
-           }
+    assert env == %{"MATARA_STATION" => "lead"}
 
     refute_receive {:from_matara, "agent/start", _}, 100
 
@@ -79,7 +70,7 @@ defmodule Matara.Execution.SetupTest do
     assert_receive {:from_matara, "agent/start", _}
   end
 
-  test "a Station with no script only has git configured", ctx do
+  test "a session with no script only has git configured", ctx do
     place(ctx, setup: nil)
     url = MataraWeb.Endpoint.url()
 
@@ -88,46 +79,34 @@ defmodule Matara.Execution.SetupTest do
     refute_received {:from_matara, "workbench/exec", _}
   end
 
-  test "a failed script blocks the Work Item and resuming sets up a new Workbench", ctx do
-    %{id: id, wb: wb, provider: provider} =
+  test "a failed script closes the session", ctx do
+    %{id: id, wb: wb} =
       place(ctx, [], exec(exit_with(1, "reading\nE: Unable to locate package\n")))
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
+    assert_receive {:execution_session, ^id, %SessionClosed{failure_reason: "setup_failed"}},
+                   3_000
+
     assert_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     refute_received {:from_matara, "agent/start", _}
 
-    assert [blocker] = blockers(id)
-    assert blocker.reason == "setup_failed"
-
-    assert blocker.detail ==
-             "Setup failed at the Station's setup script: reading\nE: Unable to locate package"
-
-    drain(id)
-    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
-    {:ok, _, _} = Work.clear_blocker(owner, id, to_string(blocker.id), %{})
-    assert blockers(id) == []
-
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => new}}, 3_000
-    assert new != wb
-
-    ready(provider, new)
-
-    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new, "stdin" => @script}},
-                   3_000
+    assert failure(id) ==
+             {"setup_failed",
+              "Setup failed at the setup script: reading\nE: Unable to locate package"}
   end
 
-  test "a script that times out blocks the Work Item", ctx do
+  test "a script that times out closes the session", ctx do
     %{id: id, wb: wb} = place(ctx, [], exec({:error, -32_007, "Command timed out"}))
 
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
+    assert_receive {:execution_session, ^id, %SessionClosed{failure_reason: "setup_failed"}},
+                   3_000
 
     assert_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
 
-    assert [%{detail: "Setup failed at the Station's setup script: Command timed out"}] =
-             blockers(id)
+    assert {_reason, "Setup failed at the setup script: Command timed out"} =
+             failure(id)
   end
 
-  test "a provider that disconnects during Setup gets a new Workbench and no Blocker", ctx do
+  test "a provider that disconnects during Setup gets a new Workbench", ctx do
     run = place(ctx, [], exec({:hold, "setup"}))
     assert_receive {:from_matara, "workbench/exec", %{"stdin" => @script}}
 
@@ -143,7 +122,7 @@ defmodule Matara.Execution.SetupTest do
 
     assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^new}}, 3_000
     refute_received {:from_matara, "workbench/exec", %{"workbenchId" => ^old, "stdin" => @script}}
-    assert blockers(run.id) == []
+    assert failure(run.id) == nil
   end
 
   test "a Setup that was cut off by a restart is not run again in the same Workbench", ctx do
@@ -152,7 +131,7 @@ defmodule Matara.Execution.SetupTest do
     assert_receive {:from_matara, "workbench/exec", %{"stdin" => @script}}
 
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", listing(wb))
-    crash(LlmWorker.whereis(ctx.options, run.id), run.id)
+    crash(SessionServer.whereis(ctx.options, run.id), run.id)
 
     new = assert_new_workbench(wb)
     ready(run.provider, new)
@@ -161,7 +140,7 @@ defmodule Matara.Execution.SetupTest do
                    3_000
 
     refute_received {:from_matara, "workbench/exec", %{"workbenchId" => ^wb, "stdin" => @script}}
-    assert blockers(run.id) == []
+    assert failure(run.id) == nil
   end
 
   test "a Setup that finished is not run again after a restart", ctx do
@@ -175,7 +154,7 @@ defmodule Matara.Execution.SetupTest do
 
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", listing(wb))
     drain(run.id)
-    crash(LlmWorker.whereis(ctx.options, run.id), run.id)
+    crash(SessionServer.whereis(ctx.options, run.id), run.id)
     await_replacement(run.id)
 
     assert_receive {:from_matara, "agent/attach", _}
@@ -195,34 +174,13 @@ defmodule Matara.Execution.SetupTest do
     ScriptedWorkbenchProvider.script(run.provider, "agent/attach", unknown_agent_once())
 
     send(
-      LlmWorker.whereis(ctx.options, run.id),
+      SessionServer.whereis(ctx.options, run.id),
       {:workbench_provider, ctx.provider.id, :connected}
     )
 
     assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}, 3_000
     refute_received {:from_matara, "workbench/exec", _}
     refute_received {:from_matara, "workbench/destroy", _}
-  end
-
-  test "a Work Item whose Station cannot be read is blocked instead of set up", ctx do
-    _synced = :sys.get_state(ctx.options.extensions)
-
-    data = %LlmWorker.Data{
-      options: ctx.options,
-      timesheet: nil,
-      work_item_id: to_string(Matara.Ids.new_work_item_id()),
-      workbench_id: to_string(Matara.Ids.new_workbench_id()),
-      provider_id: nil,
-      offer: "general",
-      harness: "claude-code",
-      settings: %{},
-      system: "prompt",
-      subscribed?: true,
-      delay: 1
-    }
-
-    assert {:next_state, :closing, %{action: {:blocker, "setup_failed", _}}, []} =
-             LlmWorker.handle_event(:state_timeout, :go, :preparing, data)
   end
 
   defp unknown_agent_once do

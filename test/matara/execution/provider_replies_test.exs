@@ -25,7 +25,7 @@ defmodule Matara.Execution.ProviderRepliesTest do
     test "blocks when the provider refuses" do
       error = %ProviderError{code: -32_002, message: "No capacity"}
 
-      assert {:close, {:blocker, "workbench_failed", detail}} =
+      assert {:close, {:failure, "workbench_failed", detail}} =
                ProviderReplies.reply(:creating, :create, {:error, error}, @ctx)
 
       assert detail =~ "could not be created"
@@ -40,10 +40,10 @@ defmodule Matara.Execution.ProviderRepliesTest do
       assert {:next, :awaiting_ready, []} =
                ProviderReplies.reply(:listing, :list, listed(:creating), @ctx)
 
-      assert {:close, {:blocker, "workbench_failed", "no disk"}} =
+      assert {:close, {:failure, "workbench_failed", "no disk"}} =
                ProviderReplies.reply(:listing, :list, listed(:failed, "no disk"), @ctx)
 
-      assert {:close, {:blocker, "workbench_failed", "The Workbench failed."}} =
+      assert {:close, {:failure, "workbench_failed", "The Workbench failed."}} =
                ProviderReplies.reply(:listing, :list, listed(:failed), @ctx)
     end
 
@@ -68,7 +68,7 @@ defmodule Matara.Execution.ProviderRepliesTest do
     test "blocks on an agent that could not be started" do
       error = %ProviderError{code: -32_003, message: "Unsupported Harness"}
 
-      assert {:close, {:blocker, "agent_start_failed", _}} =
+      assert {:close, {:failure, "agent_start_failed", _}} =
                ProviderReplies.reply(:starting_agent, :start_agent, {:error, error}, @ctx)
     end
 
@@ -84,7 +84,7 @@ defmodule Matara.Execution.ProviderRepliesTest do
                  | attempts: 1
                })
 
-      assert {:close, {:blocker, "agent_failed", _}} =
+      assert {:close, {:failure, "agent_failed", _}} =
                ProviderReplies.reply(:stopping, :stop_agent, {:error, error}, %{
                  @ctx
                  | attempts: 2
@@ -143,7 +143,7 @@ defmodule Matara.Execution.ProviderRepliesTest do
       assert {:retry, silences: 2, relist?: true} =
                ProviderReplies.silence(:create, %{@ctx | silences: 1})
 
-      assert {:close, {:blocker, "workbench_failed", _}} =
+      assert {:close, {:failure, "workbench_failed", _}} =
                ProviderReplies.silence(:create, %{@ctx | silences: 2})
     end
 
@@ -179,10 +179,10 @@ defmodule Matara.Execution.ProviderRepliesTest do
             {{:error, :too_large}, "the request to the Extension is too large"}
           ] do
         detail = "Setup failed at Extension a.b: " <> why
-        assert {:close, {:blocker, "setup_failed", ^detail}} = hook(reply)
+        assert {:close, {:failure, "setup_failed", ^detail}} = hook(reply)
       end
 
-      assert {:close, {:blocker, "setup_failed", "Setup failed at Extension a.b: no answer" <> _}} =
+      assert {:close, {:failure, "setup_failed", "Setup failed at Extension a.b: no answer" <> _}} =
                ProviderReplies.silence(:prepare, @hook)
     end
   end
@@ -193,7 +193,7 @@ defmodule Matara.Execution.ProviderRepliesTest do
     defp ran(reply), do: ProviderReplies.reply(:setting_up, :setup, reply, @step)
 
     defp failed(reply) do
-      assert {:close, {:blocker, "setup_failed", "Setup failed at the step: " <> why}} =
+      assert {:close, {:failure, "setup_failed", "Setup failed at the step: " <> why}} =
                ran(reply)
 
       why
@@ -231,7 +231,7 @@ defmodule Matara.Execution.ProviderRepliesTest do
     end
 
     test "fails when the provider stays silent" do
-      assert {:close, {:blocker, "setup_failed", "Setup failed at the step: Command timed out"}} =
+      assert {:close, {:failure, "setup_failed", "Setup failed at the step: Command timed out"}} =
                ProviderReplies.silence(:setup, @step)
     end
 

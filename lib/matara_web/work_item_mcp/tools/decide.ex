@@ -44,6 +44,6 @@ defmodule MataraWeb.WorkItemMcp.Tools.Decide do
   @impl true
   def execute(params, frame) do
     request = Map.update!(params, :questions, &Arguments.to_attrs/1)
-    reply(frame, &Execution.decide(&1, &1.subject_id, request))
+    reply(frame, &Execution.decide(&1, request))
   end
 end

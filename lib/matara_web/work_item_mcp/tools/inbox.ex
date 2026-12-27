@@ -5,7 +5,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.Inbox do
 
   import MataraWeb.WorkItemMcp.ToolResponse, only: [reply: 2]
 
-  alias Matara.Work
+  alias Matara.LlmWorkers
 
   schema do
     %{}
@@ -13,8 +13,6 @@ defmodule MataraWeb.WorkItemMcp.Tools.Inbox do
 
   @impl true
   def execute(_params, frame) do
-    reply(frame, fn scope ->
-      with {:ok, %{text: text}} <- Work.read_inbox(scope, scope.subject_id), do: {:ok, text}
-    end)
+    reply(frame, &LlmWorkers.read_inbox(&1, &1.subject_id))
   end
 end

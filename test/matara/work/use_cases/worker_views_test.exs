@@ -147,9 +147,8 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
   end
 
   describe "fetch_worker_wake/2" do
-    test "gives the state, the unread count and whether it ended, and tells of changes", ctx do
+    test "gives the state, the unread count and whether it ended", ctx do
       settle(ctx)
-      :ok = Work.subscribe_inbox(ctx.supplier, ctx.root)
 
       assert {:ok, %{state: "in_handoff", unread: 0, ended: false}} =
                Work.fetch_worker_wake(ctx.supplier, ctx.root)
@@ -158,19 +157,16 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
         commit_work_item(ctx.packer_worker, ctx.child, %{"understanding" => "Ok"})
 
       settle(ctx)
-      assert_receive {:work_item_inbox, _}
       assert {:ok, %{unread: 1}} = Work.fetch_worker_wake(ctx.supplier, ctx.root)
 
       {:ok, _, _version} =
         commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Ok"})
 
       settle(ctx)
-      assert_receive {:work_item_inbox, _}
       assert {:ok, %{state: "in_work"}} = Work.fetch_worker_wake(ctx.supplier, ctx.root)
 
       {:ok, _, _version} = cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
       settle(ctx)
-      assert_receive {:work_item_inbox, _}
 
       assert {:ok, %{state: "cancelled", ended: true}} =
                Work.fetch_worker_wake(ctx.supplier, ctx.root)

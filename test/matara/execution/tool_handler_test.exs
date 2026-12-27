@@ -1,19 +1,15 @@
 defmodule Matara.Execution.ToolHandlerTest do
   use Matara.DataCase, async: true
 
-  import Matara.ExecutionFixtures, only: [work_item: 4]
-
   alias ACP2.McpRequest
+  alias Matara.Access.Principal
   alias Matara.Execution.ToolHandler
-  alias Matara.Execution.WorkerScope
-  alias Matara.WorkSubscribers
   alias MataraWeb.WorkItemMcp.InProcess
 
   setup do
-    id = work_item(nil, %{}, %{}, [])
-    :ok = WorkerScope.assign(id)
-    WorkSubscribers.run(WorkSubscribers.all())
-    %{id: id, handler: ToolHandler.handler(id, InProcess)}
+    %{work_order: work_order} = assigned_work_order(%{})
+    id = to_string(work_order.root_work_item_id)
+    %{id: id, handler: ToolHandler.handler(%Principal{kind: "worker", id: id}, InProcess)}
   end
 
   defp mcp(handler, method, params),

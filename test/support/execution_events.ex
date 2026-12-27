@@ -3,25 +3,30 @@ defmodule Matara.ExecutionEvents do
 
   import ExUnit.Assertions
 
-  def await_blocker(id, timeout \\ 5_000) do
+  alias Matara.Execution.Events.CostReported
+  alias Matara.Execution.Events.SessionClosed
+  alias Matara.Execution.Events.SessionIdle
+
+  def await_failure(id, timeout \\ 5_000) do
     receive do
-      {:execution_work_item, ^id, {:blocker_raised, reason}} -> reason
+      {:execution_session, ^id, %SessionClosed{failure_reason: reason}} when is_binary(reason) ->
+        reason
     after
-      timeout -> flunk("no Blocker was raised on #{id}")
+      timeout -> flunk("#{id} was not closed with a failure")
     end
   end
 
-  def await_turn_end(id, timeout \\ 5_000) do
+  def await_idle(id, timeout \\ 5_000) do
     receive do
-      {:execution_work_item, ^id, {:turn_ended, outcome}} -> outcome
+      {:execution_session, ^id, %SessionIdle{} = idle} -> idle
     after
-      timeout -> flunk("a Turn of #{id} did not end")
+      timeout -> flunk("#{id} did not become idle")
     end
   end
 
   def await_cost(id, nano, timeout \\ 5_000) do
     receive do
-      {:execution_work_item, ^id, {:cost_reported, ^nano}} -> :ok
+      {:execution_session, ^id, %CostReported{amount_nano: ^nano}} -> :ok
     after
       timeout -> flunk("#{id} did not report #{nano}")
     end
@@ -29,23 +34,23 @@ defmodule Matara.ExecutionEvents do
 
   def await_rejoined(id, timeout \\ 5_000) do
     receive do
-      {:execution_work_item, ^id, :agent_rejoined} -> :ok
+      {:execution_session, ^id, :rejoined} -> :ok
     after
-      timeout -> flunk("the agent of #{id} did not rejoin")
+      timeout -> flunk("#{id} was not rejoined")
     end
   end
 
   def await_replacement(id, timeout \\ 5_000) do
     receive do
-      {:execution_work_item, ^id, {:worker_started, _}} -> :ok
+      {:execution_session, ^id, {:server_started, _}} -> :ok
     after
-      timeout -> flunk("#{id} got no new worker")
+      timeout -> flunk("#{id} got no new server")
     end
   end
 
   def drain(id) do
     receive do
-      {:execution_work_item, ^id, _event} -> drain(id)
+      {:execution_session, ^id, _event} -> drain(id)
     after
       0 -> :ok
     end
@@ -72,7 +77,7 @@ defmodule Matara.ExecutionEvents do
   def flush do
     receive do
       message
-      when not (is_tuple(message) and elem(message, 0) in [:execution_work_item, :telemetry]) ->
+      when not (is_tuple(message) and elem(message, 0) in [:execution_session, :telemetry]) ->
         flush()
     after
       0 -> :ok

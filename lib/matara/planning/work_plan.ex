@@ -11,7 +11,7 @@ defmodule Matara.Planning.WorkPlan do
   alias Matara.Planning.WorkPart
 
   @changed "Another call changed your Work Plan at the same time, so nothing of this one was " <>
-             "saved. Call upsert_work_plan again."
+             "saved."
 
   schema "planning_work_plans" do
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
@@ -58,23 +58,16 @@ defmodule Matara.Planning.WorkPlan do
         :ok
 
       keys ->
-        {:error,
-         {:rule,
-          "These Work Parts are not done or cancelled: #{Enum.join(keys, ", ")}. " <>
-            "Update them with upsert_work_plan, then call return_result again."}}
+        {:error, {:rule, "These Work Parts are not done or cancelled: #{Enum.join(keys, ", ")}."}}
     end
   end
 
   defp unknown_key(key, keys),
-    do: "Your Work Plan has no Work Part with key #{key}. " <> use_instead(keys)
+    do: "Your Work Plan has no Work Part with key #{key}. " <> existing_keys(keys)
 
-  defp use_instead([]),
-    do: "It has no Work Parts. Add one with upsert_work_plan first, or leave work_part out."
+  defp existing_keys([]), do: "It has no Work Parts."
 
-  defp use_instead(keys),
-    do:
-      "It has #{to_sentence(keys)}. Use one of them, add a new one with upsert_work_plan first, " <>
-        "or leave work_part out."
+  defp existing_keys(keys), do: "It has #{to_sentence(keys)}."
 
   defp to_sentence([key]), do: key
 

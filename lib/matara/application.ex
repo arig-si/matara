@@ -7,6 +7,7 @@ defmodule Matara.Application do
 
   alias Matara.Environment
   alias Matara.Execution.ExtensionRequests
+  alias Matara.LlmWorkers
 
   @impl true
   def start(_type, _args) do
@@ -21,7 +22,9 @@ defmodule Matara.Application do
       {Phoenix.PubSub, name: Matara.PubSub},
       Matara.WorkbenchProviders.Presence,
       {Oban, oban_opts()},
-      Matara.Work.Supervisor
+      Matara.Work.Supervisor,
+      Matara.Execution.Partition,
+      Matara.LlmWorkers.Supervisor
     ]
 
     children =
@@ -43,20 +46,14 @@ defmodule Matara.Application do
     handlers = %{
       "workbench/exec" => ExtensionRequests,
       "file/write" => ExtensionRequests,
-      "workItem/get" => ExtensionRequests
+      "workItem/get" => LlmWorkers.ExtensionRequests
     }
 
     if Environment.sandbox?(), do: [], else: [{Matara.Extensions.Supervisor, handlers: handlers}]
   end
 
-  defp execution_options do
-    quiet? = Environment.sandbox?() or Environment.iex?()
-
-    Matara.Execution.TreeConfig.default(
-      dispatcher?: not Environment.sandbox?(),
-      wakeups?: not quiet?
-    )
-  end
+  defp execution_options,
+    do: Matara.Execution.TreeConfig.default(dispatcher?: not Environment.sandbox?())
 
   @doc "Oban's options. An IEx session runs no queues and no plugins, so no cron."
   def oban_opts do

@@ -184,7 +184,6 @@
       "Matara.Work.Codec",
       "Matara.Work.WorkItemState",
       "Matara.Work.WorkItemAllocation",
-      "Matara.Work.InboxMessages",
       "Matara.Work.Policy",
       "Matara.Work.Text",
       "Matara.Work.Queries.*",
@@ -242,6 +241,9 @@
       "Matara.Timesheets.Events"
     ],
     execution_domain: [
+      "Matara.Execution.Session",
+      "Matara.Execution.Events.*",
+      "Matara.Execution.Codec",
       "Matara.Execution.Workbench",
       "Matara.Execution.AcpLink",
       "Matara.Execution.RetransmissionBuffer.Message",
@@ -252,27 +254,21 @@
       "Matara.Execution.Acp.*",
       "Matara.Execution.MessageNumbers",
       "Matara.Execution.ProviderErrors",
-      "Matara.Execution.Turns",
-      "Matara.Execution.Prompts",
-      "Matara.Execution.Blockers",
+      "Matara.Execution.Failures",
       "Matara.Execution.ProviderReplies",
-      "Matara.Execution.WorkerEvents",
-      "Matara.Execution.AgentEffects",
-      "Matara.Execution.Backoff",
-      "Matara.Execution.DispatcherDecisions"
+      "Matara.Execution.ServerEvents",
+      "Matara.Execution.Backoff"
     ],
     execution_app: [
       "Matara.Execution",
       "Matara.Execution.Policy",
+      "Matara.Execution.Partition",
       "Matara.Execution.Supervisor",
       "Matara.Execution.Dispatcher",
       "Matara.Execution.Dispatcher.State",
-      "Matara.Execution.WorkItemNeeds",
-      "Matara.Execution.WorkItemNeeds.*",
       "Matara.Execution.TreeConfig",
       "Matara.Execution.TreeConfig.*",
       "Matara.Execution.WorkbenchCleanup",
-      "Matara.Execution.WorkItemResync",
       "Matara.Execution.Inference",
       "Matara.Execution.Setup",
       "Matara.Execution.Setup.*",
@@ -282,20 +278,36 @@
       "Matara.Execution.Decisions",
       "Matara.Execution.ExtensionTools",
       "Matara.Execution.ExtensionFailure",
-      "Matara.Execution.LlmWorker",
-      "Matara.Execution.LlmWorker.Data",
+      "Matara.Execution.Sessions",
+      "Matara.Execution.SessionEvents",
+      "Matara.Execution.SessionServer",
+      "Matara.Execution.SessionServer.Data",
       "Matara.Execution.AcpLinks",
       "Matara.Execution.RetransmissionBuffer",
       "Matara.Execution.ToolHandler",
-      "Matara.Execution.Spend",
       "Matara.Execution.Telemetry",
-      "Matara.Execution.Timekeeping",
-      "Matara.Execution.WorkItemEvents",
       "Matara.Execution.McpServer",
       "Matara.Execution.Workbenches",
-      "Matara.Execution.SetupDrops",
-      "Matara.Execution.WorkerScope",
-      "Matara.Execution.WorkItemWakeups"
+      "Matara.Execution.SetupDrops"
+    ],
+    llm_workers_domain: [
+      "Matara.LlmWorkers.LlmWorker",
+      "Matara.LlmWorkers.Turn",
+      "Matara.LlmWorkers.NextStep",
+      "Matara.LlmWorkers.Prompts",
+      "Matara.LlmWorkers.InboxMessages",
+      "Matara.LlmWorkers.WorkerScope"
+    ],
+    llm_workers_app: [
+      "Matara.LlmWorkers",
+      "Matara.LlmWorkers.Supervisor",
+      "Matara.LlmWorkers.WorkListener",
+      "Matara.LlmWorkers.SessionListener",
+      "Matara.LlmWorkers.Steps",
+      "Matara.LlmWorkers.Preparation",
+      "Matara.LlmWorkers.Timekeeping",
+      "Matara.LlmWorkers.RetryTurn",
+      "Matara.LlmWorkers.ExtensionRequests"
     ],
     cross_context: [
       "Matara.CrossContext",
@@ -399,7 +411,13 @@
         :work_domain,
         :timesheets_domain
       ],
-      execution_domain: [:shared_domain, :acp2, :workbench_providers_domain],
+      execution_domain: [
+        :event_sourcing,
+        :shared_domain,
+        :access_domain,
+        :acp2,
+        :workbench_providers_domain
+      ],
       execution_core: [
         :shared_domain,
         :acp2,
@@ -416,18 +434,30 @@
         :event_store,
         :access_domain,
         :access_app,
-        :floors_app,
-        :revisions_domain,
-        :revisions_app,
-        :work_domain,
-        :work_app,
         :workbench_providers_domain,
         :workbench_providers_app,
         :execution_domain,
         :execution_core,
         :extensions_app,
+        :extensions_domain
+      ],
+      llm_workers_domain: [:shared_domain, :access_domain],
+      llm_workers_app: [
+        :event_sourcing,
+        :shared_domain,
+        :infrastructure,
+        :event_store,
+        :access_domain,
         :extensions_domain,
-        :timesheets_app
+        :floors_app,
+        :revisions_domain,
+        :revisions_app,
+        :work_domain,
+        :work_app,
+        :timesheets_app,
+        :execution_domain,
+        :execution_app,
+        :llm_workers_domain
       ],
       cross_context: [
         :shared_domain,
@@ -442,7 +472,7 @@
         :revisions_app,
         :work_app,
         :planning_app,
-        :execution_app
+        :llm_workers_app
       ],
       web: [
         :shared_domain,
@@ -468,6 +498,7 @@
         :timesheets_domain,
         :timesheets_app,
         :execution_app,
+        :llm_workers_app,
         :cross_context,
         :json_rpc
       ],
@@ -480,6 +511,7 @@
         :workbench_providers_app,
         :work_app,
         :execution_app,
+        :llm_workers_app,
         :web
       ]
     ]
@@ -536,6 +568,9 @@
          "Matara.WorkbenchProviders.FileWrite",
          "Matara.WorkbenchProviders.Inference",
          "Matara.WorkbenchProviders.Policy",
+         "Matara.Execution.Session",
+         "Matara.Execution.Events.*",
+         "Matara.Execution.Codec",
          "Matara.Execution.Workbench",
          "Matara.Execution.AcpLink",
          "Matara.Execution.RetransmissionBuffer.Message",
@@ -543,15 +578,19 @@
          "Matara.Execution.Acp.*",
          "Matara.Execution.MessageNumbers",
          "Matara.Execution.ProviderErrors",
-         "Matara.Execution.Turns",
          "Matara.Execution.WorkbenchPlacement",
+         "Matara.LlmWorkers.LlmWorker",
+         "Matara.LlmWorkers.Turn",
+         "Matara.LlmWorkers.NextStep",
+         "Matara.LlmWorkers.Prompts",
+         "Matara.LlmWorkers.InboxMessages",
+         "Matara.LlmWorkers.WorkerScope",
          "Matara.Work.WorkOrder",
          "Matara.Work.WorkOrder.*",
          "Matara.Work.Events.*",
          "Matara.Work.Codec",
          "Matara.Work.WorkItemState",
          "Matara.Work.WorkItemAllocation",
-         "Matara.Work.InboxMessages",
          "Matara.Work.Policy",
          "Matara.Work.Text",
          "Matara.Planning.WorkPart",
@@ -582,14 +621,19 @@
          "Matara.Work.*.*",
          "Matara.Planning.*.*",
          "Matara.Execution.*.*",
+         "Matara.LlmWorkers.*.*",
          "Matara.Timesheets.*.*"
        ]},
       {["Matara.Execution", "Matara.Execution.*"],
        [
          "Matara.Extensions.*.*",
+         "Matara.WorkbenchProviders.*.*"
+       ]},
+      {["Matara.LlmWorkers", "Matara.LlmWorkers.*"],
+       [
          "Matara.Work.*.*",
+         "Matara.Execution.*.*",
          "Matara.Floors.*.*",
-         "Matara.WorkbenchProviders.*.*",
          "Matara.Timesheets.*.*"
        ]},
       {["Matara.Planning", "Matara.Planning.*"], ["Matara.Work.*.*"]}
