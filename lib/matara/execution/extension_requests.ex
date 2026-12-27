@@ -112,7 +112,8 @@ defmodule Matara.Execution.ExtensionRequests do
     timeout_ms = params["timeoutMs"] || @default_timeout_ms
 
     with true <- is_integer(timeout_ms) and timeout_ms in 1..@max_timeout_ms,
-         {:ok, %URI{scheme: "https", host: host}} when host not in [nil, ""] <- URI.new(from) do
+         {:ok, %URI{scheme: scheme, host: host}}
+         when scheme in ["http", "https"] and host not in [nil, ""] <- URI.new(from) do
       {:ok, workbench_id, %FileWrite{path: path, from: from, timeout_ms: timeout_ms}}
     else
       _unfit -> @invalid_params

@@ -284,7 +284,7 @@ Rules:
 | | |
 | --- | --- |
 | Direction | server to provider |
-| Params | `workbenchId`: string; `path`: string; `from`: string, an `https` URL; `timeoutMs`: integer, 1 to 3,600,000 |
+| Params | `workbenchId`: string; `path`: string; `from`: string, an `http` or `https` URL; `timeoutMs`: integer, 1 to 3,600,000 |
 | Result | `{}`, once the file is written |
 | Errors | "Unknown Workbench", "Transfer failed", "Invalid params", "Internal error" |
 
@@ -316,7 +316,7 @@ Rules:
 | | |
 | --- | --- |
 | Direction | server to provider |
-| Params | `workbenchId`: string; `path`: string; `to`: string, an `https` URL; `timeoutMs`: integer, 1 to 3,600,000 |
+| Params | `workbenchId`: string; `path`: string; `to`: string, an `http` or `https` URL; `timeoutMs`: integer, 1 to 3,600,000 |
 | Result | `bytes`: integer, the size of the file, once it is sent |
 | Errors | "Unknown Workbench", "Transfer failed", "Invalid params", "Internal error" |
 

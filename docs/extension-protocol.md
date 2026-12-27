@@ -312,7 +312,7 @@ Rules:
 | | |
 | --- | --- |
 | Direction | Extension to Matara |
-| Params | `workbenchId`: string; `path`: string; `from`: string, an `https` URL; `timeoutMs`: integer, 1 to 3,600,000, optional, 120,000 when left out |
+| Params | `workbenchId`: string; `path`: string; `from`: string, an `http` or `https` URL; `timeoutMs`: integer, 1 to 3,600,000, optional, 120,000 when left out |
 | Result | `{}`, once the file is written |
 | Errors | "Unknown Workbench", "Workbench unavailable", "Transfer failed", "Invalid params", "Internal error" |
 
