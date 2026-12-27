@@ -224,7 +224,9 @@ Matara process or pass them into the Matara container.
   `MATARA_STORAGE_ACCESS_KEY_ID`, and `MATARA_STORAGE_SECRET_ACCESS_KEY` for a
   path-style S3-compatible bucket. `MATARA_STORAGE_REGION` defaults to
   `us-east-1`. Give each Matara database its own bucket so cleanup can remove
-  objects when the last File with that digest is deleted.
+  objects when the last File with that digest is deleted. Extensions and
+  Workbench Providers move files through this bucket with links Matara signs,
+  so the endpoint must be reachable from them under the same address.
 - For Repositories, set `WALGIT_URL` and either `WALGIT_TOKEN` or
   `WALGIT_TOKEN_FILE`. The latter names a file containing the bearer token.
 
