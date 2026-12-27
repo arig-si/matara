@@ -1,7 +1,6 @@
 # See deps/reach/guides/overview.md and deps/reach/guides/configuration.md
 [
   layers: [
-    acp: ["ACP", "ACP.*"],
     acp2: ["ACP2", "ACP2.*"],
     json_rpc: ["JSONRPC", "JSONRPC.*"],
     event_sourcing: ["EventSourcing", "EventSourcing.*"],
@@ -316,7 +315,6 @@
   deps: [
     mode: :allowlist,
     allowed: [
-      acp: [:json_rpc],
       acp2: [:json_rpc],
       json_rpc: [],
       event_sourcing: [],
@@ -397,16 +395,16 @@
         :work_domain,
         :timesheets_domain
       ],
-      execution_domain: [:shared_domain, :workbench_providers_domain],
+      execution_domain: [:shared_domain, :acp2, :workbench_providers_domain],
       execution_core: [
         :shared_domain,
-        :acp,
+        :acp2,
         :json_rpc,
         :workbench_providers_domain,
         :execution_domain
       ],
       execution_app: [
-        :acp,
+        :acp2,
         :json_rpc,
         :event_sourcing,
         :shared_domain,

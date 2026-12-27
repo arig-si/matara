@@ -7,7 +7,7 @@ defmodule Matara.Execution.Spend do
 
   @nano 1_000_000_000
 
-  def observe(work_item_id, model, reported, %{"amount" => amount, "currency" => "USD"})
+  def observe(work_item_id, model, reported, %{amount: amount, currency: "USD"})
       when is_number(amount) do
     total = round(amount * @nano)
 

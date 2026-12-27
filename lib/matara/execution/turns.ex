@@ -7,7 +7,7 @@ defmodule Matara.Execution.Turns do
   @running_states ~w(in_handoff in_work)
   @retries 3
 
-  def idle?(%{link: %{handshake_state: state}, turn: turn}), do: state == :done and turn == :idle
+  def idle?(%{link: %{ready: ready}, turn: turn}), do: ready and turn == :idle
 
   def idle?(%{link: nil}), do: false
 

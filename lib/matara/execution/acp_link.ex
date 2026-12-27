@@ -4,6 +4,7 @@ defmodule Matara.Execution.AcpLink do
 
   import Ecto.Changeset
 
+  alias ACP2.Client
   alias Matara.Ids
 
   @primary_key {:workbench_id, TypeID, prefix: Ids.workbench_prefix(), type: :uuid,
@@ -11,34 +12,30 @@ defmodule Matara.Execution.AcpLink do
   schema "execution_acp_links" do
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
 
-    field :handshake_state, Ecto.Enum,
-      values: [:not_started, :initializing, :opening_session, :configuring, :done],
-      default: :not_started
-
+    embeds_one :client, Client, on_replace: :delete
+    field :ready, :boolean, default: false
+    field :prompting, :boolean, default: false
     field :session_id, :string
     field :received, :integer, default: 0
     field :sent, :integer, default: 0
     field :turns, :integer, default: 0
-    field :next_request, :integer, default: 1
-    field :request_id, :integer
-    field :request_kind, Ecto.Enum, values: [:initialize, :session, :configure, :prompt]
-    field :pending_tools, :map, default: %{}
     field :reported_nano, :integer, default: 0
     field :stops, {:array, :integer}, default: []
-    field :resumable, :boolean, default: false
     field :system_in_prompt, :boolean, default: false
-    field :session_capabilities, :map, default: %{}
     field :generation, :integer, default: 0
     field :lock_version, :integer, default: 1
 
     timestamps(type: :utc_datetime_usec)
   end
 
-  @columns ~w(handshake_state session_id received sent turns next_request request_id request_kind pending_tools reported_nano stops resumable system_in_prompt session_capabilities generation)a
+  @columns ~w(ready prompting session_id received sent turns reported_nano stops system_in_prompt generation)a
 
   def overwrite(%__MODULE__{} = link) do
+    holding_a_client = change(%{link | client: %Client{}})
+
     @columns
-    |> Enum.reduce(change(link), &force_change(&2, &1, Map.fetch!(link, &1)))
+    |> Enum.reduce(holding_a_client, &force_change(&2, &1, Map.fetch!(link, &1)))
+    |> put_embed(:client, link.client)
     |> optimistic_lock(:lock_version)
   end
 end

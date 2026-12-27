@@ -1,7 +1,7 @@
 defmodule Matara.Execution.ToolHandler do
-  @moduledoc "Answers what an agent asks of its client: the Work Item MCP, and permissions."
+  @moduledoc "Answers what an agent asks of the Work Item MCP."
 
-  alias Matara.Execution.Acp
+  alias ACP2.McpRequest
   alias Matara.Execution.WorkerScope
 
   @server "matara"
@@ -10,7 +10,7 @@ defmodule Matara.Execution.ToolHandler do
     scope = WorkerScope.scope(work_item_id)
 
     fn
-      "mcp/message", %{"serverId" => @server, "method" => "server/discover"} ->
+      %McpRequest{server_id: @server, method: "server/discover"} ->
         reply(%{
           ttlMs: 0,
           cacheScope: "private",
@@ -24,21 +24,18 @@ defmodule Matara.Execution.ToolHandler do
           }
         })
 
-      "mcp/message", %{"serverId" => @server, "method" => "tools/list"} = params ->
-        case mcp_server.handle_request(scope, request(params)) do
+      %McpRequest{server_id: @server, method: "tools/list"} = request ->
+        case mcp_server.handle_request(scope, mcp(request)) do
           {:ok, result} -> reply(Map.merge(%{ttlMs: 0, cacheScope: "private"}, result))
           {:error, code, message} -> {:error, code, message}
         end
 
-      "mcp/message",
-      %{"serverId" => @server, "method" => "tools/call", "params" => %{"name" => name} = call}
+      %McpRequest{server_id: @server, method: "tools/call", params: %{"name" => name} = call} =
+          request
       when is_binary(name) ->
         case Map.get(call, "arguments") do
           arguments when is_map(arguments) or is_nil(arguments) ->
-            case mcp_server.handle_request(
-                   scope,
-                   request(%{"method" => "tools/call", "params" => call})
-                 ) do
+            case mcp_server.handle_request(scope, mcp(request)) do
               {:ok, result} -> reply(result)
               {:error, code, message} -> {:error, code, message}
             end
@@ -47,15 +44,13 @@ defmodule Matara.Execution.ToolHandler do
             {:error, -32_602, "arguments must be an object"}
         end
 
-      "session/request_permission", params ->
-        Acp.permission(params)
-
-      _, _ ->
+      %McpRequest{} ->
         {:error, -32_601, "Unsupported method"}
     end
   end
 
-  defp request(params), do: Map.take(params, ["method", "params"])
+  defp mcp(%McpRequest{method: method, params: params}),
+    do: %{"method" => method, "params" => params}
 
-  defp reply(result), do: {:mcp, Map.put(result, :resultType, "complete")}
+  defp reply(result), do: {:result, Map.put(result, :resultType, "complete")}
 end

@@ -63,11 +63,43 @@ defmodule Matara.Execution.AcpLinksTest do
     assert_raise Ecto.StaleEntryError, fn -> AcpLinks.save(link, []) end
   end
 
+  test "keeps the client of the agent as it was", ctx do
+    link = AcpLinks.insert(ctx.wb, ctx.item)
+
+    client = %ACP2.Client{
+      phase: :session_open,
+      session_id: "s1",
+      state: :running,
+      capabilities: %ACP2.Capabilities{
+        session: %ACP2.SessionCapabilities{mcp: %ACP2.McpCapabilities{acp: %{}}}
+      },
+      config_options: [
+        %ACP2.ConfigOption{
+          config_id: "model",
+          name: "Model",
+          type: :select,
+          current_value: "m",
+          options: [%ACP2.SelectOption{value: "m", name: "M"}]
+        }
+      ],
+      pending_requests: [%ACP2.PendingRequest{id: 4, method: :prompt}],
+      mcp_requests: [
+        %ACP2.McpRequest{id: "tool-1", server_id: "matara", params: %{"name" => "work_item"}}
+      ]
+    }
+
+    link = AcpLinks.save(%{link | client: client}, [])
+    assert %{client: ^client} = AcpLinks.fetch(ctx.wb)
+
+    AcpLinks.save(%{link | client: nil}, [])
+    assert %{client: nil} = AcpLinks.fetch(ctx.wb)
+  end
+
   test "a reset empties the buffer and keeps the lock current", ctx do
     link = AcpLinks.insert(ctx.wb, ctx.item)
     link = AcpLinks.save(%{link | sent: 1}, [{1, "a"}])
 
-    reset = AcpLinks.reset(ctx.wb, %{link | sent: 0, handshake_state: :not_started})
+    reset = AcpLinks.reset(ctx.wb, %{link | sent: 0, client: nil})
 
     assert %{lock_version: 3, sent: 0} = reset
     assert [] = RetransmissionBuffer.list(ctx.wb, 0)

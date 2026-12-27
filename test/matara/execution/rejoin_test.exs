@@ -13,11 +13,6 @@ defmodule Matara.Execution.RejoinTest do
   alias MataraWeb.ScriptedAgent
   alias MataraWeb.ScriptedWorkbenchProvider
 
-  @resume %{
-    "mcpCapabilities" => %{"acp" => true},
-    "sessionCapabilities" => %{"resume" => %{}}
-  }
-
   setup do
     setup_execution()
   end
@@ -109,7 +104,7 @@ defmodule Matara.Execution.RejoinTest do
     drain(run.id)
 
     assert worker(ctx, run.id) == nil
-    assert %{request_kind: :prompt} = AcpLinks.fetch(run.wb)
+    assert %{prompting: true} = AcpLinks.fetch(run.wb)
 
     watch([:turn, :start], %{work_item_id: run.id})
     Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
@@ -124,7 +119,7 @@ defmodule Matara.Execution.RejoinTest do
     await(fn -> match?({:ok, %{prompting?: false}}, LlmWorker.status(ctx.options, run.id)) end)
   end
 
-  test "when the provider's messages are gone, the agent is stopped, started and prompted again",
+  test "when the provider's messages are gone, the agent is stopped, resumed and prompted again",
        ctx do
     run = running_agent(ctx)
     drop(run.provider)
@@ -138,41 +133,12 @@ defmodule Matara.Execution.RejoinTest do
     assert wb == run.wb
     assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}, 1_000
     assert_receive {:from_matara, "agent/attach", %{"lastReceived" => 0}}, 1_000
-    assert_receive {:session_new, _}, 1_000
-    assert_receive {:prompt, [%{"text" => text}]}, 2_000
-    assert text =~ "restarted"
-    assert text =~ "work_item"
-  end
-
-  test "an agent that can resume its session is resumed, and gets its model again", ctx do
-    run = running_agent(ctx, capabilities: @resume)
-    drop(run.provider)
-
-    connect_agent(ctx, run.agent,
-      attach: &gone_unless_first/1,
-      script: %{"workbench/list" => lists(run.wb)}
-    )
-
-    assert_receive {:from_matara, "agent/stop", _}, 1_000
     assert_receive {:session_resume, %{"sessionId" => "s1", "cwd" => "/workspace"}}, 2_000
     assert_receive {:config_option, %{"value" => "m"}}, 1_000
     assert_receive {:prompt, [%{"text" => text}]}, 2_000
     assert text =~ "restarted"
-  end
-
-  test "a resume that lists no config options still gets the model set", ctx do
-    run = running_agent(ctx, capabilities: @resume, resume_options: false)
-    drop(run.provider)
-
-    connect_agent(ctx, run.agent,
-      attach: &gone_unless_first/1,
-      script: %{"workbench/list" => lists(run.wb)}
-    )
-
-    assert_receive {:session_resume, _}, 2_000
-    assert_receive {:config_option, %{"configId" => "model", "value" => "m"}}, 1_000
-    assert_receive {:prompt, [%{"text" => text}]}, 2_000
-    assert text =~ "restarted"
+    assert text =~ "work_item"
+    refute_received {:session_new, _}
   end
 
   test "an agent that no longer exists is started again without being stopped", ctx do

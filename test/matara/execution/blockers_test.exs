@@ -5,7 +5,7 @@ defmodule Matara.Execution.BlockersTest do
 
   test "each failure has its reason" do
     assert {:blocker, "harness_unsupported", detail} = Blockers.from_failure(:mcp_unsupported)
-    assert detail =~ "agentCapabilities.mcpCapabilities.acp"
+    assert detail =~ "MCP servers over ACP"
 
     assert {:blocker, "harness_unsupported", "nope"} =
              Blockers.from_failure({:unsupported, "nope"})

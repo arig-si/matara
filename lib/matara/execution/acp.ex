@@ -1,11 +1,13 @@
 defmodule Matara.Execution.Acp do
   @moduledoc "The ACP link to an agent as pure functions: a stored link and a message in, a link, messages to send and effects out."
 
-  alias ACP.SessionSettings
-  alias JSONRPC.Error
-  alias JSONRPC.Notification
-  alias JSONRPC.Request
-  alias JSONRPC.Result
+  alias ACP2.Client
+  alias ACP2.Implementation
+  alias ACP2.McpServer
+  alias ACP2.NewSessionRequest
+  alias ACP2.ResumeSessionRequest
+  alias ACP2.SystemPrompt
+  alias ACP2.TextContent
   alias Matara.Execution.AcpLink
   alias Matara.Execution.MessageNumbers
 
@@ -18,13 +20,15 @@ defmodule Matara.Execution.Acp do
   @cwd "/workspace"
   @server "matara"
   @max_line 7_900_000
+  @null_character "The arguments hold a null character, which cannot be stored. Make the call again without it."
   @stop_window to_timeout(minute: 10)
   @max_stops 2
 
   def begin(%AcpLink{} = link) do
-    %Step{link: %{link | handshake_state: :initializing}}
-    |> request("initialize", %{protocolVersion: 1, clientCapabilities: %{}}, :initialize)
-    |> number()
+    version = :matara |> Application.spec(:vsn) |> to_string()
+    {client, message} = ACP2.initialize(%Implementation{name: @server, version: version})
+
+    %Step{link: link} |> send_message(client, message) |> number()
   end
 
   def receive_message(%AcpLink{} = link, seq, text, context) do
@@ -36,8 +40,17 @@ defmodule Matara.Execution.Acp do
         :gap
 
       :next ->
-        step = %Step{link: %{link | received: seq}}
-        {:ok, step |> handle_text(text, context) |> number()}
+        {client, messages, effects} = ACP2.receive_message(link.client, text)
+        step = %Step{link: %{link | received: seq, client: client}}
+        step = Enum.reduce(messages, step, &queue(&2, JSONRPC.encode(&1)))
+
+        step =
+          Enum.reduce(effects, step, fn
+            {:state_changed, update}, step -> state_changed(step, link.client.state, update)
+            effect, step -> handle_effect(step, effect, context)
+          end)
+
+        {:ok, number(step)}
     end
   end
 
@@ -49,60 +62,43 @@ defmodule Matara.Execution.Acp do
       byte_size(text) > @max_line - 1_000 ->
         {:error, :too_large}
 
-      link.handshake_state == :done and is_nil(link.request_id) ->
-        link = %{link | turns: link.turns + 1}
+      free?(link) ->
+        {:ok, client, message} = ACP2.prompt(link.client, text)
+        link = %{link | turns: link.turns + 1, prompting: true}
 
-        step =
-          %Step{link: link}
-          |> request(
-            "session/prompt",
-            %{sessionId: link.session_id, prompt: [%{type: "text", text: text}]},
-            :prompt
-          )
-          |> number()
-
-        {:ok, step}
+        {:ok, %Step{link: link} |> send_message(client, message) |> number()}
 
       true ->
         {:error, :busy}
     end
   end
 
-  def answer(%AcpLink{} = link, key, reply) do
-    case Map.pop(link.pending_tools, key) do
-      {nil, _tools} ->
-        {:error, :unknown_request}
+  def pending_tools(%AcpLink{client: nil}), do: []
 
-      {%{"id" => id}, tools} ->
-        {:ok, %Step{link: %{link | pending_tools: tools}} |> respond(id, reply) |> number()}
+  def pending_tools(%AcpLink{client: client} = link),
+    do: Enum.map(client.mcp_requests, &{tool_key(link, &1.id), &1})
+
+  def answer(%AcpLink{} = link, key, reply) do
+    case List.keyfind(pending_tools(link), key, 0) do
+      {_key, request} ->
+        {:ok, %Step{link: link} |> answer_tool(request.id, reply) |> number()}
+
+      nil ->
+        {:error, :unknown_request}
     end
   end
-
-  def permission(%{"options" => options}) when is_list(options) do
-    option =
-      Enum.find(options, &(&1["kind"] == "allow_once")) ||
-        Enum.find(options, &(&1["kind"] == "allow_always"))
-
-    if option, do: {:selected, option["optionId"]}, else: :cancelled
-  end
-
-  def permission(_params), do: :cancelled
 
   def restarted(%AcpLink{} = link, stops) do
     %{
       link
-      | handshake_state: :not_started,
+      | client: nil,
+        ready: false,
+        prompting: false,
         turns: 0,
         sent: 0,
         received: 0,
-        next_request: 1,
-        request_id: nil,
-        request_kind: nil,
-        pending_tools: %{},
         stops: stops,
-        resumable: false,
         system_in_prompt: false,
-        session_capabilities: %{},
         generation: link.generation + 1
     }
   end
@@ -112,220 +108,178 @@ defmodule Matara.Execution.Acp do
     if length(stops) >= @max_stops, do: {:error, :too_many_stops}, else: {:ok, stops}
   end
 
-  defp handle_text(step, text, context) do
-    with {:ok, decoded} <- JSONRPC.decode(text),
-         {:ok, message} <- JSONRPC.parse(decoded) do
-      handle_message(step, message, context)
-    else
-      _invalid -> step
-    end
-  end
+  defp free?(%{ready: true, prompting: false, client: %Client{state: :idle}}), do: true
+  defp free?(_link), do: false
 
-  defp handle_message(step, %Result{id: id, result: result}, context),
-    do: answered(step, id, {:ok, result}, context)
+  defp state_changed(%{link: %{prompting: true}} = step, _previous, %{state: :idle} = update),
+    do: turn_ended(step, outcome(update))
 
-  defp handle_message(step, %Error{id: id} = error, context),
-    do: answered(step, id, {:error, error}, context)
+  defp state_changed(%{link: %{prompting: false}} = step, :idle, _update),
+    do: effect(step, :unprompted_started)
 
-  defp handle_message(step, %Request{id: id, method: "mcp/message", params: params}, _context) do
-    key = "#{step.link.generation}:#{id}"
-    tools = Map.put(step.link.pending_tools, key, %{"id" => id, "params" => params})
-    step |> put(pending_tools: tools) |> effect({:tool_request, key, params})
-  end
+  defp state_changed(%{link: %{prompting: false}} = step, _previous, %{state: :idle}),
+    do: effect(step, :unprompted_ended)
 
-  defp handle_message(
-         step,
-         %Request{id: id, method: "session/request_permission", params: params},
-         _context
-       ), do: respond(step, id, permission(params))
+  defp state_changed(step, _previous, _update), do: step
 
-  defp handle_message(step, %Request{id: id}, _context),
-    do: respond(step, id, {:error, -32_601, "Method not found"})
+  defp outcome(%{stop_reason: :end_turn}), do: :ok
 
-  defp handle_message(
-         step,
-         %Notification{
-           method: "session/update",
-           params: %{"update" => %{"sessionUpdate" => "usage_update", "cost" => cost}}
-         },
-         _context
-       ), do: effect(step, {:cost, cost})
+  defp outcome(%{error: %{code: code, message: message}}), do: {:failed, {:rpc, code, message}}
 
-  defp handle_message(step, %Notification{}, _context), do: step
+  defp outcome(%{stop_reason: reason}), do: {:failed, {:incomplete, reason}}
 
-  defp answered(%Step{link: %{request_id: id, request_kind: kind}} = step, id, outcome, context)
-       when not is_nil(id),
-       do: step |> put(request_id: nil, request_kind: nil) |> on_answer(kind, outcome, context)
+  defp turn_ended(step, outcome),
+    do: step |> put(prompting: false) |> effect({:turn_ended, outcome})
 
-  defp answered(step, _id, _outcome, _context), do: step
+  defp handle_effect(step, {:initialized, _capabilities}, context),
+    do: open_session(step, context)
 
-  defp on_answer(step, :initialize, {:ok, %{"protocolVersion" => 1} = result}, context) do
-    capabilities = result["agentCapabilities"] || %{}
-    session = capabilities["sessionCapabilities"] || %{}
+  defp handle_effect(step, {:session_ready, session_id, _options}, context),
+    do: step |> put(session_id: session_id) |> configure(settings(context))
 
-    if get_in(capabilities, ["mcpCapabilities", "acp"]) == true do
-      step
-      |> put(resumable: session["resume"] not in [nil, false], session_capabilities: session)
-      |> begin_session(context)
-    else
-      fail(step, :mcp_unsupported)
-    end
-  end
+  defp handle_effect(step, {:config_option_set, name, options}, context) do
+    [{^name, value} | rest] = Enum.drop_while(settings(context), &(elem(&1, 0) != name))
 
-  defp on_answer(step, :initialize, _other, _context),
-    do: fail(step, {:rpc, :initialize, :invalid})
-
-  defp on_answer(step, :session, {:ok, result}, context) do
-    session_id = result["sessionId"] || step.link.session_id
-
-    if is_binary(session_id) do
-      step
-      |> put(session_id: session_id, handshake_state: :configuring)
-      |> configure(result["configOptions"], context)
-    else
-      fail(step, {:rpc, :session, :invalid})
-    end
-  end
-
-  defp on_answer(step, :configure, {:ok, result}, context) do
-    model = context.settings["model"]
-
-    if is_nil(result["configOptions"]) or confirmed?(result["configOptions"], model),
-      do: ready(step),
+    if Enum.any?(options, &match?(%{config_id: ^name, current_value: ^value}, &1)),
+      do: configure(step, rest),
       else:
-        fail(step, {:unsupported, "Agent could not confirm the requested model config option"})
-  end
-
-  defp on_answer(step, :prompt, {:ok, %{"stopReason" => "end_turn"}}, _context),
-    do: effect(step, {:turn_ended, :ok})
-
-  defp on_answer(step, :prompt, {:ok, result}, _context),
-    do: effect(step, {:turn_ended, {:failed, {:incomplete, result["stopReason"]}}})
-
-  defp on_answer(step, :prompt, {:error, %Error{code: code, message: message}}, _context),
-    do: effect(step, {:turn_ended, {:failed, {:rpc, code, message}}})
-
-  defp on_answer(step, kind, {:error, %Error{code: code, message: message}}, _context),
-    do: fail(step, {:rpc, kind, code, message})
-
-  defp on_answer(step, kind, {:ok, _other}, _context), do: fail(step, {:rpc, kind, :invalid})
-
-  defp begin_session(step, context) do
-    link = step.link
-    mcp = [%{type: "acp", name: @server, serverId: @server}]
-
-    if link.generation > 0 and link.resumable and is_binary(link.session_id) do
-      request(
-        step,
-        "session/resume",
-        %{sessionId: link.session_id, cwd: @cwd, mcpServers: mcp},
-        :session
-      )
-    else
-      {params, prepend} =
-        SessionSettings.new_session_request(
-          %SessionSettings{system_prompt: context.system},
-          link.session_capabilities,
-          %{cwd: @cwd, mcpServers: mcp}
+        unsupported(
+          step,
+          "The agent did not confirm #{inspect(value)} for the setting #{inspect(name)}."
         )
+  end
 
-      step
-      |> put(system_in_prompt: prepend != nil, reported_nano: 0)
-      |> request("session/new", params, :session)
+  defp handle_effect(
+         step,
+         {:request_failed, :initialize, {:unsupported_version, version}},
+         _context
+       ),
+       do:
+         unsupported(
+           step,
+           "The agent speaks ACP version #{version}, and Matara speaks version 2."
+         )
+
+  defp handle_effect(step, {:request_failed, method, %JSONRPC.Error{} = error}, _context),
+    do: fail(step, {:rpc, method, error.code, error.message})
+
+  defp handle_effect(step, {:request_failed, method, _invalid}, _context),
+    do: fail(step, {:rpc, method, :invalid})
+
+  defp handle_effect(step, {:prompt_inserted, _id, _message_id}, _context), do: step
+
+  defp handle_effect(step, {:prompt_rejected, _id, error}, _context),
+    do: turn_ended(step, {:failed, {:rpc, error.code, error.message}})
+
+  defp handle_effect(step, {:cost_reported, cost}, _context), do: effect(step, {:cost, cost})
+
+  defp handle_effect(step, {:mcp_requested, id, request}, _context) do
+    if null_character?(request.params),
+      do: answer_tool(step, id, {:error, -32_602, @null_character}),
+      else: effect(step, {:tool_request, tool_key(step.link, id), request})
+  end
+
+  defp handle_effect(step, {:permission_requested, id, request}, _context) do
+    {:ok, client, message} =
+      ACP2.answer_permission(step.link.client, id, permission(request.options))
+
+    send_message(step, client, message)
+  end
+
+  defp null_character?(text) when is_binary(text), do: String.contains?(text, <<0>>)
+  defp null_character?(list) when is_list(list), do: Enum.any?(list, &null_character?/1)
+
+  defp null_character?(map) when is_map(map),
+    do: Enum.any?(map, fn {key, value} -> null_character?(key) or null_character?(value) end)
+
+  defp null_character?(_scalar), do: false
+
+  defp permission(options) do
+    option =
+      Enum.find(options, &(&1.kind == :allow_once)) ||
+        Enum.find(options, &(&1.kind == :allow_always))
+
+    if option, do: {:selected, option.option_id}, else: :cancelled
+  end
+
+  defp open_session(%{link: %{generation: generation, session_id: id}} = step, _context)
+       when generation > 0 and is_binary(id) do
+    params = %ResumeSessionRequest{session_id: id, cwd: @cwd, mcp_servers: [mcp_server()]}
+
+    opened(step, ACP2.resume_session(step.link.client, params))
+  end
+
+  defp open_session(step, context) do
+    params = %NewSessionRequest{cwd: @cwd, mcp_servers: [mcp_server()]}
+    system_prompt = %SystemPrompt{content: [%TextContent{text: context.system}]}
+    step = put(step, reported_nano: 0)
+
+    case ACP2.new_session(step.link.client, %{params | system_prompt: system_prompt}) do
+      {:error, {:unsupported, :system_prompt}} ->
+        step
+        |> put(system_in_prompt: true)
+        |> opened(ACP2.new_session(step.link.client, params))
+
+      result ->
+        opened(step, result)
     end
   end
 
-  defp configure(step, config_options, context) do
-    model = context.settings["model"]
+  defp mcp_server, do: %McpServer{name: @server, server_id: @server}
 
-    cond do
-      not is_binary(model) -> ready(step)
-      confirmed?(config_options, model) -> ready(step)
-      true -> select_model(step, config_options, model)
+  defp opened(step, {:ok, client, message}), do: send_message(step, client, message)
+  defp opened(step, {:error, {:unsupported, :mcp_over_acp}}), do: fail(step, :mcp_unsupported)
+
+  defp opened(step, {:error, {:unsupported, :session}}),
+    do: unsupported(step, "The agent offers no sessions.")
+
+  defp settings(%{settings: settings}) do
+    settings
+    |> Map.delete("inference")
+    |> Enum.reject(&match?({_name, nil}, &1))
+    |> Enum.sort_by(fn {name, _value} -> {name != "model", name} end)
+  end
+
+  defp configure(step, [{name, value} | rest]) do
+    case ACP2.set_config_option(step.link.client, name, value) do
+      :already_set ->
+        configure(step, rest)
+
+      {:ok, client, message} ->
+        send_message(step, client, message)
+
+      {:error, {:unknown_option, names}} ->
+        unsupported(step, "The agent has no setting #{inspect(name)}. #{offers(names)}")
+
+      {:error, {:not_offered, values}} ->
+        unsupported(
+          step,
+          "The agent does not offer #{inspect(value)} for the setting #{inspect(name)}. #{offers(values)}"
+        )
     end
   end
 
-  defp select_model(step, nil, model) do
-    params = %{sessionId: step.link.session_id, configId: "model", type: "select", value: model}
-    request(step, "session/set_config_option", params, :configure)
-  end
+  defp configure(step, []), do: step |> put(ready: true) |> effect(:ready)
 
-  defp select_model(step, config_options, model) do
-    option = model_option(config_options)
+  defp offers([]), do: "It offers none."
+  defp offers(offered), do: "It offers #{Enum.map_join(offered, ", ", &inspect/1)}."
 
-    if option && offered?(option["options"], model) do
-      params = %{
-        sessionId: step.link.session_id,
-        configId: option["id"],
-        type: "select",
-        value: model
-      }
-
-      request(step, "session/set_config_option", params, :configure)
-    else
-      fail(step, {:unsupported, "Agent could not confirm the requested model config option"})
-    end
-  end
-
-  defp model_option(options) when is_list(options),
-    do: Enum.find(options, &(&1["category"] == "model" and &1["type"] == "select"))
-
-  defp model_option(_options), do: nil
-
-  defp confirmed?(options, model), do: match?(%{"currentValue" => ^model}, model_option(options))
-
-  defp offered?(options, value) when is_list(options) do
-    Enum.any?(options, fn
-      %{"value" => ^value} -> true
-      %{"options" => group} -> offered?(group, value)
-      _other -> false
-    end)
-  end
-
-  defp offered?(_options, _value), do: false
-
-  defp ready(step) do
-    step = put(step, handshake_state: :done)
-
-    effect(
-      step,
-      {:ready,
-       %{
-         prepend_system?: step.link.system_in_prompt,
-         reported: step.link.reported_nano
-       }}
-    )
-  end
-
-  defp fail(step, reason), do: effect(step, {:failed, reason})
-
-  defp request(step, method, params, kind) do
-    id = step.link.next_request
-    line = JSONRPC.encode(%Request{id: id, method: method, params: params})
-
-    step
-    |> put(next_request: id + 1, request_id: id, request_kind: kind)
-    |> queue(line)
-  end
-
-  defp respond(step, id, {:mcp, result}) do
-    line = JSONRPC.encode(%Result{id: id, result: %{result: result}})
+  defp answer_tool(step, id, reply) do
+    {:ok, client, message} = ACP2.answer_mcp(step.link.client, id, reply)
+    line = JSONRPC.encode(message)
 
     if byte_size(line) > @max_line,
-      do: respond(step, id, {:error, -32_603, "The tool result is too large to send"}),
-      else: queue(step, line)
+      do: answer_tool(step, id, {:error, -32_603, "The tool result is too large to send"}),
+      else: step |> put(client: client) |> queue(line)
   end
 
-  defp respond(step, id, :cancelled),
-    do: queue(step, JSONRPC.encode(%Result{id: id, result: %{outcome: %{outcome: "cancelled"}}}))
+  defp tool_key(link, id), do: "#{link.generation}:#{id}"
 
-  defp respond(step, id, {:selected, option_id}) do
-    result = %{outcome: %{outcome: "selected", optionId: option_id}}
-    queue(step, JSONRPC.encode(%Result{id: id, result: result}))
-  end
+  defp unsupported(step, message), do: fail(step, {:unsupported, message})
+  defp fail(step, reason), do: effect(step, {:failed, reason})
 
-  defp respond(step, id, {:error, code, message}),
-    do: queue(step, JSONRPC.encode(%Error{id: id, code: code, message: message}))
+  defp send_message(step, client, message),
+    do: step |> put(client: client) |> queue(JSONRPC.encode(message))
 
   defp queue(step, line), do: %{step | out: [line | step.out]}
   defp effect(step, effect), do: %{step | effects: [effect | step.effects]}
