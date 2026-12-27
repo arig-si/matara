@@ -13,6 +13,7 @@ defmodule Matara.Extensions.Announcement do
     field :depends_on, {:array, :string}, default: []
     field :media_models, :boolean, default: false
     field :web_providers, :boolean, default: false
+    field :tools, :boolean, default: false
 
     embeds_one :ui, Ui, primary_key: false do
       field :settings, :string
@@ -37,10 +38,10 @@ defmodule Matara.Extensions.Announcement do
       })
 
     %__MODULE__{identifier: identifier}
-    |> cast(result, [:hooks, :events, :depends_on, :media_models, :web_providers])
+    |> cast(result, [:hooks, :events, :depends_on, :media_models, :web_providers, :tools])
     |> cast_embed(:ui, with: &cast(&1, &2, [:settings]))
     |> cast_embed(:routes, with: &route_changeset/2)
-    |> validate_required([:hooks, :events, :depends_on, :media_models, :web_providers])
+    |> validate_required([:hooks, :events, :depends_on, :media_models, :web_providers, :tools])
     |> apply_action(:initialize)
     |> case do
       {:ok, said} ->

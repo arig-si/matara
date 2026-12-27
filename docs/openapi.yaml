@@ -409,6 +409,12 @@ paths:
                   default: true
                   description: Whether Matara connects to the Extension and calls it.
                   type: boolean
+                short_name:
+                  description: What the names of the Extension's tools start with for agents, such as `grok` in `grok__x_search`. Made from the title when left out at the first registration, and kept from then on.
+                  maxLength: 32
+                  minLength: 1
+                  pattern: ^[a-z0-9_]{1,32}$
+                  type: string
                 title:
                   maxLength: 200
                   minLength: 1
@@ -6628,6 +6634,7 @@ components:
         enabled: false
         identifier: a
         registered_at: "2020-04-20T16:20:00Z"
+        short_name: a
         title: a
         websocket_url: ""
       properties:
@@ -6643,6 +6650,12 @@ components:
         registered_at:
           format: date-time
           type: string
+        short_name:
+          description: What the names of the Extension's tools start with for agents, such as `grok` in `grok__x_search`. Made from the title when left out at the first registration, and kept from then on.
+          maxLength: 32
+          minLength: 1
+          pattern: ^[a-z0-9_]{1,32}$
+          type: string
         title:
           maxLength: 200
           minLength: 1
@@ -6655,6 +6668,7 @@ components:
       required:
         - identifier
         - title
+        - short_name
         - websocket_url
         - enabled
         - registered_at
@@ -6663,6 +6677,7 @@ components:
       x-order:
         - identifier
         - title
+        - short_name
         - websocket_url
         - enabled
         - registered_at
@@ -6702,6 +6717,7 @@ components:
         identifier: a
         key: exampleexampleexampleexampleexampleexamplee
         registered_at: "2020-04-20T16:20:00Z"
+        short_name: a
         title: a
         websocket_url: ""
       properties:
@@ -6723,6 +6739,12 @@ components:
         registered_at:
           format: date-time
           type: string
+        short_name:
+          description: What the names of the Extension's tools start with for agents, such as `grok` in `grok__x_search`. Made from the title when left out at the first registration, and kept from then on.
+          maxLength: 32
+          minLength: 1
+          pattern: ^[a-z0-9_]{1,32}$
+          type: string
         title:
           maxLength: 200
           minLength: 1
@@ -6735,6 +6757,7 @@ components:
       required:
         - identifier
         - title
+        - short_name
         - websocket_url
         - enabled
         - registered_at
@@ -6744,6 +6767,7 @@ components:
       x-order:
         - identifier
         - title
+        - short_name
         - websocket_url
         - enabled
         - registered_at

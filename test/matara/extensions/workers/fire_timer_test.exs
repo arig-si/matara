@@ -20,7 +20,7 @@ defmodule Matara.Extensions.Workers.FireTimerTest do
 
     for identifier <- [@first, @second] do
       {:ok, _registered} =
-        Extensions.register(owner, identifier, %{"title" => "Timers", "websocket_url" => url})
+        Extensions.register(owner, identifier, %{"title" => identifier, "websocket_url" => url})
     end
 
     Extensions.subscribe_to_faults()

@@ -40,7 +40,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
   defp connect_extension(identifier \\ @identifier) do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     url = ScriptedExtension.start!()
-    attrs = %{"title" => "Painter", "websocket_url" => url}
+    attrs = %{"title" => identifier, "websocket_url" => url}
     {:ok, _extension} = Extensions.register(owner, identifier, attrs)
 
     assert_receive {:from_matara, socket, %{"method" => "initialize"} = request}, 2_000

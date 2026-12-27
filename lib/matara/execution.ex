@@ -5,6 +5,7 @@ defmodule Matara.Execution do
   alias Matara.Access.AccessToken
   alias Matara.Access.Principal
   alias Matara.Execution.Dispatcher
+  alias Matara.Execution.ExtensionTools
   alias Matara.Execution.Media
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.Web
@@ -48,6 +49,17 @@ defmodule Matara.Execution do
   def web_provider_names(scope) do
     with :ok <- Bodyguard.permit(__MODULE__, :search_web, scope),
          do: {:ok, Web.provider_names()}
+  end
+
+  @doc "The tools of their own that Extensions bring to agents now."
+  def extension_tools(scope) do
+    with :ok <- Bodyguard.permit(__MODULE__, :list_extension_tools, scope),
+         do: {:ok, ExtensionTools.list()}
+  end
+
+  def call_extension_tool(scope, work_item_id, tool, arguments) do
+    with :ok <- Bodyguard.permit(__MODULE__, :call_extension_tool, scope, work_item_id),
+         do: ExtensionTools.call(work_item_id, tool, arguments)
   end
 
   def search_web(scope, request) do

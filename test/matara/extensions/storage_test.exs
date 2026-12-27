@@ -14,7 +14,7 @@ defmodule Matara.Extensions.StorageTest do
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     {:ok, _registered} = Extensions.register(owner, @identifier, @registration)
-    {:ok, _registered} = Extensions.register(owner, @other, @registration)
+    {:ok, _registered} = Extensions.register(owner, @other, %{@registration | "title" => "Other"})
     %{owner: owner}
   end
 

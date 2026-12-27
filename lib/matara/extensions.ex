@@ -19,7 +19,7 @@ defmodule Matara.Extensions do
   defdelegate authorize(action, scope, params), to: Matara.Extensions.Policy
 
   @salt "extension-key:v1"
-  @metadata [:identifier, :title, :websocket_url, :enabled, :registered_at]
+  @metadata [:identifier, :title, :short_name, :websocket_url, :enabled, :registered_at]
   @private_query [log: false, telemetry_event: nil]
   @registrations_topic "extensions:registrations"
 
@@ -85,7 +85,8 @@ defmodule Matara.Extensions do
 
       options = [
         conflict_target: :identifier,
-        on_conflict: {:replace, [:title, :websocket_url, :enabled, :ciphertext, :registered_at]}
+        on_conflict: {:replace, [:title, :websocket_url, :enabled, :ciphertext, :registered_at]},
+        returning: [:short_name]
       ]
 
       with {:ok, saved} <- Repo.insert(changeset, options ++ @private_query) do
@@ -224,6 +225,22 @@ defmodule Matara.Extensions do
   def web_provider_extensions(connection_manager \\ ConnectionManager) do
     for %{identifier: identifier, web_providers: true} <- connected(connection_manager),
         do: identifier
+  end
+
+  @doc "The identifier and short name of each connected Extension that brings tools of its own."
+  def tool_extensions(connection_manager \\ ConnectionManager) do
+    case for(%{identifier: id, tools: true} <- connected(connection_manager), do: id) do
+      [] ->
+        []
+
+      identifiers ->
+        Repo.all(
+          from extension in Extension,
+            where: extension.identifier in ^identifiers and not is_nil(extension.short_name),
+            order_by: extension.identifier,
+            select: map(extension, [:identifier, :short_name])
+        )
+    end
   end
 
   @doc "The connected Extensions, dependencies first, read at one moment at which they are healthy."

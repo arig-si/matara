@@ -7,6 +7,10 @@ defmodule MataraWeb.WorkItemMcp.Server do
     capabilities: [:tools],
     protocol_versions: ~w(2025-03-26 2025-06-18 2025-11-25)
 
+  import MataraWeb.WorkItemMcp.ToolResponse, only: [reply: 2]
+
+  alias Anubis.Server.Component.Tool
+  alias Matara.Execution
   alias Matara.Extensions
   alias MataraWeb.WorkItemMcp.Tools
 
@@ -45,7 +49,37 @@ defmodule MataraWeb.WorkItemMcp.Server do
     tools
     |> offer_media_tools(Extensions.media_model_extensions())
     |> describe_web_tools(frame.assigns)
+    |> offer_extension_tools(frame.assigns)
   end
+
+  @impl true
+  def handle_tool_call(name, arguments, frame) do
+    tool = Enum.find(frame.assigns.extension_tools, &(&1.offered_as == name))
+
+    reply(frame, fn scope ->
+      with {:ok, result} <-
+             Execution.call_extension_tool(scope, scope.subject_id, tool, arguments),
+           do: {:ok, readable(result)}
+    end)
+  end
+
+  defp readable(result) when is_map(result) or is_binary(result), do: result
+  defp readable(result), do: JSON.encode!(result)
+
+  defp offer_extension_tools(tools, %{extension_tools: extension_tools}) do
+    tools ++
+      for tool <- extension_tools do
+        %Tool{
+          name: tool.offered_as,
+          title: tool.offered_as,
+          description: tool.description,
+          input_schema: tool.input_schema,
+          validate_input: &{:ok, &1}
+        }
+      end
+  end
+
+  defp offer_extension_tools(tools, _calling), do: tools
 
   defp offer_media_tools(tools, []), do: Enum.reject(tools, &(&1.handler in @media_tools))
   defp offer_media_tools(tools, _extensions), do: tools
