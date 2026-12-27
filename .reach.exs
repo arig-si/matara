@@ -2,6 +2,7 @@
 [
   layers: [
     acp: ["ACP", "ACP.*"],
+    acp2: ["ACP2", "ACP2.*"],
     json_rpc: ["JSONRPC", "JSONRPC.*"],
     event_sourcing: ["EventSourcing", "EventSourcing.*"],
     shared_domain: [
@@ -316,6 +317,7 @@
     mode: :allowlist,
     allowed: [
       acp: [:json_rpc],
+      acp2: [:json_rpc],
       json_rpc: [],
       event_sourcing: [],
       shared_domain: [],
