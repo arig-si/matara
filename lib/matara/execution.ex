@@ -4,6 +4,7 @@ defmodule Matara.Execution do
 
   alias Matara.Access.AccessToken
   alias Matara.Access.Principal
+  alias Matara.Execution.Decisions
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.ExtensionTools
   alias Matara.Execution.Media
@@ -70,6 +71,16 @@ defmodule Matara.Execution do
   def fetch_web_page(scope, work_item_id, request) do
     with :ok <- Bodyguard.permit(__MODULE__, :fetch_web_page, scope, work_item_id),
          do: Web.fetch(work_item_id, request)
+  end
+
+  def decision_providers(scope) do
+    with :ok <- Bodyguard.permit(__MODULE__, :list_decision_providers, scope),
+         do: {:ok, Decisions.providers()}
+  end
+
+  def decide(scope, work_item_id, request) do
+    with :ok <- Bodyguard.permit(__MODULE__, :decide, scope, work_item_id),
+         do: Decisions.decide(work_item_id, request)
   end
 
   def subscribe_work_item(scope, work_item_id) do

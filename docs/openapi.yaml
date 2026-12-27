@@ -410,7 +410,7 @@ paths:
                   description: Whether Matara connects to the Extension and calls it.
                   type: boolean
                 short_name:
-                  description: What the names of the Extension's tools start with for agents, such as `grok` in `grok__x_search`. Made from the title when left out at the first registration, and kept from then on.
+                  description: What the names of the Extension's tools start with for agents, such as `grok` in `grok__x_search`. Made from the title when the Extension has none and none is given, and kept from then on.
                   maxLength: 32
                   minLength: 1
                   pattern: ^[a-z0-9_]{1,32}$
@@ -6651,7 +6651,7 @@ components:
           format: date-time
           type: string
         short_name:
-          description: What the names of the Extension's tools start with for agents, such as `grok` in `grok__x_search`. Made from the title when left out at the first registration, and kept from then on.
+          description: What the names of the Extension's tools start with for agents, such as `grok` in `grok__x_search`. Made from the title when the Extension has none and none is given, and kept from then on.
           maxLength: 32
           minLength: 1
           pattern: ^[a-z0-9_]{1,32}$
@@ -6740,7 +6740,7 @@ components:
           format: date-time
           type: string
         short_name:
-          description: What the names of the Extension's tools start with for agents, such as `grok` in `grok__x_search`. Made from the title when left out at the first registration, and kept from then on.
+          description: What the names of the Extension's tools start with for agents, such as `grok` in `grok__x_search`. Made from the title when the Extension has none and none is given, and kept from then on.
           maxLength: 32
           minLength: 1
           pattern: ^[a-z0-9_]{1,32}$

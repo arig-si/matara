@@ -30,7 +30,7 @@ defmodule Matara.Execution.ToolHandlerTest do
         ~w(list_media_models get_media_model generate_media)
 
     assert Enum.sort(Enum.map(tools, & &1["name"])) == Enum.sort(expected)
-    assert length(tools) == 23
+    assert length(tools) == 24
     assert Enum.all?(tools, &(is_map(&1["inputSchema"]) and is_binary(&1["description"])))
   end
 

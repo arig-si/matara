@@ -46,7 +46,7 @@ defmodule Matara.Extensions.Extension do
       maxLength: 32,
       pattern: @short_name_pattern,
       description:
-        "What the names of the Extension's tools start with for agents, such as `grok` in `grok__x_search`. Made from the title when left out at the first registration, and kept from then on."
+        "What the names of the Extension's tools start with for agents, such as `grok` in `grok__x_search`. Made from the title when the Extension has none and none is given, and kept from then on."
     }
   )
 

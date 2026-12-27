@@ -129,6 +129,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
                routes: [],
                media_models: false,
                web_providers: false,
+               decision_providers: false,
                tools: false
              }
            ]
@@ -164,6 +165,16 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     assert Extensions.web_provider_extensions(ctx.connection_manager) == [@identifier]
   end
 
+  test "names the connected Extensions that offer decision providers", ctx do
+    ctx = with_connection_manager(ctx)
+    register(ctx)
+    assert Extensions.decision_provider_extensions(ctx.connection_manager) == []
+
+    healthy(ctx, %{"decisionProviders" => true})
+
+    assert Extensions.decision_provider_extensions(ctx.connection_manager) == [@identifier]
+  end
+
   test "names the connected Extensions that bring tools, with their short names", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
@@ -177,8 +188,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     assert short_name == Extensions.get_extension!(ctx.owner, @identifier).short_name
   end
 
-  test "closes a connection whose ui, routes, mediaModels, webProviders or tools do not fit",
-       ctx do
+  test "closes a connection whose announcement does not fit", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
 
@@ -191,6 +201,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
             %{"routes" => [%{"path" => "/*/return"}]},
             %{"mediaModels" => "yes"},
             %{"webProviders" => "yes"},
+            %{"decisionProviders" => "yes"},
             %{"tools" => "yes"}
           ] do
         {socket, request} = connect()

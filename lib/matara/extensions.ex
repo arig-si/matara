@@ -85,7 +85,19 @@ defmodule Matara.Extensions do
 
       options = [
         conflict_target: :identifier,
-        on_conflict: {:replace, [:title, :websocket_url, :enabled, :ciphertext, :registered_at]},
+        on_conflict:
+          from(extension in Extension,
+            update: [
+              set: [
+                title: fragment("EXCLUDED.title"),
+                short_name: fragment("COALESCE(?, EXCLUDED.short_name)", extension.short_name),
+                websocket_url: fragment("EXCLUDED.websocket_url"),
+                enabled: fragment("EXCLUDED.enabled"),
+                ciphertext: fragment("EXCLUDED.ciphertext"),
+                registered_at: fragment("EXCLUDED.registered_at")
+              ]
+            ]
+          ),
         returning: [:short_name]
       ]
 
@@ -227,7 +239,11 @@ defmodule Matara.Extensions do
         do: identifier
   end
 
-  @doc "The identifier and short name of each connected Extension that brings tools of its own."
+  def decision_provider_extensions(connection_manager \\ ConnectionManager) do
+    for %{identifier: identifier, decision_providers: true} <- connected(connection_manager),
+        do: identifier
+  end
+
   def tool_extensions(connection_manager \\ ConnectionManager) do
     case for(%{identifier: id, tools: true} <- connected(connection_manager), do: id) do
       [] ->

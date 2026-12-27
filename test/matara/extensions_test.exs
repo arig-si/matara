@@ -107,6 +107,17 @@ defmodule Matara.ExtensionsTest do
       end
     end
 
+    test "gives an Extension that has no short name one when it is registered again",
+         %{owner: owner} do
+      {:ok, _first} = Extensions.register(owner, @identifier, @attrs)
+      Repo.update_all(Extension, set: [short_name: nil])
+
+      assert {:ok, %{short_name: "desk"}} =
+               Extensions.register(owner, @identifier, %{@attrs | "title" => "Desk"})
+
+      assert %{short_name: "desk"} = Extensions.get_extension!(owner, @identifier)
+    end
+
     test "refuses a short name that another Extension has", %{owner: owner} do
       {:ok, _first} = Extensions.register(owner, @identifier, @attrs)
 

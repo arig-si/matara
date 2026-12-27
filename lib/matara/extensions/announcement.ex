@@ -13,6 +13,7 @@ defmodule Matara.Extensions.Announcement do
     field :depends_on, {:array, :string}, default: []
     field :media_models, :boolean, default: false
     field :web_providers, :boolean, default: false
+    field :decision_providers, :boolean, default: false
     field :tools, :boolean, default: false
 
     embeds_one :ui, Ui, primary_key: false do
@@ -29,19 +30,37 @@ defmodule Matara.Extensions.Announcement do
     {depends_on, result} = Map.pop(result, "dependsOn", [])
     {media_models, result} = Map.pop(result, "mediaModels", false)
     {web_providers, result} = Map.pop(result, "webProviders", false)
+    {decision_providers, result} = Map.pop(result, "decisionProviders", false)
 
     result =
       Map.merge(result, %{
         "depends_on" => depends_on,
         "media_models" => media_models,
-        "web_providers" => web_providers
+        "web_providers" => web_providers,
+        "decision_providers" => decision_providers
       })
 
     %__MODULE__{identifier: identifier}
-    |> cast(result, [:hooks, :events, :depends_on, :media_models, :web_providers, :tools])
+    |> cast(result, [
+      :hooks,
+      :events,
+      :depends_on,
+      :media_models,
+      :web_providers,
+      :decision_providers,
+      :tools
+    ])
     |> cast_embed(:ui, with: &cast(&1, &2, [:settings]))
     |> cast_embed(:routes, with: &route_changeset/2)
-    |> validate_required([:hooks, :events, :depends_on, :media_models, :web_providers, :tools])
+    |> validate_required([
+      :hooks,
+      :events,
+      :depends_on,
+      :media_models,
+      :web_providers,
+      :decision_providers,
+      :tools
+    ])
     |> apply_action(:initialize)
     |> case do
       {:ok, said} ->

@@ -47,6 +47,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 ### Added
 
 - Let an Extension bring its own tools to agents (#518)
+- Give agents a decide tool answered by Extensions' decision models (#519)
 - Always offer agents web search and page reading (#517)
 - Let agents search the web and read pages through Extensions (#516)
 - Let agents download the input Files of their Work Item (#514)

@@ -25,7 +25,7 @@ The response carries a key, returned only this once.
 The key is a secret.
 
 Registering the same identifier again replaces the key, the `title`, the `websocket_url` and `enabled`.
-It keeps the `short_name` of the first registration, also when the `title` changes or another `short_name` is given.
+It keeps the `short_name` the Extension has, also when the `title` changes or another `short_name` is given. An Extension that has none gets one then, as on a first registration.
 Matara then closes the open connection and connects anew.
 Deleting an Extension closes its connection and deletes its [timers](#timers) and [storage](#storage).
 Registering it again and disabling it keep both.
@@ -106,6 +106,8 @@ Version 1 defines these methods:
 | [`webProvider/list`](#webproviderlist) | request | Matara |
 | [`web/search`](#websearch) | request | Matara |
 | [`web/fetch`](#webfetch) | request | Matara |
+| [`decisionProvider/list`](#decisionproviderlist) | request | Matara |
+| [`decision/decide`](#decisiondecide) | request | Matara |
 | [`tool/list`](#toollist) | request | Matara |
 | [`tool/call`](#toolcall) | request | Matara |
 | [`inference/get`](#inferenceget) | request | Matara |
@@ -125,7 +127,7 @@ Version 1 defines these methods:
 | --- | --- |
 | Direction | Matara to Extension, first message on the connection |
 | Params | `protocolVersion`: integer; `extension.identifier`: string |
-| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui`, `routes`, `mediaModels`, `webProviders` and `tools` |
+| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui`, `routes`, `mediaModels`, `webProviders`, `decisionProviders` and `tools` |
 | Errors | "Unsupported protocol version" |
 
 Matara sends `initialize` on every connection.
@@ -202,6 +204,21 @@ If that one fails, Matara asks the next, and `web_search` tells the agent the `m
 When the agent names one, no other is asked.
 
 Every agent has both tools, also when no Extension has a provider for them.
+A call then tells the agent that none is available on this installation, and that it can report this if it cannot complete its Work Item without one.
+
+#### Decision Providers
+
+A Decision Provider is a decision model: it takes some state and typed questions about it, and answers each question with a typed judgment.
+Matara asks the Extensions with `"decisionProviders":true` what they have with [`decisionProvider/list`](#decisionproviderlist), and names them to agents in the description of the tool `decide`, each with what it accepts, such as `jev (images)`.
+A call of `decide` becomes one [`decision/decide`](#decisiondecide).
+
+Agents name a provider by its plain name, such as `jev`, and never the Extension.
+When two Extensions offer a provider of the same name, Matara uses the one whose identifier comes first.
+
+When the agent names no provider, Matara asks the first one by name.
+Matara never asks a second provider: two can judge the same thing differently, so the agent is told the `message` of the failure.
+
+Every agent has the tool, also when no Extension has a provider for it.
 A call then tells the agent that none is available on this installation, and that it can report this if it cannot complete its Work Item without one.
 
 #### Tools
@@ -484,6 +501,94 @@ Matara waits up to 2 minutes.
 | `url` | The address as the agent wrote it. Matara does not check it. |
 | `text` | The text of the page. |
 | `path` | Instead of `text`: the file in the Workbench the Extension wrote the text into. The Extension decides when a page is too long to answer as `text`. |
+
+Matara waits up to 2 minutes.
+
+### `decisionProvider/list`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `{}` |
+| Result | `providers`: list of objects |
+| Errors | Any; its `message` is written to Matara's log |
+
+```json
+{"jsonrpc":"2.0","id":47,"method":"decisionProvider/list","params":{}}
+{"jsonrpc":"2.0","id":47,"result":{
+  "providers":[{"name":"jev","images":true,"video":false}]}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The provider's plain name. |
+| `images` | Whether it judges image files. |
+| `video` | Whether it judges video files. |
+
+The Extension lists the providers that can be used now, so it leaves out one that has no key.
+Matara asks when an agent lists its tools and each time it calls `decide`.
+
+Matara waits up to 10 seconds, and goes on without the Extension's providers when it gets no list.
+
+### `decision/decide`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `workbenchId`, `state`, `provider`: string; `files`: list of strings; `questions`: object of objects |
+| Result | `answers`: object of objects |
+| Errors | Any; its `message` is shown to the agent |
+
+```json
+{"jsonrpc":"2.0","id":48,"method":"decision/decide","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "state":"Reference product photo.",
+  "files":["inputs/reference.jpg"],
+  "questions":{
+    "a_matches":{"type":"noul","instructions":"Is this the same product as the reference?",
+      "files":["candidates/a.jpg"]},
+    "department":{"type":"choice","instructions":"Who should handle it?",
+      "criteria":{"billing":"money matters","support":"product problems"}},
+    "anger":{"type":"score","instructions":"How angry is the customer?",
+      "criteria":["calm","annoyed","furious"]}},
+  "provider":"jev"}}
+{"jsonrpc":"2.0","id":48,"result":{
+  "answers":{
+    "a_matches":{"noul":0.93},
+    "department":{"choice":"billing","confidence":0.88,
+      "probabilities":{"billing":0.88,"support":0.12}},
+    "anger":{"score":"annoyed","confidence":0.71,
+      "probabilities":{"calm":0.05,"annoyed":0.71,"furious":0.24}}}}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `state` | What every question is about, in text. |
+| `files` | Paths in the Workbench of the files every question is about. Empty when the agent names none. |
+| `questions` | The questions, each under the id the agent chose. |
+| `provider` | The name of one of this Extension's providers. |
+| `answers` | One answer for each question, under the question's id. |
+
+A question has:
+
+| Field | Meaning |
+| --- | --- |
+| `type` | `noul`, `choice` or `score`. |
+| `instructions` | The question itself. |
+| `criteria` | For a `choice`, an object of each option with what it means. For a `score`, the list of its levels from lowest to highest. A `noul` has none. |
+| `files` | Paths in the Workbench of the files only this question is about. Optional. |
+
+Its answer is one of:
+
+| Answer | Meaning |
+| --- | --- |
+| `noul`: number | How likely the answer is yes, from 0 to 1. |
+| `choice`: string; `confidence`: number; `probabilities`: object | The option chosen, how sure the provider is, and how likely each option is. |
+| `score`: string; `confidence`: number; `probabilities`: object | The level chosen, how sure the provider is, and how likely each level is. |
+| `refused`: string | Why the provider gave no answer to this question. |
+
+Matara checks that every question has the `criteria` its `type` needs, and no more.
+It does not read `files`: the Extension reads each one from the Workbench with [`workbench/exec`](#workbenchexec), and decides what it does with a path that is missing or of a kind its provider does not accept.
 
 Matara waits up to 2 minutes.
 
