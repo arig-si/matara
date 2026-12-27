@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0004
 title: Work knows Workers, the Runtime knows Runners
 summary: Work hands Work Items to a Worker of any kind, and Runs, Heartbeats, Approval Requests and Transcripts live in a Runtime context that acts through Work like any other Worker.
 ---

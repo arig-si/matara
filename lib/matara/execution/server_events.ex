@@ -10,9 +10,6 @@ defmodule Matara.Execution.ServerEvents do
   def workbench_changed(state, :ready) when state in @creating, do: :ready
   def workbench_changed(_state, _provider_state), do: :ignore
 
-  def close_requested(:closing), do: :ignore
-  def close_requested(_state), do: :close
-
   def agent_exited(state) when state in @exit_states, do: :close
   def agent_exited(_state), do: :ignore
 

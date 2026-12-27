@@ -802,9 +802,12 @@ defmodule Matara.Execution.SessionServer do
   end
 
   defp step_with_effects(data, %Acp.Step{effects: effects} = step) do
-    {data, actions} = apply_step(data, step)
+    {data, actions} = apply_step(data, step, dropped_prompt(effects))
     run_effects(effects, data, actions)
   end
+
+  defp dropped_prompt(effects),
+    do: if(Keyword.has_key?(effects, :ready), do: [prompt: nil], else: [])
 
   defp mark_dirty(%Data{dirty?: true} = data), do: {data, []}
   defp mark_dirty(data), do: {%{data | dirty?: true}, [{{:timeout, :flush}, @flush_ms, :flush}]}
@@ -822,11 +825,15 @@ defmodule Matara.Execution.SessionServer do
   defp run_effects([{:failed, reason} | _rest], data, actions),
     do: close(data, Failures.from_failure(reason), actions)
 
+  defp run_effects([{:idle, outcome, _text} | rest], data, actions) do
+    {data, more} = data |> stop_prompt_span(outcome) |> deliver_prompt()
+    run_effects(rest, data, actions ++ more)
+  end
+
   defp run_effects([effect | rest], data, actions),
     do: run_effects(rest, perform(effect, data), actions)
 
   defp perform({:ready, _opts}, data), do: agent_started(data, :fresh)
-  defp perform({:idle, outcome, _text}, data), do: stop_prompt_span(data, outcome)
   defp perform({:tool_request, key, request}, data), do: start_tool(data, key, request)
   defp perform(_recorded, data), do: data
 

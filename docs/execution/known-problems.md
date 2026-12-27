@@ -1,6 +1,6 @@
 # Known problems
 
-Problems in Execution that were left open on purpose. Read this before you review or work on this code, so you don't report one again or "fix" one without knowing why it was left. An entry is removed when its problem is closed.
+Problems in Execution and LLM Workers that were left open on purpose. Read this before you review or work on this code, so you don't report one again or "fix" one without knowing why it was left. An entry is removed when its problem is closed.
 
 ## A tool call can run twice
 
@@ -20,7 +20,7 @@ A *Workbench* is held from the moment its *Work Item* is placed until the *Work 
 
 ## Spend can be counted twice
 
-If Matara is killed between Work accepting a spend report and Execution recording that it reported it, the same amount is reported again after the replay. Work was left unchanged on purpose. Closing it needs Work to recognise a repeated report, with a key on the report.
+If Matara is killed between Work accepting a spend report and LLM Workers recording that it heard of the cost, the same amount is reported again when the event is heard again. Work was left unchanged on purpose. Closing it needs Work to recognise a repeated report, with a key on the report.
 
 ## Who owns the inference API
 
@@ -30,13 +30,13 @@ For the Ducktory *Harness*, the Workbench Provider's configuration holds the API
 
 It never gives up by itself, which was decided. Execution can say why it waits, but nothing shows that in the UI or the API yet. Closing it means exposing the reason.
 
-## An agent that ends its Turn early is not prompted again
+## An LLM Worker that ends its Turn early is not prompted again
 
-When an agent ends a *Turn* while its *Work Item* still needs work and nothing new is in its inbox, Matara waits for something to arrive and never prompts it again. Nothing in Execution decides that such a *Work Item* needs a nudge. Closing it takes a decision on when to prompt an agent that has stopped on its own.
+When an *LLM Worker* ends a *Turn* while its *Work Item* still needs work and nothing new is in its inbox, Matara waits for something to arrive and never prompts it again. What it said last is kept as the *Closing Message* of that *Turn*, and nobody is shown it yet. Closing it means putting the *Closing Message* in front of the *Customer*.
 
-## The Dispatcher retries and resyncs on a timer
+## An event a listener cannot handle is skipped after ten tries
 
-The Dispatcher can be woken by a *Work* event before Work's read model has the *Work Item*, so it retries on a timer and resyncs all running *Work Items* periodically. The cause is the wake-up arriving too early; the timer is a net under it. Closing it means waking the Dispatcher only once the read model has caught up.
+LLM Workers hears events one at a time, so an event that keeps failing would stop every *LLM Worker*. After ten tries it is set aside and the ones behind it go on, and the *LLM Worker* it was about can stay where it was until something else happens to its *Work Item*. The event is kept with the skipped events of its listener.
 
 ## The agent's working directory is fixed
 

@@ -649,7 +649,7 @@ Matara waits up to 2 minutes.
 | | |
 | --- | --- |
 | Direction | Matara to Extension |
-| Params | `workItemId`: string; `model`: string or `null` |
+| Params | `workItemId`, `workOrderId`: string; `floor`: object; `revision`: object; `station`: string; `model`: string or `null` |
 | Result | `path`, `api`, `key`: string; `model`: object |
 | Errors | Any; its `message` is shown to the user |
 

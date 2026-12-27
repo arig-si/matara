@@ -636,7 +636,7 @@ defmodule Matara.Work.WorkOrderTest do
                act(work_order, :push_back_work_item, push_back_params(ctx, 1))
 
       assert message ==
-               "You have used all 1 rounds of push back on Work Item #{ctx.root}. Disagree and commit with commit_work_item."
+               "You have used all 1 rounds of push back on Work Item #{ctx.root}."
 
       assert {:ok, _events, _work_order} =
                act(work_order, :commit_work_item, commit_params(ctx))

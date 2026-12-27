@@ -316,9 +316,7 @@ defmodule Matara.Work.WorkOrder do
   defp check_rounds(item, rounds) when item.push_back_count < rounds, do: :ok
 
   defp check_rounds(item, rounds) do
-    {:error,
-     {:rule,
-      "You have used all #{rounds} rounds of push back on Work Item #{item.id}. Disagree and commit with commit_work_item."}}
+    {:error, {:rule, "You have used all #{rounds} rounds of push back on Work Item #{item.id}."}}
   end
 
   defp children(work_order, parent), do: Enum.map(parent.child_ids, &work_order.work_items[&1])

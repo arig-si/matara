@@ -32,7 +32,10 @@ defmodule Matara.Work.Projections.Blockers do
         detail: event.detail,
         raised_by: event.raised_by,
         raised_at: event.raised_at
-      }, on_conflict: :nothing, conflict_target: :id)
+      },
+      on_conflict: :nothing,
+      conflict_target: :id
+    )
   end
 
   defp project(multi, %BlockerCleared{} = event) do

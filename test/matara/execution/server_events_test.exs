@@ -20,13 +20,6 @@ defmodule Matara.Execution.ServerEventsTest do
         do: assert(:ignore = ServerEvents.workbench_changed(state, :ready))
   end
 
-  test "a request to close closes the session in every state but closing" do
-    for state <- @states -- [:closing],
-        do: assert(:close = ServerEvents.close_requested(state))
-
-    assert :ignore = ServerEvents.close_requested(:closing)
-  end
-
   test "an agent that exited matters only while attaching or attached" do
     for state <- [:attaching, :attached], do: assert(:close = ServerEvents.agent_exited(state))
 

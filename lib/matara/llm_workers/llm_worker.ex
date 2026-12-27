@@ -14,7 +14,7 @@ defmodule Matara.LlmWorkers.LlmWorker do
     field :session_version, :integer, default: 0
 
     field :state, Ecto.Enum,
-      values: [:preparing, :stopped, :in_turn, :closing, :blocked, :ended],
+      values: [:preparing, :stopped, :in_turn, :blocked, :ended],
       default: :preparing
 
     field :opening, Ecto.Enum, values: [:first, :restarted]

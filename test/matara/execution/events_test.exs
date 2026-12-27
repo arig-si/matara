@@ -16,6 +16,7 @@ defmodule Matara.Execution.EventsTest do
   alias Matara.Execution.Events.WorkbenchWaitStarted
   alias Matara.Execution.SessionServer
   alias Matara.Execution.Workbench
+  alias MataraWeb.ScriptedAgent
 
   setup do
     setup_execution()
@@ -108,6 +109,42 @@ defmodule Matara.Execution.EventsTest do
     assert_receive {:prompt, [%{"text" => text}]}
     assert text =~ "Go"
     assert {:error, :stale} = Execution.prompt_session(id, version, "Go again")
+  end
+
+  test "a prompt accepted as the Harness starts to work by itself is delivered when it stops",
+       ctx do
+    id = session(ctx.provider, %{}, %{"model" => "m"}, caller: false)
+    {agent, provider} = start_agent(ctx, [])
+    make_ready(provider)
+    assert_receive {:execution_session, ^id, %SessionOpened{}}
+    {:ok, _status} = SessionServer.status(ctx.options, id)
+    server = SessionServer.whereis(ctx.options, id)
+
+    :sys.suspend(server)
+    ScriptedAgent.report(agent, %{state: "running"})
+    Process.sleep(50)
+    assert :ok = Execution.prompt_session(id, length(recorded(id)), "Go")
+    :sys.resume(server)
+
+    assert_receive {:execution_session, ^id, %SessionBusy{prompted: false}}
+    refute_receive {:prompt, _}, 50
+
+    ScriptedAgent.report(agent, %{state: "idle", stopReason: "end_turn"})
+    assert_receive {:prompt, [%{"text" => _}]}
+    assert_receive {:execution_session, ^id, %SessionBusy{prompted: true}}
+  end
+
+  test "a prompt from before the session opened is dropped when it opens", ctx do
+    id = session(ctx.provider, %{}, %{"model" => "m"}, caller: false)
+    {_agent, provider} = start_agent(ctx, [])
+    assert_receive {:execution_session, ^id, %WorkbenchPlaced{}}
+    Dispatcher.settle(ctx.options)
+    assert :ok = Execution.prompt_session(id, length(recorded(id)), "Too early")
+
+    make_ready(provider)
+    assert_receive {:execution_session, ^id, %SessionOpened{}}
+    refute_receive {:prompt, _}, 50
+    assert %{prompt: nil} = fetch_session!(id)
   end
 
   defp recorded(id) do
