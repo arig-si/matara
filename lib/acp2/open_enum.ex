@@ -7,7 +7,8 @@ defmodule ACP2.OpenEnum do
   def type(_known), do: :string
 
   def cast(value, known) when is_binary(value), do: {:ok, Map.get(known, value, value)}
-  def cast(_value, _known), do: {:ok, nil}
+  def cast(nil, _known), do: {:ok, nil}
+  def cast(_value, _known), do: :error
 
   def load(value, _loader, known), do: cast(value, known)
 

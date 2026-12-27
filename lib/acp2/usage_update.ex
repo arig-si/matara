@@ -2,7 +2,6 @@ defmodule ACP2.UsageUpdate do
   @moduledoc false
   use Ecto.Schema
 
-  import ACP2.LenientEmbed
   import Ecto.Changeset
 
   alias ACP2.Cost
@@ -15,6 +14,6 @@ defmodule ACP2.UsageUpdate do
   def changeset(update, attrs) do
     update
     |> cast(attrs, [])
-    |> cast_valid_embed(:cost)
+    |> cast_embed(:cost)
   end
 end

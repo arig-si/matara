@@ -2,7 +2,6 @@ defmodule ACP2.SetConfigOptionResponse do
   @moduledoc false
   use Ecto.Schema
 
-  import ACP2.LenientEmbed
   import Ecto.Changeset
 
   alias ACP2.ConfigOption
@@ -15,7 +14,7 @@ defmodule ACP2.SetConfigOptionResponse do
   def changeset(response, %{"config_options" => options} = attrs) when is_list(options) do
     response
     |> cast(attrs, [])
-    |> cast_valid_embed(:config_options)
+    |> cast_embed(:config_options)
   end
 
   def changeset(response, _attrs),

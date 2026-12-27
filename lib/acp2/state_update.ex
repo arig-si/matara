@@ -2,7 +2,6 @@ defmodule ACP2.StateUpdate do
   @moduledoc false
   use Ecto.Schema
 
-  import ACP2.LenientEmbed
   import Ecto.Changeset
 
   alias ACP2.Error
@@ -22,6 +21,6 @@ defmodule ACP2.StateUpdate do
     update
     |> cast(attrs, [:state, :stop_reason])
     |> validate_required([:state])
-    |> cast_valid_embed(:error)
+    |> cast_embed(:error)
   end
 end

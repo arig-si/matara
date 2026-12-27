@@ -2,7 +2,6 @@ defmodule ACP2.ResumeSessionResponse do
   @moduledoc false
   use Ecto.Schema
 
-  import ACP2.LenientEmbed
   import Ecto.Changeset
 
   alias ACP2.ConfigOption
@@ -15,6 +14,6 @@ defmodule ACP2.ResumeSessionResponse do
   def changeset(response, attrs) do
     response
     |> cast(attrs, [])
-    |> cast_valid_embed(:config_options)
+    |> cast_embed(:config_options)
   end
 end

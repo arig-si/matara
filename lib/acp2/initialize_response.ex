@@ -2,7 +2,6 @@ defmodule ACP2.InitializeResponse do
   @moduledoc false
   use Ecto.Schema
 
-  import ACP2.LenientEmbed
   import Ecto.Changeset
 
   alias ACP2.Capabilities
@@ -20,6 +19,6 @@ defmodule ACP2.InitializeResponse do
     |> cast(attrs, [:protocol_version])
     |> validate_required([:protocol_version])
     |> cast_embed(:info, required: true)
-    |> cast_valid_embed(:capabilities)
+    |> cast_embed(:capabilities)
   end
 end

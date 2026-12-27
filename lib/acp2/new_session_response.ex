@@ -2,7 +2,6 @@ defmodule ACP2.NewSessionResponse do
   @moduledoc false
   use Ecto.Schema
 
-  import ACP2.LenientEmbed
   import Ecto.Changeset
 
   alias ACP2.ConfigOption
@@ -17,6 +16,6 @@ defmodule ACP2.NewSessionResponse do
     response
     |> cast(attrs, [:session_id])
     |> validate_required([:session_id])
-    |> cast_valid_embed(:config_options)
+    |> cast_embed(:config_options)
   end
 end

@@ -6,7 +6,7 @@ defmodule ACP2.McpCapabilities do
 
   @primary_key false
   embedded_schema do
-    field :acp, ACP2.SupportMarker
+    field :acp, :map
   end
 
   def changeset(capabilities, attrs), do: cast(capabilities, attrs, [:acp])

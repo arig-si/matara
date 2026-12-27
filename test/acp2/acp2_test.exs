@@ -162,7 +162,7 @@ defmodule ACP2Test do
                session: %SessionCapabilities{mcp: %McpCapabilities{acp: %{}}, system_prompt: %{}}
              } = initialized().capabilities
 
-      for unsupported <- [%{}, %{"acp" => nil}, %{"acp" => true}] do
+      for unsupported <- [%{}, %{"acp" => nil}] do
         assert %Capabilities{
                  session: %SessionCapabilities{
                    mcp: %McpCapabilities{acp: nil},
@@ -171,8 +171,8 @@ defmodule ACP2Test do
                } = initialized(%{"session" => %{"mcp" => unsupported}}).capabilities
       end
 
-      for unreadable <- [nil, true, %{}, %{"session" => nil}, %{"session" => true}] do
-        assert %Capabilities{session: nil} = initialized(unreadable).capabilities
+      for none <- [nil, %{}, %{"session" => nil}] do
+        assert %Capabilities{session: nil} = initialized(none).capabilities
       end
     end
 
@@ -282,14 +282,29 @@ defmodule ACP2Test do
                [["ask", "code"], ["model-1", "model-2"], [true, false]]
     end
 
-    test "skip unreadable items and keep types the client doesn't know" do
+    test "keep a type the client doesn't know" do
       number = %{"configId" => "n", "name" => "N", "type" => "_number", "currentValue" => 3}
-      unreadable = [nil, %{}, %{@mode | "options" => []}, %{@brave_mode | "currentValue" => "on"}]
 
       assert [%ConfigOption{config_id: "n", type: "_number"} = option] =
-               open([number | unreadable]).config_options
+               open([number]).config_options
 
       assert ConfigOption.values(option) == []
+    end
+
+    test "must all be readable" do
+      {client, message} = opening()
+
+      for option <- [
+            nil,
+            %{},
+            %{@mode | "options" => []},
+            %{@brave_mode | "currentValue" => "on"}
+          ] do
+        result = %{"sessionId" => @session, "configOptions" => [@mode, option]}
+
+        assert {_client, [], [{:request_failed, :new_session, :invalid_response}]} =
+                 respond(client, message.id, result)
+      end
     end
 
     test "are set by value ID or boolean, and the answer replaces the list" do
@@ -406,14 +421,6 @@ defmodule ACP2Test do
                state_update(client, update)
 
       assert %Error{code: -32_603, message: "Model unavailable"} = error
-    end
-
-    test "still say the agent stopped when its error is unreadable" do
-      {client, [], _events} = state_update(open(), %{"state" => "running"})
-      update = %{"state" => "idle", "stopReason" => "error", "error" => %{"code" => "?"}}
-
-      assert {_client, [], [{:state_changed, %StateUpdate{state: :idle, error: nil}}]} =
-               state_update(client, update)
     end
 
     test "keep a state or stop reason the client doesn't know" do
