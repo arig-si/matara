@@ -11,16 +11,14 @@ defmodule MataraWeb.ScriptedAgent do
     :seq,
     tool_calls: [],
     capabilities: %{},
-    pending: nil,
     cost: nil,
     between: nil,
     permission: false,
-    resume_options: true,
     exited: nil,
     received: 0,
     history: [],
     hold: false,
-    held: nil
+    held: false
   ]
 
   def start_link(test, opts \\ []), do: GenServer.start_link(__MODULE__, {test, opts})
@@ -31,6 +29,7 @@ defmodule MataraWeb.ScriptedAgent do
   def exit(agent, code), do: GenServer.call(agent, {:exit, code})
   def release(agent, mode \\ :ok), do: GenServer.call(agent, {:release, mode})
   def set_cost(agent, cost), do: GenServer.call(agent, {:set_cost, cost})
+  def report(agent, update), do: GenServer.call(agent, {:report, update})
 
   def attach_reply(agent, last_received),
     do: GenServer.call(agent, {:attach_reply, last_received})
@@ -48,8 +47,7 @@ defmodule MataraWeb.ScriptedAgent do
        between: opts[:between],
        hold: Keyword.get(opts, :hold, false),
        permission: Keyword.get(opts, :permission, false),
-       resume_options: Keyword.get(opts, :resume_options, true),
-       capabilities: Keyword.get(opts, :capabilities, %{"mcpCapabilities" => %{"acp" => true}})
+       capabilities: Keyword.get(opts, :capabilities, %{"session" => %{"mcp" => %{"acp" => %{}}}})
      }}
   end
 
@@ -58,19 +56,20 @@ defmodule MataraWeb.ScriptedAgent do
     do: {:reply, :ok, %{state | provider: provider}}
 
   def handle_call(:reset, _from, state),
-    do: {:reply, :ok, %{state | seq: 0, pending: nil, received: 0, history: [], held: nil}}
+    do: {:reply, :ok, %{state | seq: 0, received: 0, history: [], held: false}}
 
   def handle_call(:received, _from, state), do: {:reply, state.received, state}
 
-  def handle_call({:release, _mode}, _from, %{held: nil} = state), do: {:reply, :ok, state}
+  def handle_call({:release, _mode}, _from, %{held: false} = state), do: {:reply, :ok, state}
 
-  def handle_call({:release, :ok}, _from, %{held: id} = state),
-    do: {:reply, :ok, reply(%{state | held: nil}, id, %{stopReason: "end_turn"})}
+  def handle_call({:release, :ok}, _from, state), do: {:reply, :ok, stop(%{state | held: false})}
 
-  def handle_call({:release, :error}, _from, %{held: id} = state) do
-    message = %{jsonrpc: "2.0", id: id, error: %{code: -32_000, message: "boom"}}
-    {:reply, :ok, send_client(%{state | held: nil}, message)}
+  def handle_call({:release, :error}, _from, state) do
+    update = %{state: "idle", stopReason: "error", error: %{code: -32_000, message: "boom"}}
+    {:reply, :ok, state_update(%{state | held: false}, update)}
   end
+
+  def handle_call({:report, update}, _from, state), do: {:reply, :ok, state_update(state, update)}
 
   def handle_call({:set_cost, cost}, _from, state), do: {:reply, :ok, %{state | cost: cost}}
 
@@ -135,8 +134,13 @@ defmodule MataraWeb.ScriptedAgent do
     {:noreply, state}
   end
 
-  defp handle_acp(%{"method" => "initialize", "id" => id}, state),
-    do: reply(state, id, %{protocolVersion: 1, agentCapabilities: state.capabilities})
+  defp handle_acp(%{"method" => "initialize", "id" => id}, state) do
+    reply(state, id, %{
+      protocolVersion: 2,
+      info: %{name: "scripted", version: "1"},
+      capabilities: state.capabilities
+    })
+  end
 
   defp handle_acp(%{"method" => "session/new", "id" => id} = message, state) do
     send(state.test, {:session_new, message["params"]})
@@ -148,27 +152,23 @@ defmodule MataraWeb.ScriptedAgent do
          state
        ) do
     send(state.test, {:config_option, params})
-
-    reply(
-      state,
-      id,
-      if(state.resume_options, do: %{configOptions: model_options(params["value"])}, else: %{})
-    )
+    reply(state, id, %{configOptions: model_options(params["value"])})
   end
 
   defp handle_acp(%{"method" => "session/resume", "id" => id} = message, state) do
     send(state.test, {:session_resume, message["params"]})
-    reply(state, id, if(state.resume_options, do: %{configOptions: model_options()}, else: %{}))
+    reply(state, id, %{configOptions: model_options()})
   end
 
   defp handle_acp(%{"method" => "session/prompt", "id" => id, "params" => params}, state) do
     send(state.test, {:prompt, params["prompt"]})
-    state = %{state | pending: id}
+    state = reply(state, id, %{messageId: "message-#{id}"})
+    state = state_update(state, %{state: "running"})
     state = if state.cost, do: usage(state), else: state
 
     cond do
       state.permission -> ask_permission(state)
-      state.hold -> %{state | held: id, pending: nil}
+      state.hold -> %{state | held: true}
       true -> next_tool_call(state)
     end
   end
@@ -187,12 +187,15 @@ defmodule MataraWeb.ScriptedAgent do
   defp handle_acp(_message, state), do: state
 
   defp next_tool_call(%{tool_calls: [{name, arguments} | rest]} = state) do
+    id = "tool-#{length(rest)}"
+
     request = %{
       jsonrpc: "2.0",
-      id: "tool-#{length(rest)}",
+      id: id,
       method: "mcp/message",
       params: %{
         serverId: "matara",
+        requestId: id,
         method: "tools/call",
         params: %{name: name, arguments: arguments}
       }
@@ -201,8 +204,9 @@ defmodule MataraWeb.ScriptedAgent do
     send_client(%{state | tool_calls: rest}, request)
   end
 
-  defp next_tool_call(%{pending: id} = state),
-    do: reply(%{state | pending: nil}, id, %{stopReason: "end_turn"})
+  defp next_tool_call(state), do: stop(state)
+
+  defp stop(state), do: state_update(state, %{state: "idle", stopReason: "end_turn"})
 
   defp ask_permission(state) do
     send_client(state, %{
@@ -211,6 +215,7 @@ defmodule MataraWeb.ScriptedAgent do
       method: "session/request_permission",
       params: %{
         sessionId: "s1",
+        title: "Allow?",
         options: [
           %{optionId: "no", name: "Reject", kind: "reject_once"},
           %{optionId: "yes", name: "Allow", kind: "allow_once"}
@@ -219,22 +224,24 @@ defmodule MataraWeb.ScriptedAgent do
     })
   end
 
-  defp usage(state) do
+  defp usage(state), do: session_update(state, %{sessionUpdate: "usage_update", cost: state.cost})
+
+  defp state_update(state, update),
+    do: session_update(state, Map.put(update, :sessionUpdate, "state_update"))
+
+  defp session_update(state, update) do
     send_client(state, %{
       jsonrpc: "2.0",
       method: "session/update",
-      params: %{
-        sessionId: "s1",
-        update: %{sessionUpdate: "usage_update", cost: state.cost}
-      }
+      params: %{sessionId: "s1", update: update}
     })
   end
 
   defp model_options(current \\ "default") do
     [
       %{
-        "id" => "model",
-        "category" => "model",
+        "configId" => "model",
+        "name" => "Model",
         "type" => "select",
         "currentValue" => current,
         "options" => [

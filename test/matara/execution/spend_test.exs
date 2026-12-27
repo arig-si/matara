@@ -9,7 +9,7 @@ defmodule Matara.Execution.SpendTest do
   alias Matara.Work
   alias Matara.WorkSubscribers
 
-  defp usd(nano), do: %{"amount" => nano / 1_000_000_000, "currency" => "USD"}
+  defp usd(nano), do: %{amount: nano / 1_000_000_000, currency: "USD"}
 
   defp spent(id) do
     WorkSubscribers.run(WorkSubscribers.all())
@@ -35,7 +35,7 @@ defmodule Matara.Execution.SpendTest do
   end
 
   test "a cost that is not in dollars or not a number changes nothing" do
-    assert Spend.observe("wi_x", "m", 7, %{"amount" => 1, "currency" => "EUR"}) == 7
+    assert Spend.observe("wi_x", "m", 7, %{amount: 1.0, currency: "EUR"}) == 7
     assert Spend.observe("wi_x", "m", 7, nil) == 7
   end
 end

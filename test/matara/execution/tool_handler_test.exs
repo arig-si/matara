@@ -3,6 +3,7 @@ defmodule Matara.Execution.ToolHandlerTest do
 
   import Matara.ExecutionFixtures, only: [work_item: 4]
 
+  alias ACP2.McpRequest
   alias Matara.Execution.ToolHandler
   alias Matara.Execution.WorkerScope
   alias Matara.WorkSubscribers
@@ -15,20 +16,14 @@ defmodule Matara.Execution.ToolHandlerTest do
     %{id: id, handler: ToolHandler.handler(id, InProcess)}
   end
 
-  defp call(handler, name, arguments) do
-    handler.("mcp/message", %{
-      "serverId" => "matara",
-      "method" => "tools/call",
-      "params" => %{"name" => name, "arguments" => arguments}
-    })
-  end
+  defp mcp(handler, method, params),
+    do: handler.(%McpRequest{server_id: "matara", method: method, params: params})
+
+  defp call(handler, name, arguments),
+    do: mcp(handler, "tools/call", %{"name" => name, "arguments" => arguments})
 
   test "lists the tools the HTTP Work Item MCP lists", ctx do
-    assert {:mcp, %{"tools" => tools, ttlMs: 0}} =
-             ctx.handler.("mcp/message", %{
-               "serverId" => "matara",
-               "method" => "tools/list"
-             })
+    assert {:result, %{"tools" => tools, ttlMs: 0}} = mcp(ctx.handler, "tools/list", %{})
 
     expected =
       Enum.map(MataraWeb.WorkItemMcp.Server.__components__(:tool), & &1.name) --
@@ -40,7 +35,7 @@ defmodule Matara.Execution.ToolHandlerTest do
   end
 
   test "a call is answered as the HTTP Work Item MCP answers it", ctx do
-    assert {:mcp, %{"content" => [%{"text" => text}], resultType: "complete"} = result} =
+    assert {:result, %{"content" => [%{"text" => text}], resultType: "complete"} = result} =
              call(ctx.handler, "work_item", %{})
 
     assert %{"id" => id} = JSON.decode!(text)
@@ -50,7 +45,7 @@ defmodule Matara.Execution.ToolHandlerTest do
   end
 
   test "a tool that refuses is an error result with the tool's own payload", ctx do
-    assert {:mcp, %{"isError" => true, "structuredContent" => %{"code" => "forbidden"}}} =
+    assert {:result, %{"isError" => true, "structuredContent" => %{"code" => "forbidden"}}} =
              call(ctx.handler, "accept", %{"work_item_id" => ctx.id})
   end
 
@@ -64,7 +59,7 @@ defmodule Matara.Execution.ToolHandlerTest do
       assert {:error, -32_602, _} = call(ctx.handler, "work_item", bad)
     end
 
-    assert {:mcp, %{"content" => [_]}} = call(ctx.handler, "work_item", nil)
+    assert {:result, %{"content" => [_]}} = call(ctx.handler, "work_item", nil)
   end
 
   test "a tool that does not exist is refused", ctx do

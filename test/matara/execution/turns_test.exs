@@ -3,12 +3,12 @@ defmodule Matara.Execution.TurnsTest do
 
   alias Matara.Execution.Turns
 
-  @idle %{link: %{handshake_state: :done, turns: 1}, turn: :idle}
+  @idle %{link: %{ready: true, turns: 1}, turn: :idle}
 
   test "knows when it is waiting for the agent" do
     assert Turns.idle?(@idle)
     refute Turns.idle?(%{@idle | turn: :prompting})
-    refute Turns.idle?(%{@idle | link: %{handshake_state: :initializing, turns: 1}})
+    refute Turns.idle?(%{@idle | link: %{ready: false, turns: 1}})
   end
 
   test "ends when the Work Item has ended" do
@@ -19,7 +19,7 @@ defmodule Matara.Execution.TurnsTest do
     wake = {:ok, %{ended: false, state: "in_work", unread: 2}}
 
     assert :opening_prompt =
-             Turns.next(%{@idle | link: %{handshake_state: :done, turns: 0}}, wake)
+             Turns.next(%{@idle | link: %{ready: true, turns: 0}}, wake)
 
     assert {:prompt, text} = Turns.next(@idle, wake)
     assert text =~ "2 pending"

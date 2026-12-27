@@ -107,6 +107,22 @@ defmodule Matara.Execution.TimekeepingTest do
     assert [%{ended_at: %DateTime{}} | _] = lines(run.id, :turn)
   end
 
+  test "an agent that works without a prompt gets a Turn of its own", ctx do
+    run = in_turn(ctx)
+    ScriptedAgent.release(run.agent, :ok)
+    await_turn_end(run.id)
+    Timesheets.subscribe_timesheets(@owner, %WorkOrder{id: timesheet(run.id).work_order_id})
+
+    ScriptedAgent.report(run.agent, %{state: "running"})
+    assert_receive {:updated, _}, 2_000
+    assert [%{ended_at: %DateTime{}}, %{ended_at: nil}] = lines(run.id, :turn)
+
+    ScriptedAgent.report(run.agent, %{state: "idle", stopReason: "end_turn"})
+    assert_receive {:updated, _}, 2_000
+    assert [_, %{ended_at: %DateTime{}}] = lines(run.id, :turn)
+    refute_received {:execution_work_item, _, {:turn_started, _}}
+  end
+
   test "a Turn ends when its Work Item does", ctx do
     run = in_turn(ctx)
     cancel(run.id)

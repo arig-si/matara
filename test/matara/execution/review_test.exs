@@ -84,7 +84,7 @@ defmodule Matara.Execution.ReviewTest do
 
     await(fn -> match?({_state, %{dirty?: false}}, :sys.get_state(worker(ctx, run.id))) end)
     link = from(l in AcpLink, where: l.workbench_id == ^run.wb)
-    Repo.update_all(link, set: [handshake_state: :not_started])
+    Repo.update_all(link, set: [client: nil])
     crash(worker(ctx, run.id), run.id)
 
     assert_receive {:from_matara, "agent/stop", _}, 3_000
@@ -144,18 +144,18 @@ defmodule Matara.Execution.ReviewTest do
     assert {:ok, %{retries: 1}} = LlmWorker.status(ctx.options, run.id)
   end
 
-  test "spend continues from zero after a new session", ctx do
+  test "spend of a resumed session goes on from what was reported", ctx do
     run = running_agent(ctx, cost: %{"amount" => 0.5, "currency" => "USD"})
     id = run.id
     await_cost(id, 500_000_000)
     assert spent(id) == 500_000_000
 
-    ScriptedAgent.set_cost(run.agent, %{"amount" => 0.3, "currency" => "USD"})
+    ScriptedAgent.set_cost(run.agent, %{"amount" => 0.8, "currency" => "USD"})
     lose(ctx, run)
 
     assert_receive {:prompt, [%{"text" => text}]}, 3_000
     assert text =~ "restarted"
-    await_cost(id, 300_000_000)
+    await_cost(id, 800_000_000)
     assert spent(id) == 800_000_000
   end
 

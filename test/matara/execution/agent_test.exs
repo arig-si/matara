@@ -117,7 +117,7 @@ defmodule Matara.Execution.AgentTest do
 
   test "a Harness that does not declare MCP over ACP raises a Blocker", ctx do
     id = work_item(ctx.provider)
-    {_agent, provider} = start_agent(ctx, capabilities: %{})
+    {_agent, provider} = start_agent(ctx, capabilities: %{"session" => %{}})
     Execution.ensure_work_item(id, ctx.options)
     wb = make_ready(provider)
 

@@ -11,7 +11,7 @@ A stretch of time in a *Timesheet*, open until it ends. It is a *Turn* or a *Wor
 The record of one *Work Item*: its *Lines*, in the order they started.
 
 **Turn**:
-A *Line* from a prompt to the agent until the agent stopped or was cut off.
+A *Line* for the time the agent worked, until it stopped or was cut off. A prompt usually starts it, and the agent can start by itself.
 
 **Workbench Wait**:
 A *Line* for the time a *Work Item* waited for a *Workbench* for one reason.

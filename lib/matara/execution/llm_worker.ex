@@ -644,7 +644,7 @@ defmodule Matara.Execution.LlmWorker do
     {:next_state, :attached, data}
   end
 
-  defp from_link(%Data{link: %{request_kind: :prompt}} = data),
+  defp from_link(%Data{link: %{prompting: true}} = data),
     do: start_turn_span(%{data | turn: :prompting}, data.link.turns)
 
   defp from_link(data), do: %{data | turn: :idle}
@@ -793,11 +793,11 @@ defmodule Matara.Execution.LlmWorker do
 
   defp load_link(data) do
     case AcpLinks.fetch(data.workbench_id) do
-      %{handshake_state: state} = link when state != :not_started ->
-        {:next_state, :attaching, %{data | link: link, mode: :rejoin}}
+      %{client: nil} = link ->
+        {:next_state, :starting_agent, %{data | link: link, mode: :fresh}}
 
       %{} = link ->
-        {:next_state, :starting_agent, %{data | link: link, mode: :fresh}}
+        {:next_state, :attaching, %{data | link: link, mode: :rejoin}}
 
       nil ->
         if Workbenches.setup_started?(data.workbench_id),
@@ -936,8 +936,18 @@ defmodule Matara.Execution.LlmWorker do
     continue(decide(agent_started(data, :fresh)), actions)
   end
 
-  defp perform({:start_tool, key, params}, data, actions) do
-    {data, more} = start_tool(data, key, params)
+  defp perform(:start_unprompted_turn, data, actions) do
+    Timekeeping.turn_started(data.timesheet)
+    {:cont, data, actions}
+  end
+
+  defp perform(:end_unprompted_turn, data, actions) do
+    Timekeeping.turn_ended(data.timesheet)
+    {:cont, data, actions}
+  end
+
+  defp perform({:start_tool, key, request}, data, actions) do
+    {data, more} = start_tool(data, key, request)
     {:cont, data, actions ++ more}
   end
 
@@ -1048,21 +1058,19 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp start_pending_tools(data) do
-    Enum.reduce(data.link.pending_tools, {data, []}, fn {key, %{"params" => params}},
-                                                        {data, actions} ->
-      {data, more} = start_tool(data, key, params)
+    Enum.reduce(Acp.pending_tools(data.link), {data, []}, fn {key, request}, {data, actions} ->
+      {data, more} = start_tool(data, key, request)
       {data, actions ++ more}
     end)
   end
 
-  defp start_tool(data, key, params) do
+  defp start_tool(data, key, request) do
     if key in Map.values(data.tools) do
       {data, []}
     else
       handler = ToolHandler.handler(data.work_item_id, data.options.mcp_server)
 
-      task =
-        Task.Supervisor.async_nolink(data.options.tasks, fn -> handler.("mcp/message", params) end)
+      task = Task.Supervisor.async_nolink(data.options.tasks, fn -> handler.(request) end)
 
       {%{data | tools: Map.put(data.tools, task.ref, key)}, []}
     end
@@ -1157,8 +1165,8 @@ defmodule Matara.Execution.LlmWorker do
     %{
       state: state,
       link: data.link,
-      ready?: data.link != nil and data.link.handshake_state == :done,
-      prompting?: data.link != nil and data.link.request_kind == :prompt,
+      ready?: data.link != nil and data.link.ready,
+      prompting?: data.link != nil and data.link.prompting,
       turn: data.turn,
       retries: data.retries,
       prepend?: data.link != nil and data.link.system_in_prompt,

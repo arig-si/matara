@@ -8,7 +8,7 @@ Matara records a tool call when the agent asks for it and drops the record when 
 
 ## A Turn in flight is lost when Matara cannot rejoin the agent
 
-When Matara cannot rejoin a running agent, it stops the agent and resumes its session. The *Turn* in flight is lost. For a *Harness* that cannot resume a session, the agent starts a new session on the same files.
+When Matara cannot rejoin a running agent, it stops the agent and resumes its session. The *Turn* in flight is lost.
 
 ## Stopping an agent mid-Turn and resuming is tried only with Claude Code
 

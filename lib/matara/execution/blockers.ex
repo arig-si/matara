@@ -48,7 +48,7 @@ defmodule Matara.Execution.Blockers do
     do:
       blocker(
         "harness_unsupported",
-        "The Harness cannot work with Matara: it does not declare agentCapabilities.mcpCapabilities.acp."
+        "The Harness cannot work with Matara: it does not take MCP servers over ACP."
       )
 
   def from_failure({:unsupported, message}), do: blocker("harness_unsupported", message)

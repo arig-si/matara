@@ -6,7 +6,7 @@ defmodule Matara.Execution.AcpTest do
   alias Matara.Execution.AcpLink
 
   @context %{settings: %{"model" => "m"}, system: "You are the worker."}
-  @acp %{"mcpCapabilities" => %{"acp" => true}}
+  @capabilities %{"session" => %{"mcp" => %{"acp" => %{}}}}
 
   defp link(changes \\ []) do
     struct(
@@ -20,115 +20,207 @@ defmodule Matara.Execution.AcpTest do
 
   defp result(id, result), do: JSON.encode!(%{jsonrpc: "2.0", id: id, result: result})
 
+  defp error(id, code, message),
+    do: JSON.encode!(%{jsonrpc: "2.0", id: id, error: %{code: code, message: message}})
+
   defp request(id, method, params),
     do: JSON.encode!(%{jsonrpc: "2.0", id: id, method: method, params: params})
 
-  defp feed(link, seq, text, context \\ @context) do
-    assert {:ok, %Step{} = step} = Acp.receive_message(link, seq, text, context)
+  defp update(update) do
+    JSON.encode!(%{
+      jsonrpc: "2.0",
+      method: "session/update",
+      params: %{sessionId: "s1", update: update}
+    })
+  end
+
+  defp state(state, fields \\ %{}),
+    do: update(Map.merge(%{sessionUpdate: "state_update", state: state}, fields))
+
+  defp feed(link, text, context \\ @context) do
+    assert {:ok, %Step{} = step} =
+             Acp.receive_message(link, link.received + 1, text, context)
+
     step
   end
 
-  defp sent_methods(%Step{out: out}),
-    do: for({_seq, line} <- out, do: JSON.decode!(line)["method"])
+  defp sent(%Step{out: out}), do: Enum.map(out, fn {_seq, line} -> JSON.decode!(line) end)
 
-  defp configured_link do
-    link = link()
-    %Step{link: link} = Acp.begin(link)
+  defp sent_methods(step), do: Enum.map(sent(step), & &1["method"])
 
-    %Step{link: link} =
-      feed(link, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => @acp}))
-
-    %Step{link: link} =
-      feed(link, 2, result(2, %{"sessionId" => "s1", "configOptions" => [model_option("m")]}))
-
-    link
+  defp answer(step, result, context \\ @context) do
+    assert [%{"id" => id}] = sent(step)
+    feed(step.link, result(id, result), context)
   end
 
-  defp model_option(current) do
+  defp initialized(link, capabilities \\ @capabilities, context \\ @context) do
+    answer(
+      Acp.begin(link),
+      %{
+        "protocolVersion" => 2,
+        "info" => %{"name" => "agent", "version" => "1"},
+        "capabilities" => capabilities
+      },
+      context
+    )
+  end
+
+  defp opened(link, options, context \\ @context) do
+    link
+    |> initialized(@capabilities, context)
+    |> answer(%{"sessionId" => "s1", "configOptions" => options}, context)
+  end
+
+  defp configured_link, do: opened(link(), [option("model", "m")]).link
+
+  defp prompted_link do
+    assert {:ok, %Step{link: link}} = Acp.prompt(configured_link(), "go", false)
+    feed(link, state("running")).link
+  end
+
+  defp option(name, current, values \\ ["default", "m"]) do
     %{
-      "id" => "model",
-      "category" => "model",
+      "configId" => name,
+      "name" => name,
       "type" => "select",
       "currentValue" => current,
-      "options" => [%{"value" => "default"}, %{"value" => "m"}]
+      "options" => Enum.map(values, &%{"value" => &1, "name" => &1})
     }
   end
 
   describe "the handshake" do
-    test "starts with initialize, numbered from 1" do
-      assert %Step{
-               link: %{handshake_state: :initializing, request_kind: :initialize, sent: 1},
-               out: [{1, line}]
-             } = Acp.begin(link())
+    test "starts with initialize for version 2, numbered from 1" do
+      assert %Step{link: %{ready: false, sent: 1}, out: [{1, line}]} = Acp.begin(link())
 
-      assert %{"method" => "initialize", "id" => 1} = JSON.decode!(line)
+      assert %{"method" => "initialize", "params" => %{"protocolVersion" => 2}} =
+               JSON.decode!(line)
     end
 
     test "goes on to session/new with the Work Item MCP, then to ready" do
-      %Step{link: link} = Acp.begin(link())
+      step = initialized(link())
 
-      step = feed(link, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => @acp}))
-      assert ["session/new"] = sent_methods(step)
+      assert [
+               %{
+                 "method" => "session/new",
+                 "params" => %{
+                   "cwd" => "/workspace",
+                   "mcpServers" => [%{"type" => "acp", "name" => "matara"}]
+                 }
+               }
+             ] = sent(step)
 
-      assert %{"params" => %{"mcpServers" => [%{"type" => "acp", "name" => "matara"}]}} =
-               step.out |> hd() |> elem(1) |> JSON.decode!()
+      step = answer(step, %{"sessionId" => "s1", "configOptions" => [option("model", "default")]})
 
-      step =
-        feed(
-          step.link,
-          2,
-          result(2, %{"sessionId" => "s1", "configOptions" => [model_option("default")]})
-        )
+      assert [
+               %{
+                 "method" => "session/set_config_option",
+                 "params" => %{"configId" => "model", "value" => "m"}
+               }
+             ] = sent(step)
 
-      assert ["session/set_config_option"] = sent_methods(step)
+      assert %{ready: false, session_id: "s1"} = step.link
 
-      assert %{handshake_state: :configuring, session_id: "s1", request_kind: :configure} =
-               step.link
+      step = answer(step, %{"configOptions" => [option("model", "m")]})
 
-      step = feed(step.link, 3, result(3, %{"configOptions" => [model_option("m")]}))
-
-      assert %{handshake_state: :done, request_id: nil} = step.link
-      assert [{:ready, %{prepend_system?: true, reported: 0}}] = step.effects
+      assert %{ready: true, system_in_prompt: true} = step.link
+      assert [:ready] = step.effects
     end
 
-    test "skips the model when the agent already has it" do
-      link = configured_link()
-      assert %{handshake_state: :done} = link
+    test "gives the system prompt to an agent that takes one" do
+      capabilities = put_in(@capabilities, ["session", "systemPrompt"], %{})
+      step = initialized(link(), capabilities)
+
+      assert [
+               %{
+                 "params" => %{
+                   "systemPrompt" => %{"content" => [%{"text" => "You are the worker."}]}
+                 }
+               }
+             ] = sent(step)
+
+      assert %{system_in_prompt: false} = step.link
+    end
+
+    test "sets the settings one by one, the model first, and keeps inference to itself" do
+      context = %{
+        @context
+        | settings: %{"effort" => "m", "model" => "m", "inference" => "com.example.models"}
+      }
+
+      options = [option("effort", "default"), option("model", "default")]
+      step = opened(link(), options, context)
+      assert [%{"params" => %{"configId" => "model"}}] = sent(step)
+
+      options = [option("effort", "default"), option("model", "m")]
+      step = answer(step, %{"configOptions" => options}, context)
+      assert [%{"params" => %{"configId" => "effort"}}] = sent(step)
+
+      options = [option("effort", "m"), option("model", "m")]
+      step = answer(step, %{"configOptions" => options}, context)
+      assert [:ready] = step.effects
+    end
+
+    test "skips a setting the agent already has" do
+      assert %{ready: true} = configured_link()
     end
 
     test "fails when the agent does not declare MCP over ACP" do
-      %Step{link: link} = Acp.begin(link())
-      step = feed(link, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => %{}}))
+      step = initialized(link(), %{"session" => %{}})
       assert [{:failed, :mcp_unsupported}] = step.effects
     end
 
-    test "fails when the model is not offered" do
-      %Step{link: link} = Acp.begin(link())
-      step = feed(link, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => @acp}))
-      other = %{model_option("default") | "options" => [%{"value" => "default"}]}
-      step = feed(step.link, 2, result(2, %{"sessionId" => "s1", "configOptions" => [other]}))
-      assert [{:failed, {:unsupported, _message}}] = step.effects
+    test "fails when the agent offers no sessions" do
+      assert [{:failed, {:unsupported, message}}] = initialized(link(), %{}).effects
+      assert message =~ "no sessions"
     end
 
-    test "resumes the stored session of a restarted agent that can resume" do
-      link = link(session_id: "s1", generation: 1, resumable: true)
-      %Step{link: link} = Acp.begin(link)
-
-      capabilities = %{
-        "mcpCapabilities" => %{"acp" => true},
-        "sessionCapabilities" => %{"resume" => %{}}
-      }
-
+    test "fails when the agent speaks another version" do
       step =
-        feed(link, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => capabilities}))
+        answer(Acp.begin(link()), %{
+          "protocolVersion" => 1,
+          "info" => %{"name" => "agent", "version" => "1"}
+        })
 
-      assert ["session/resume"] = sent_methods(step)
-      assert %{"params" => %{"sessionId" => "s1"}} = step.out |> hd() |> elem(1) |> JSON.decode!()
+      assert [{:failed, {:unsupported, message}}] = step.effects
+      assert message =~ "version 1"
     end
 
-    test "starts a new session for a restarted agent that cannot resume" do
-      %Step{link: link} = Acp.begin(link(session_id: "s1", generation: 1))
-      step = feed(link, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => @acp}))
+    test "fails naming what the agent offers when a setting or value is not offered" do
+      step = opened(link(), [option("mode", "default")])
+      assert [{:failed, {:unsupported, message}}] = step.effects
+      assert message =~ ~s(no setting "model")
+      assert message =~ ~s("mode")
+
+      step = opened(link(), [option("model", "default", ["default", "other"])])
+      assert [{:failed, {:unsupported, message}}] = step.effects
+      assert message =~ ~s("default", "other")
+    end
+
+    test "fails when the agent does not confirm a value" do
+      step = opened(link(), [option("model", "default")])
+      step = answer(step, %{"configOptions" => [option("model", "default")]})
+      assert [{:failed, {:unsupported, message}}] = step.effects
+      assert message =~ "did not confirm"
+    end
+
+    test "fails when the agent refuses a request" do
+      step = Acp.begin(link())
+      step = feed(step.link, error(1, -32_603, "boom"))
+      assert [{:failed, {:rpc, :initialize, -32_603, "boom"}}] = step.effects
+    end
+
+    test "resumes the stored session of a restarted agent" do
+      step = initialized(link(session_id: "s1", generation: 1, reported_nano: 5))
+
+      assert [%{"method" => "session/resume", "params" => %{"sessionId" => "s1"}}] = sent(step)
+      assert %{reported_nano: 5} = step.link
+
+      step = answer(step, %{"configOptions" => [option("model", "m")]})
+      assert [:ready] = step.effects
+    end
+
+    test "starts a new session for a restarted agent that had none" do
+      step = initialized(link(generation: 1, reported_nano: 5))
       assert ["session/new"] = sent_methods(step)
       assert %{reported_nano: 0} = step.link
     end
@@ -137,8 +229,8 @@ defmodule Matara.Execution.AcpTest do
   describe "numbering" do
     test "ignores a message it has seen and reports a gap" do
       link = configured_link()
-      assert :duplicate = Acp.receive_message(link, 2, "{}", @context)
-      assert :gap = Acp.receive_message(link, 9, "{}", @context)
+      assert :duplicate = Acp.receive_message(link, link.received, "{}", @context)
+      assert :gap = Acp.receive_message(link, link.received + 5, "{}", @context)
     end
   end
 
@@ -147,8 +239,15 @@ defmodule Matara.Execution.AcpTest do
       link = configured_link()
       assert {:ok, %Step{link: busy, out: [{_seq, line}]}} = Acp.prompt(link, "go", false)
       assert %{"method" => "session/prompt"} = JSON.decode!(line)
-      assert %{request_kind: :prompt, turns: 1} = busy
+      assert %{prompting: true, turns: 1} = busy
       assert {:error, :busy} = Acp.prompt(busy, "again", false)
+    end
+
+    test "sends none before the agent is configured, or while it works by itself" do
+      assert {:error, :busy} = Acp.prompt(initialized(link()).link, "go", false)
+
+      link = feed(configured_link(), state("running")).link
+      assert {:error, :busy} = Acp.prompt(link, "go", false)
     end
 
     test "accepts the opening prompt once" do
@@ -158,124 +257,167 @@ defmodule Matara.Execution.AcpTest do
       assert %{turns: 1} = introduced
 
       assert {:error, :opening_sent} =
-               Acp.prompt(%{introduced | request_kind: nil, request_id: nil}, "hello", true)
+               Acp.prompt(%{introduced | prompting: false}, "hello", true)
     end
 
     test "refuses a prompt that does not fit on the wire and numbers nothing" do
       link = configured_link()
       assert {:error, :too_large} = Acp.prompt(link, String.duplicate("x", 8_000_000), false)
     end
+  end
 
-    test "tells how a Turn ended" do
-      {:ok, %Step{link: link}} = Acp.prompt(configured_link(), "go", false)
-      id = link.request_id
+  describe "the end of a Turn" do
+    test "is when the agent is idle, not when the prompt is answered" do
+      {:ok, %Step{link: link} = prompt} = Acp.prompt(configured_link(), "go", false)
 
-      assert [{:turn_ended, :ok}] =
-               feed(link, 3, result(id, %{"stopReason" => "end_turn"})).effects
+      step = answer(%{prompt | link: link}, %{"messageId" => "message-1"})
+      assert [] = step.effects
+      step = feed(step.link, state("running"))
+      assert [] = step.effects
+      step = feed(step.link, state("requires_action"))
+      assert [] = step.effects
 
-      assert [{:turn_ended, {:failed, {:incomplete, "refusal"}}}] =
-               feed(link, 3, result(id, %{"stopReason" => "refusal"})).effects
+      step = feed(step.link, state("idle", %{"stopReason" => "end_turn"}))
+      assert [{:turn_ended, :ok}] = step.effects
+      assert %{prompting: false} = step.link
+    end
 
-      error = JSON.encode!(%{jsonrpc: "2.0", id: id, error: %{code: -32_000, message: "boom"}})
-      assert [{:turn_ended, {:failed, {:rpc, -32_000, "boom"}}}] = feed(link, 3, error).effects
+    test "tells how the Turn ended" do
+      link = prompted_link()
+
+      assert [{:turn_ended, {:failed, {:incomplete, :refusal}}}] =
+               feed(link, state("idle", %{"stopReason" => "refusal"})).effects
+
+      failed = %{"stopReason" => "error", "error" => %{"code" => -32_000, "message" => "boom"}}
+
+      assert [{:turn_ended, {:failed, {:rpc, -32_000, "boom"}}}] =
+               feed(link, state("idle", failed)).effects
+    end
+
+    test "is at once when the agent refuses the prompt" do
+      {:ok, %Step{} = prompt} = Acp.prompt(configured_link(), "go", false)
+      assert [%{"id" => id}] = sent(prompt)
+
+      step = feed(prompt.link, error(id, -32_000, "boom"))
+      assert [{:turn_ended, {:failed, {:rpc, -32_000, "boom"}}}] = step.effects
+      assert %{prompting: false} = step.link
+    end
+
+    test "of an agent that works without a prompt is told apart" do
+      step = feed(configured_link(), state("running"))
+      assert [:unprompted_started] = step.effects
+
+      step = feed(step.link, state("requires_action"))
+      assert [] = step.effects
+      step = feed(step.link, state("running"))
+      assert [] = step.effects
+
+      step = feed(step.link, state("idle", %{"stopReason" => "end_turn"}))
+      assert [:unprompted_ended] = step.effects
     end
   end
 
   describe "requests of the agent" do
+    defp tool_request(link, id) do
+      feed(
+        link,
+        request(id, "mcp/message", %{
+          "serverId" => "matara",
+          "requestId" => "r-#{id}",
+          "method" => "tools/list"
+        })
+      )
+    end
+
     test "keeps a tool request until it is answered, keyed by the agent's generation" do
-      link = %{configured_link() | generation: 2}
+      step = tool_request(%{configured_link() | generation: 2}, "tool-1")
 
-      step =
-        feed(
-          link,
-          3,
-          request("tool-1", "mcp/message", %{"serverId" => "matara", "method" => "tools/list"})
-        )
+      assert [{:tool_request, "2:tool-1", %{server_id: "matara", method: "tools/list"}}] =
+               step.effects
 
-      assert [{:tool_request, "2:tool-1", %{"method" => "tools/list"}}] = step.effects
-      assert %{"2:tool-1" => %{"id" => "tool-1"}} = step.link.pending_tools
+      assert [{"2:tool-1", %{id: "tool-1"}}] = Acp.pending_tools(step.link)
 
-      assert {:ok, %Step{link: answered, out: [{_seq, line}]}} =
-               Acp.answer(step.link, "2:tool-1", {:mcp, %{tools: []}})
+      assert {:ok, %Step{link: answered} = reply} =
+               Acp.answer(step.link, "2:tool-1", {:result, %{tools: []}})
 
-      assert %{"id" => "tool-1", "result" => %{"result" => %{"tools" => []}}} = JSON.decode!(line)
-      assert answered.pending_tools == %{}
-      assert {:error, :unknown_request} = Acp.answer(answered, "2:tool-1", {:mcp, %{}})
-      assert {:error, :unknown_request} = Acp.answer(step.link, "1:tool-1", {:mcp, %{}})
+      assert [%{"id" => "tool-1", "result" => %{"result" => %{"tools" => []}}}] = sent(reply)
+      assert Acp.pending_tools(answered) == []
+      assert {:error, :unknown_request} = Acp.answer(answered, "2:tool-1", {:result, %{}})
+      assert {:error, :unknown_request} = Acp.answer(step.link, "1:tool-1", {:result, %{}})
+    end
+
+    test "has none after a restart" do
+      link = Acp.restarted(tool_request(configured_link(), 7).link, [])
+      assert Acp.pending_tools(link) == []
+      assert {:error, :unknown_request} = Acp.answer(link, "0:7", {:result, %{}})
     end
 
     test "answers a result that is too large with an error" do
-      link = configured_link()
-      step = feed(link, 3, request(7, "mcp/message", %{}))
+      step = tool_request(configured_link(), 7)
 
-      {:ok, %Step{out: [{_seq, line}]}} =
-        Acp.answer(step.link, "0:7", {:mcp, %{text: String.duplicate("x", 8_000_000)}})
+      {:ok, reply} =
+        Acp.answer(step.link, "0:7", {:result, %{text: String.duplicate("x", 8_000_000)}})
 
-      assert %{"error" => %{"message" => "The tool result is too large to send"}} =
-               JSON.decode!(line)
+      assert [
+               %{
+                 "result" => %{
+                   "error" => %{"message" => "The tool result is too large to send"}
+                 }
+               }
+             ] = sent(reply)
     end
 
     test "allows a permission request" do
       options = [
-        %{"optionId" => "no", "kind" => "reject_once"},
-        %{"optionId" => "yes", "kind" => "allow_once"}
+        %{"optionId" => "no", "name" => "Reject", "kind" => "reject_once"},
+        %{"optionId" => "yes", "name" => "Allow", "kind" => "allow_once"}
       ]
 
       step =
         feed(
           configured_link(),
-          3,
-          request("p", "session/request_permission", %{"options" => options})
+          request("p", "session/request_permission", %{
+            "sessionId" => "s1",
+            "title" => "Run it?",
+            "options" => options
+          })
         )
 
-      assert [{_seq, line}] = step.out
-
-      assert %{"result" => %{"outcome" => %{"outcome" => "selected", "optionId" => "yes"}}} =
-               JSON.decode!(line)
+      assert [%{"result" => %{"outcome" => %{"outcome" => "selected", "optionId" => "yes"}}}] =
+               sent(step)
     end
 
     test "refuses a method it does not know" do
-      step = feed(configured_link(), 3, request("x", "fs/read", %{}))
-      assert [{_seq, line}] = step.out
-      assert %{"error" => %{"code" => -32_601}} = JSON.decode!(line)
+      step = feed(configured_link(), request("x", "fs/read", %{}))
+      assert [%{"error" => %{"code" => -32_601}}] = sent(step)
     end
 
     test "reports a cost" do
       note =
-        JSON.encode!(%{
-          jsonrpc: "2.0",
-          method: "session/update",
-          params: %{
-            "update" => %{
-              "sessionUpdate" => "usage_update",
-              "cost" => %{"amount" => 1.5, "currency" => "USD"}
-            }
-          }
+        update(%{
+          "sessionUpdate" => "usage_update",
+          "cost" => %{"amount" => 1.5, "currency" => "USD"}
         })
 
-      assert [{:cost, %{"amount" => 1.5}}] = feed(configured_link(), 3, note).effects
+      assert [{:cost, %{amount: 1.5, currency: "USD"}}] = feed(configured_link(), note).effects
     end
   end
 
   describe "a restart" do
-    test "starts the numbering again and bumps the generation" do
-      link = %{configured_link() | pending_tools: %{"0:a" => %{}}}
-      restarted = Acp.restarted(link, [1, 2])
+    test "starts the numbering again, keeps the session and bumps the generation" do
+      restarted = Acp.restarted(configured_link(), [1, 2])
 
       assert %{
-               handshake_state: :not_started,
+               client: nil,
+               ready: false,
+               prompting: false,
                turns: 0,
                sent: 0,
                received: 0,
-               next_request: 1,
-               request_id: nil,
-               pending_tools: pending,
                stops: [1, 2],
                generation: 1,
                session_id: "s1"
              } = restarted
-
-      assert pending == %{}
     end
 
     test "is allowed twice within ten minutes, and a third time is not" do
