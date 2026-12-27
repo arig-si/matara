@@ -195,7 +195,7 @@ If that one fails, Matara asks the next, and `web_search` tells the agent the `m
 When the agent names one, no other is asked.
 
 Every agent has both tools, also when no Extension has a provider for them.
-A call then tells the agent that none is available and to let its customer know if it cannot do without.
+A call then tells the agent that none is available on this installation, and that it can report this if it cannot complete its Work Item without one.
 
 ### `workbench/prepare`
 

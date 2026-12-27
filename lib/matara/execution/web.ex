@@ -10,7 +10,7 @@ defmodule Matara.Execution.Web do
 
   @list_timeout_ms to_timeout(second: 10)
   @timeout_ms to_timeout(minute: 2)
-  @none_available "No web provider is available now. Let your customer know if you cannot complete your Work Item without it."
+  @none_available "No web provider is available on this installation now. You can report this if you cannot complete your Work Item without it."
 
   def provider_names do
     providers = list_providers()

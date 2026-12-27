@@ -15,7 +15,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.WebToolsTest do
 
   @result %{"title" => "Ducks", "url" => "https://ducks.example", "snippet" => "Quack."}
   @url "https://ducks.example"
-  @none_available "No web provider is available now. Let your customer know if you cannot complete your Work Item without it."
+  @none_available "No web provider is available on this installation now. You can report this if you cannot complete your Work Item without it."
 
   setup do
     Extensions.subscribe_to_faults()
