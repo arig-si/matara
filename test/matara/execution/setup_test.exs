@@ -31,7 +31,16 @@ defmodule Matara.Execution.SetupTest do
     %{id: id, agent: agent, provider: provider, wb: wb}
   end
 
-  defp exec(reply), do: [script: %{"workbench/exec" => reply}]
+  defp exec(reply) do
+    [
+      script: %{
+        "workbench/exec" => fn
+          %{"stdin" => @script} -> reply
+          _git -> exit_with(0, "")
+        end
+      }
+    ]
+  end
 
   defp exit_with(code, stderr),
     do: {:ok, %{"exitCode" => code, "stdout" => "", "stderr" => stderr, "truncated" => false}}
@@ -47,7 +56,7 @@ defmodule Matara.Execution.SetupTest do
     run = place(ctx, [floor_name: "Story Room"], exec({:hold, "setup"}))
     %{id: id, wb: wb} = run
 
-    assert_receive {:from_matara, "workbench/exec", params}
+    assert_receive {:from_matara, "workbench/exec", %{"stdin" => @script} = params}
 
     assert %{
              "workbenchId" => ^wb,
@@ -70,10 +79,12 @@ defmodule Matara.Execution.SetupTest do
     assert_receive {:from_matara, "agent/start", _}
   end
 
-  test "a Station with no script has an empty Setup", ctx do
+  test "a Station with no script only has git configured", ctx do
     place(ctx, setup: nil)
+    url = MataraWeb.Endpoint.url()
 
     assert_receive {:from_matara, "agent/start", _}
+    assert_received {:from_matara, "workbench/exec", %{"env" => %{"PUBLIC_URL" => ^url}}}
     refute_received {:from_matara, "workbench/exec", _}
   end
 
@@ -100,7 +111,9 @@ defmodule Matara.Execution.SetupTest do
     assert new != wb
 
     ready(provider, new)
-    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}, 3_000
+
+    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new, "stdin" => @script}},
+                   3_000
   end
 
   test "a script that times out blocks the Work Item", ctx do
@@ -116,7 +129,7 @@ defmodule Matara.Execution.SetupTest do
 
   test "a provider that disconnects during Setup gets a new Workbench and no Blocker", ctx do
     run = place(ctx, [], exec({:hold, "setup"}))
-    assert_receive {:from_matara, "workbench/exec", _}
+    assert_receive {:from_matara, "workbench/exec", %{"stdin" => @script}}
 
     old = run.wb
     GenServer.stop(run.provider)
@@ -124,31 +137,38 @@ defmodule Matara.Execution.SetupTest do
 
     new = assert_new_workbench(old)
     ready(provider, new)
-    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}, 3_000
+
+    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new, "stdin" => @script}},
+                   3_000
+
     assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^new}}, 3_000
-    refute_received {:from_matara, "workbench/exec", %{"workbenchId" => ^old}}
+    refute_received {:from_matara, "workbench/exec", %{"workbenchId" => ^old, "stdin" => @script}}
     assert blockers(run.id) == []
   end
 
   test "a Setup that was cut off by a restart is not run again in the same Workbench", ctx do
     run = place(ctx, [], exec({:hold, "setup"}))
     wb = run.wb
-    assert_receive {:from_matara, "workbench/exec", _}
+    assert_receive {:from_matara, "workbench/exec", %{"stdin" => @script}}
 
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", listing(wb))
     crash(LlmWorker.whereis(ctx.options, run.id), run.id)
 
     new = assert_new_workbench(wb)
     ready(run.provider, new)
-    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new}}, 3_000
-    refute_received {:from_matara, "workbench/exec", %{"workbenchId" => ^wb}}
+
+    assert_receive {:from_matara, "workbench/exec", %{"workbenchId" => ^new, "stdin" => @script}},
+                   3_000
+
+    refute_received {:from_matara, "workbench/exec", %{"workbenchId" => ^wb, "stdin" => @script}}
     assert blockers(run.id) == []
   end
 
   test "a Setup that finished is not run again after a restart", ctx do
     run = place(ctx)
     wb = run.wb
-    assert_receive {:from_matara, "workbench/exec", _}
+    assert_receive {:from_matara, "workbench/exec", %{"env" => %{"PUBLIC_URL" => _}}}
+    assert_receive {:from_matara, "workbench/exec", %{"stdin" => @script}}
     assert_receive {:from_matara, "agent/start", _}
     assert_receive {:from_matara, "agent/attach", _}
     assert_receive {:prompt, _}
@@ -166,7 +186,8 @@ defmodule Matara.Execution.SetupTest do
   test "an agent restarted in the same Workbench skips Setup", ctx do
     run = place(ctx)
     wb = run.wb
-    assert_receive {:from_matara, "workbench/exec", _}
+    assert_receive {:from_matara, "workbench/exec", %{"env" => %{"PUBLIC_URL" => _}}}
+    assert_receive {:from_matara, "workbench/exec", %{"stdin" => @script}}
     assert_receive {:from_matara, "agent/start", _}
     assert_receive {:from_matara, "agent/attach", _}
     assert_receive {:prompt, _}

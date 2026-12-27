@@ -75,9 +75,12 @@ to remove a script. An empty string declares a no-op script.
 Setup happens in each new Workbench before its agent starts. The Extensions that
 asked to prepare it go first, then Matara runs the script there with `sh -s`.
 The script gets `MATARA_WORK_ITEM_ID`, `MATARA_FLOOR`, `MATARA_REVISION` and
-`MATARA_STATION`. The agent does not inherit the script's shell, so whatever the
-script leaves for it must be on disk. A script that exits with a non-zero code,
-or runs for more than an hour, raises a Blocker on the Work Item.
+`MATARA_STATION`. Everything in the Workbench, the agent included, has
+`MATARA_URL` and `MATARA_TOKEN`, to call Matara as the Work Item's Worker, and
+git is already configured to use them. The agent does not inherit the script's
+shell, so whatever the script leaves for it must be on disk. A script that exits
+with a non-zero code, or runs for more than an hour, raises a Blocker on the
+Work Item.
 
 An Owner registers an Extension installation-wide with
 `PUT /rest/v1/extensions/com.example.tickets` and the `websocket_url` Matara

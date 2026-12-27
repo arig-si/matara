@@ -83,7 +83,8 @@ defmodule Matara.Execution.ReviewTest do
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
 
     await(fn -> match?({_state, %{dirty?: false}}, :sys.get_state(worker(ctx, run.id))) end)
-    Repo.delete_all(from(l in AcpLink, where: l.workbench_id == ^run.wb))
+    link = from(l in AcpLink, where: l.workbench_id == ^run.wb)
+    Repo.update_all(link, set: [handshake_state: :not_started])
     crash(worker(ctx, run.id), run.id)
 
     assert_receive {:from_matara, "agent/stop", _}, 3_000

@@ -20,6 +20,7 @@ config :logger, :default_formatter,
   metadata: [:request_id]
 
 config :matara, Matara.Execution,
+  endpoint: MataraWeb.Endpoint,
   mcp_server: MataraWeb.WorkItemMcp.InProcess,
   timings: [
     ready_after: to_timeout(minute: 5),

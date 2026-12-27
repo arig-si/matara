@@ -1,11 +1,14 @@
 defmodule Matara.Execution.Workbenches do
   @moduledoc false
 
-  import Ecto.Query
+  import Ecto.Query, except: [update: 2]
 
+  alias Matara.Access
+  alias Matara.Access.AccessToken
   alias Matara.Access.Scope
   alias Matara.Execution.Timekeeping
   alias Matara.Execution.Workbench
+  alias Matara.Execution.WorkerScope
   alias Matara.Extensions
   alias Matara.Repo
   alias Matara.Timesheets
@@ -30,6 +33,18 @@ defmodule Matara.Execution.Workbenches do
     end
   end
 
+  def create_token(workbench_id, work_item_id) do
+    Repo.transact(fn ->
+      with {:ok, token} <-
+             Access.create_token(%{principal: WorkerScope.principal(work_item_id)}) do
+        case update(workbench_id, access_token_id: token.id) do
+          {:ok, _workbench} -> {:ok, token}
+          :none -> {:error, :workbench_gone}
+        end
+      end
+    end)
+  end
+
   def fetch(workbench_id) do
     case Repo.get(Workbench, workbench_id) do
       nil -> {:error, :not_found}
@@ -40,16 +55,33 @@ defmodule Matara.Execution.Workbenches do
   def delete(workbench_id, connection_manager) do
     query = from(workbench in Workbench, where: workbench.id == ^workbench_id, select: workbench)
 
-    case Repo.delete_all(query) do
-      {1, [workbench]} ->
+    deleted =
+      Repo.transact(fn ->
+        case Repo.delete_all(query) do
+          {1, [workbench]} ->
+            revoke_token(workbench)
+            {:ok, workbench}
+
+          {0, []} ->
+            {:error, :not_found}
+        end
+      end)
+
+    case deleted do
+      {:ok, workbench} ->
         end_turn(workbench)
         tell_destroyed(workbench, connection_manager)
         {:ok, workbench}
 
-      {0, []} ->
+      {:error, :not_found} ->
         :none
     end
   end
+
+  defp revoke_token(%Workbench{access_token_id: nil}), do: :ok
+
+  defp revoke_token(%Workbench{access_token_id: id}),
+    do: Access.revoke_token(%AccessToken{id: id})
 
   defp end_turn(workbench) do
     with {:ok, timesheet} <-

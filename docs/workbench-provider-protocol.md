@@ -175,7 +175,7 @@ A Workbench has these fields:
 | | |
 | --- | --- |
 | Direction | server to provider |
-| Params | `workbenchId`: string; `offer`: string, an offer name |
+| Params | `workbenchId`: string; `offer`: string, an offer name; `accessToken`: string |
 | Result | `{}`, at once |
 | Errors | "Unknown offer", "No capacity" |
 
@@ -184,7 +184,10 @@ The provider answers at once.
 Then it reports the Workbench with `workbench/changed` when it is ready or has failed:
 
 ```json
-{"jsonrpc":"2.0","id":7,"method":"workbench/create","params":{"workbenchId":"wb_01h455vb4pex5vsknk084sn02q","offer":"audio"}}
+{"jsonrpc":"2.0","id":7,"method":"workbench/create","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "offer":"audio",
+  "accessToken":"pq3x…"}}
 {"jsonrpc":"2.0","id":7,"result":{}}
 
 {"jsonrpc":"2.0","method":"workbench/changed","params":{"workbench":
@@ -196,6 +199,12 @@ Rules:
 - `workbench/create` fails for an unknown offer.
 - `workbench/create` fails for an offer with no capacity left.
 - A repeated `workbench/create` for an ID that exists succeeds and creates nothing.
+
+`accessToken` is what anything working in this Workbench uses to call the server, as its Worker.
+It works until the Workbench is destroyed.
+
+- Every process in the Workbench MUST have two environment variables: `MATARA_URL`, the server's HTTP address as the Workbench reaches it, without a path or a trailing slash, and `MATARA_TOKEN`, the `accessToken`.
+- A provider MUST NOT log `accessToken`.
 
 `workbench/changed` is a notification from the provider.
 Its param `workbench` is the Workbench, with the fields above.

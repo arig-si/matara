@@ -1,6 +1,7 @@
 defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
   @moduledoc false
 
+  alias Matara.Access.AccessToken
   alias Matara.WorkbenchProviders.Command
   alias Matara.WorkbenchProviders.CommandResult
   alias Matara.WorkbenchProviders.FileWrite
@@ -22,9 +23,11 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
   def request(:list_offers), do: {:ok, {"offers/list", %{}}}
   def request(:list_workbenches), do: {:ok, {"workbench/list", %{}}}
 
-  def request({:create_workbench, workbench_id, offer}) do
+  def request({:create_workbench, workbench_id, offer, %AccessToken{token: token}}) do
     if text?(workbench_id) and text?(offer),
-      do: {:ok, {"workbench/create", %{workbenchId: workbench_id, offer: offer}}},
+      do:
+        {:ok,
+         {"workbench/create", %{workbenchId: workbench_id, offer: offer, accessToken: token}}},
       else: :error
   end
 
