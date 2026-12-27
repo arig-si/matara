@@ -476,6 +476,15 @@ defmodule Matara.Execution.AcpTest do
                ])
     end
 
+    test "loses its null characters, which cannot be stored" do
+      assert [{:idle, :ok, "Done.\n\nAll."}] =
+               effects([
+                 chunk("m1", "Do\0ne."),
+                 message("m2", "\0All."),
+                 state("idle", %{"stopReason" => "end_turn"})
+               ])
+    end
+
     test "in thoughts or in anything but text is not told" do
       image = %{type: "image", data: "aGk=", mimeType: "image/png"}
 

@@ -182,6 +182,8 @@ defmodule Matara.Execution.Acp do
     end
   end
 
+  defp storable(text), do: String.replace(text, <<0>>, "")
+
   defp put_text(link, message_id, change) do
     if Enum.any?(link.written, &(&1["message_id"] == message_id)) do
       written =
@@ -258,10 +260,10 @@ defmodule Matara.Execution.Acp do
   defp handle_effect(step, {:cost_reported, _cost}, _context), do: step
 
   defp handle_effect(step, {:text_added, message_id, text}, _context),
-    do: update_link(step, &put_text(&1, message_id, fn written -> written <> text end))
+    do: update_link(step, &put_text(&1, message_id, fn written -> written <> storable(text) end))
 
   defp handle_effect(step, {:text_replaced, message_id, text}, _context),
-    do: update_link(step, &put_text(&1, message_id, fn _written -> text end))
+    do: update_link(step, &put_text(&1, message_id, fn _written -> storable(text) end))
 
   defp handle_effect(%{link: link} = step, {:tool_called, id}, _context) do
     if id in link.tool_call_ids,

@@ -133,6 +133,24 @@ defmodule Matara.LlmWorkersTest do
       assert %{state: :blocked} = llm_worker(ctx.root)
     end
 
+    test "a Turn the LLM Worker started by itself does not cancel the retry of a failed one",
+         ctx do
+      in_turn(ctx)
+      fail_turn(ctx)
+      args = %{llm_worker_id: llm_worker(ctx.root).id, failed_turns: 1}
+
+      happened(ctx.root, [%SessionBusy{prompted: false}])
+      assert {:snooze, 1} = perform_job(RetryTurn, args)
+
+      happened(ctx.root, [%SessionIdle{outcome: :done}])
+      assert %{failed_turns: 1} = llm_worker(ctx.root)
+      assert :ok = perform_job(RetryTurn, args)
+      assert session(ctx).prompt =~ "ended with an error: boom"
+
+      happened(ctx.root, [%SessionBusy{prompted: true}, %SessionIdle{outcome: :done}])
+      assert %{failed_turns: 0} = llm_worker(ctx.root)
+    end
+
     test "spend is reported once however often it is heard", ctx do
       happened(ctx.root, [%CostReported{amount_nano: 40, model: "m"}])
       hear_session()

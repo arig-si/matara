@@ -17,17 +17,19 @@ defmodule Matara.LlmWorkers.Steps do
          do: llm_worker |> NextStep.next(wake) |> take(llm_worker)
   end
 
-  defp take(:wait, _llm_worker), do: :ok
-  defp take(:open_session, llm_worker), do: Preparation.open_session(llm_worker)
-  defp take(:prepare, llm_worker), do: Preparation.start_over(llm_worker)
-  defp take(:end, llm_worker), do: end_llm_worker(llm_worker)
-
-  defp take(:close, llm_worker) do
+  def close(%LlmWorker{} = llm_worker) do
     case Execution.close_session(llm_worker.session_id) do
       :ok -> :ok
       {:error, :not_found} -> end_llm_worker(llm_worker)
     end
   end
+
+  defp take(:wait, _llm_worker), do: :ok
+  defp take(:open_session, llm_worker), do: Preparation.open_session(llm_worker)
+  defp take(:prepare, llm_worker), do: Preparation.start_over(llm_worker)
+  defp take(:end, llm_worker), do: end_llm_worker(llm_worker)
+
+  defp take(:close, llm_worker), do: close(llm_worker)
 
   defp take({:prompt, what}, llm_worker) do
     with {:ok, text} <- prompt(what, llm_worker), do: say(llm_worker, text)

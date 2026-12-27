@@ -26,7 +26,7 @@ defmodule Matara.LlmWorkers.Preparation do
         with :ok <- Work.await_work_items(work_order.id, version), do: {:ok, llm_worker}
 
       {:error, {:rule, _it_ended}} ->
-        {:ok, llm_worker}
+        {:ended, llm_worker}
     end
   end
 

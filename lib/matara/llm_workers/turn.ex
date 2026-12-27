@@ -5,6 +5,7 @@ defmodule Matara.LlmWorkers.Turn do
   alias Matara.LlmWorkers.LlmWorker
 
   schema "llm_worker_turns" do
+    field :prompted, :boolean
     field :started_at, :utc_datetime_usec
     field :ended_at, :utc_datetime_usec
     field :outcome, Ecto.Enum, values: [:done, :failed, :interrupted]

@@ -16,6 +16,9 @@ defmodule Matara.LlmWorkers.RetryTurn do
       %{state: :stopped, failed_turns: ^failed_turns, failure_reason: nil} = llm_worker ->
         retry(llm_worker)
 
+      %{state: :in_turn, failed_turns: ^failed_turns} ->
+        {:snooze, 1}
+
       _moved_on ->
         :ok
     end
@@ -33,7 +36,7 @@ defmodule Matara.LlmWorkers.RetryTurn do
   defp last_error(llm_worker) do
     Repo.one!(
       from turn in Turn,
-        where: turn.llm_worker_id == ^llm_worker.id,
+        where: turn.llm_worker_id == ^llm_worker.id and turn.outcome == :failed,
         order_by: [desc: turn.started_at],
         limit: 1,
         select: turn.error

@@ -102,8 +102,8 @@ defmodule Matara.LlmWorkers.SessionListener do
 
   defp record(llm_worker, event, version) do
     Repo.transact(fn ->
-      record_turn(llm_worker, event)
       changes = llm_worker |> changes(event) |> Map.put(:session_version, version)
+      record_turn(llm_worker, event)
 
       if changes[:failed_turns] not in [nil, 0],
         do: retry_later(llm_worker, changes.failed_turns)
@@ -118,7 +118,12 @@ defmodule Matara.LlmWorkers.SessionListener do
   defp changes(_llm_worker, %SessionBusy{prompted: true}), do: %{state: :in_turn, opening: nil}
   defp changes(_llm_worker, %SessionBusy{prompted: false}), do: %{state: :in_turn}
 
-  defp changes(_llm_worker, %SessionIdle{outcome: :done}), do: %{state: :stopped, failed_turns: 0}
+  defp changes(llm_worker, %SessionIdle{outcome: :done}) do
+    if Repo.exists?(from turn in running_turn(llm_worker), where: turn.prompted),
+      do: %{state: :stopped, failed_turns: 0},
+      else: %{state: :stopped}
+  end
+
   defp changes(_llm_worker, %SessionIdle{outcome: :interrupted}), do: %{state: :preparing}
 
   defp changes(llm_worker, %SessionIdle{outcome: :failed, error: error}) do
@@ -140,8 +145,8 @@ defmodule Matara.LlmWorkers.SessionListener do
 
   defp changes(_llm_worker, _event), do: %{}
 
-  defp record_turn(llm_worker, %SessionBusy{at: at}),
-    do: Repo.insert!(%Turn{llm_worker_id: llm_worker.id, started_at: at})
+  defp record_turn(llm_worker, %SessionBusy{prompted: prompted, at: at}),
+    do: Repo.insert!(%Turn{llm_worker_id: llm_worker.id, prompted: prompted, started_at: at})
 
   defp record_turn(llm_worker, %TextWritten{text: text}),
     do: update_running_turn(llm_worker, push: [commentary: text])
@@ -162,12 +167,11 @@ defmodule Matara.LlmWorkers.SessionListener do
 
   defp record_turn(_llm_worker, _event), do: :ok
 
-  defp update_running_turn(llm_worker, changes) do
-    Repo.update_all(
-      from(turn in Turn, where: turn.llm_worker_id == ^llm_worker.id and is_nil(turn.ended_at)),
-      changes
-    )
-  end
+  defp update_running_turn(llm_worker, changes),
+    do: Repo.update_all(running_turn(llm_worker), changes)
+
+  defp running_turn(llm_worker),
+    do: from(turn in Turn, where: turn.llm_worker_id == ^llm_worker.id and is_nil(turn.ended_at))
 
   defp retry_later(llm_worker, failed_turns) do
     %{llm_worker_id: llm_worker.id, failed_turns: failed_turns}

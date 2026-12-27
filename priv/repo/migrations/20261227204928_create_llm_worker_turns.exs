@@ -4,6 +4,7 @@ defmodule Matara.Repo.Migrations.CreateLlmWorkerTurns do
   def change do
     create table(:llm_worker_turns) do
       add :llm_worker_id, references(:llm_workers, on_delete: :delete_all), null: false
+      add :prompted, :boolean, null: false
       add :started_at, :utc_datetime_usec, null: false
       add :ended_at, :utc_datetime_usec
       add :outcome, :string

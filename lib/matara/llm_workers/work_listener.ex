@@ -33,23 +33,21 @@ defmodule Matara.LlmWorkers.WorkListener do
   end
 
   defp follow(%WorkItemCreated{work_item_id: work_item_id}) do
-    with {:ok, work_item} <- Work.fetch_work_item(work_item_id),
-         {:ok, llm_worker} <- Preparation.assign_llm_worker(work_item),
-         do: Steps.take(llm_worker)
+    with {:ok, work_item} <- Work.fetch_work_item(work_item_id) do
+      case Preparation.assign_llm_worker(work_item) do
+        {:ok, llm_worker} -> Steps.take(llm_worker)
+        {:ended, llm_worker} -> Steps.close(llm_worker)
+        error -> error
+      end
+    end
   end
 
   defp follow(event) do
-    llm_workers =
-      Repo.all(
-        from llm_worker in LlmWorker,
-          where: llm_worker.work_order_id == ^event.work_order_id and llm_worker.state != :ended
-      )
-
-    Enum.reduce_while(llm_workers, :ok, fn llm_worker, :ok ->
-      case Steps.take(llm_worker) do
-        :ok -> {:cont, :ok}
-        error -> {:halt, error}
-      end
-    end)
+    from(llm_worker in LlmWorker,
+      where: llm_worker.work_order_id == ^event.work_order_id and llm_worker.state != :ended
+    )
+    |> Repo.all()
+    |> Enum.map(&Steps.take/1)
+    |> Enum.find(:ok, &(&1 != :ok))
   end
 end

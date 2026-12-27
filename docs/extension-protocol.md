@@ -666,6 +666,10 @@ Before it starts an agent of that Station, Matara asks the Extension where the a
 ```json
 {"jsonrpc":"2.0","id":42,"method":"inference/get","params":{
   "workItemId":"wi_01mah05gpkee09sd7rv8rt9rg5",
+  "workOrderId":"wo_01mah05gpkfdq9ka5tyg1zdbk8",
+  "floor":{"id":"flr_01mah05gpkee09sd7rv8rt9rg5","name":"Story Room"},
+  "revision":{"id":"rev_01mah05gpkfdq9ka5tyg1zdbk8","number":2},
+  "station":"story-writer",
   "model":"gpt-6-luna"}}
 {"jsonrpc":"2.0","id":42,"result":{
   "path":"/v1",

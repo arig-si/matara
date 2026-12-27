@@ -195,15 +195,15 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     do: require_state(item, "ask", [:in_handoff, :pushed_back, :in_work, :paused, :in_review])
 
   def check(item, :create_child),
-    do: require_state(item, "create_work_item", [:in_handoff, :pushed_back, :in_work])
+    do: require_state(item, "create a Work Item from it", [:in_handoff, :pushed_back, :in_work])
 
   def check(item, action) when action in [:accept, :reject],
     do: require_state(item, action, [:in_review])
 
   def check(%{state: state} = item, :change_budget) when state in @ended_states,
-    do: require_state(item, "add_budget", @open_states)
+    do: require_state(item, "change its budget", @open_states)
 
-  def check(item, :return), do: require_state(item, "return_result", [:in_work])
+  def check(item, :return), do: require_state(item, "return its result", [:in_work])
   def check(item, :assign_worker), do: require_state(item, "assign a Worker", @open_states)
   def check(item, :raise_blocker), do: require_state(item, "raise a Blocker", @open_states)
   def check(_item, _action), do: :ok

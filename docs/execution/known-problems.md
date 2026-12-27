@@ -38,6 +38,10 @@ When an *LLM Worker* ends a *Turn* while its *Work Item* still needs work and no
 
 LLM Workers hears events one at a time, so an event that keeps failing would stop every *LLM Worker*. After ten tries it is set aside and the ones behind it go on, and the *LLM Worker* it was about can stay where it was until something else happens to its *Work Item*. The event is kept with the skipped events of its listener.
 
+## A crash at two moments can leave an LLM Worker waiting
+
+Both windows are a few milliseconds long. If Matara is killed while it runs the retry of a failed *Turn*, before the prompt is stored, nothing runs that retry again. If it is killed right after it chose a new *Session* for a *Work Item* whose *Blocker* was cleared before the old *Session* closed, that *Session* is opened only when something else happens in the *Work Order*. Closing the first takes Oban's Lifeline plugin.
+
 ## The agent's working directory is fixed
 
 It is `/workspace`, because Matara cannot see into a *Workbench*. Having the provider tell Matara would change a protocol message, and that is not decided.
