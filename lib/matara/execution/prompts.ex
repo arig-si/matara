@@ -147,7 +147,20 @@ defmodule Matara.Execution.Prompts do
         "attach to each child the inputs it needs, and no others,",
         "with the `attachments` argument of `create_work_item`:",
         "a File input by its `file_sha256` (the sha256 shown above), a link by its `url`."
-      ])
+      ]) <> download(attachments)
+  end
+
+  defp download(attachments) do
+    if Enum.any?(attachments, &Map.has_key?(&1, :file)) do
+      """
+
+
+      To read a File input, download it by its sha256 and choose the name to save it under:
+      curl -fsS -H "Authorization: Bearer $MATARA_TOKEN" -o <name> "$MATARA_URL/worker/v1/files/<sha256>"\
+      """
+    else
+      ""
+    end
   end
 
   defp stations([]), do: "\n\nYou send to no Stations."
