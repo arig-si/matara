@@ -38,6 +38,10 @@ defmodule MataraWeb.Router do
     plug ApiAuth, allow: [:user, :worker]
   end
 
+  pipeline :require_worker do
+    plug ApiAuth, allow: [:worker]
+  end
+
   pipeline :require_workbench_provider do
     plug MataraWeb.Plugs.WorkbenchProviderAuth
   end
@@ -142,6 +146,12 @@ defmodule MataraWeb.Router do
       get "/floors/:id/files/:sha256", FileController, :show
       get "/revisions/:id/skills/:name", SkillController, :show
     end
+  end
+
+  scope "/worker/v1", MataraWeb.Worker.V1, log: false do
+    pipe_through :require_worker
+
+    get "/files/:sha256", FileController, :show
   end
 
   scope "/workbench-provider/v1", MataraWeb.WorkbenchProviderApi.V1, log: false do
