@@ -3,12 +3,16 @@ defmodule ACP2.ResumeSessionResponse do
   use Ecto.Schema
 
   alias ACP2.ConfigOption
+  alias ACP2.Wire
 
   @primary_key false
   embedded_schema do
     embeds_many :config_options, ConfigOption
   end
 
-  def parse(wire),
-    do: {:ok, %__MODULE__{config_options: ConfigOption.parse_all(wire["configOptions"])}}
+  def changeset(response, wire) do
+    response
+    |> Wire.cast(wire, [])
+    |> Wire.cast_readable_embed(:config_options)
+  end
 end

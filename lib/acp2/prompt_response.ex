@@ -11,10 +11,9 @@ defmodule ACP2.PromptResponse do
     field :message_id, :string
   end
 
-  def parse(wire) do
-    %__MODULE__{}
+  def changeset(response, wire) do
+    response
     |> Wire.cast(wire, [:message_id])
     |> validate_required([:message_id])
-    |> apply_action(:parse)
   end
 end

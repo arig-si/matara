@@ -18,20 +18,10 @@ defmodule ACP2.StateUpdate do
     embeds_one :error, Error
   end
 
-  def parse(wire) do
-    %__MODULE__{}
+  def changeset(update, wire) do
+    update
     |> Wire.cast(wire, [:state, :stop_reason])
     |> validate_required([:state])
-    |> put_error(wire)
-    |> apply_action(:parse)
-  end
-
-  defp put_error(changeset, wire) do
-    with :error <- get_field(changeset, :stop_reason),
-         {:ok, error} <- Error.parse(wire["error"]) do
-      put_embed(changeset, :error, error)
-    else
-      _no_error -> changeset
-    end
+    |> Wire.cast_readable_embed(:error)
   end
 end

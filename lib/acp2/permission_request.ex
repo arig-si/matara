@@ -15,11 +15,10 @@ defmodule ACP2.PermissionRequest do
     embeds_many :options, PermissionOption
   end
 
-  def parse(id, wire) do
-    %__MODULE__{id: id}
+  def changeset(request, wire) do
+    request
     |> Wire.cast(wire, [:session_id, :title])
     |> validate_required([:session_id, :title])
     |> cast_embed(:options, required: true)
-    |> apply_action(:parse)
   end
 end

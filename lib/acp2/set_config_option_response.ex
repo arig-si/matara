@@ -3,14 +3,17 @@ defmodule ACP2.SetConfigOptionResponse do
   use Ecto.Schema
 
   alias ACP2.ConfigOption
+  alias ACP2.Wire
 
   @primary_key false
   embedded_schema do
     embeds_many :config_options, ConfigOption
   end
 
-  def parse(%{"configOptions" => options}) when is_list(options),
-    do: {:ok, %__MODULE__{config_options: ConfigOption.parse_all(options)}}
-
-  def parse(_wire), do: {:error, :malformed}
+  def changeset(response, wire) do
+    response
+    |> Wire.cast(wire, [])
+    |> Wire.validate_list(:config_options)
+    |> Wire.cast_readable_embed(:config_options)
+  end
 end

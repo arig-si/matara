@@ -13,10 +13,9 @@ defmodule ACP2.Error do
     field :data, ACP2.JsonValue
   end
 
-  def parse(wire) do
-    %__MODULE__{}
+  def changeset(error, wire) do
+    error
     |> Wire.cast(wire, [:code, :message, :data])
     |> validate_required([:code, :message])
-    |> apply_action(:parse)
   end
 end

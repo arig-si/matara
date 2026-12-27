@@ -12,15 +12,14 @@ defmodule ACP2.InitializeResponse do
   embedded_schema do
     field :protocol_version, :integer
     embeds_one :info, Implementation
-    embeds_one :capabilities, Capabilities
+    embeds_one :capabilities, Capabilities, on_replace: :update, defaults_to_struct: true
   end
 
-  def parse(wire) do
-    %__MODULE__{}
+  def changeset(response, wire) do
+    response
     |> Wire.cast(wire, [:protocol_version])
     |> validate_required([:protocol_version])
     |> cast_embed(:info, required: true)
-    |> put_embed(:capabilities, Capabilities.parse(wire["capabilities"]))
-    |> apply_action(:parse)
+    |> Wire.cast_readable_embed(:capabilities)
   end
 end

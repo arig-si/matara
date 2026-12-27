@@ -17,22 +17,15 @@ defmodule ACP2.ConfigOption do
     embeds_many :options, SelectOption
   end
 
-  def parse_all(wire) when is_list(wire) do
-    for item <- wire, {:ok, option} <- [parse(item)], do: option
-  end
-
-  def parse_all(_wire), do: []
-
-  def values(%__MODULE__{type: :boolean}), do: [true, false]
-  def values(%__MODULE__{options: options}), do: Enum.map(options, & &1.value)
-
-  defp parse(wire) do
-    %__MODULE__{}
+  def changeset(option, wire) do
+    option
     |> Wire.cast(ungroup(wire), [:config_id, :name, :type, :current_value])
     |> validate_required([:config_id, :name, :type, :current_value])
     |> cast_type()
-    |> apply_action(:parse)
   end
+
+  def values(%__MODULE__{type: :boolean}), do: [true, false]
+  def values(%__MODULE__{options: options}), do: Enum.map(options, & &1.value)
 
   defp ungroup(%{"type" => "select", "options" => [%{"groupId" => _} | _] = groups} = wire),
     do: %{

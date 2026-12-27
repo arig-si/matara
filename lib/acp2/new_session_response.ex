@@ -13,11 +13,10 @@ defmodule ACP2.NewSessionResponse do
     embeds_many :config_options, ConfigOption
   end
 
-  def parse(wire) do
-    %__MODULE__{}
+  def changeset(response, wire) do
+    response
     |> Wire.cast(wire, [:session_id])
     |> validate_required([:session_id])
-    |> put_embed(:config_options, ConfigOption.parse_all(wire["configOptions"]))
-    |> apply_action(:parse)
+    |> Wire.cast_readable_embed(:config_options)
   end
 end

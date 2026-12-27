@@ -13,6 +13,7 @@ defmodule ACP2.Incoming do
   alias ACP2.SetConfigOptionResponse
   alias ACP2.StateUpdate
   alias ACP2.UsageUpdate
+  alias ACP2.Wire
   alias JSONRPC.Error
   alias JSONRPC.Notification
   alias JSONRPC.Request
@@ -21,11 +22,17 @@ defmodule ACP2.Incoming do
   @resource_not_found -32_002
 
   @responses %{
-    initialize: InitializeResponse,
-    new_session: NewSessionResponse,
-    resume_session: ResumeSessionResponse,
-    set_config_option: SetConfigOptionResponse,
-    prompt: PromptResponse
+    initialize: %InitializeResponse{},
+    new_session: %NewSessionResponse{},
+    resume_session: %ResumeSessionResponse{},
+    set_config_option: %SetConfigOptionResponse{},
+    prompt: %PromptResponse{}
+  }
+
+  @updates %{
+    "config_option_update" => %ConfigOptionUpdate{},
+    "state_update" => %StateUpdate{},
+    "usage_update" => %UsageUpdate{}
   }
 
   def handle(client, %Result{id: id, result: result}) do
@@ -43,7 +50,7 @@ defmodule ACP2.Incoming do
   end
 
   def handle(client, %Request{id: id, method: "mcp/message", params: params}) do
-    with {:ok, request} <- McpRequest.parse(id, params),
+    with {:ok, request} <- Wire.parse(%McpRequest{id: id}, params),
          :ok <- check_server(client, request),
          :ok <- check_new(client, request) do
       client = %{client | mcp_requests: [request | client.mcp_requests]}
@@ -59,7 +66,7 @@ defmodule ACP2.Incoming do
   end
 
   def handle(client, %Request{id: id, method: "session/request_permission", params: params}) do
-    case PermissionRequest.parse(id, params) do
+    case Wire.parse(%PermissionRequest{id: id}, params) do
       {:ok, request} ->
         client = %{client | permission_requests: [request | client.permission_requests]}
         {client, [], [{:permission_requested, id, request}]}
@@ -75,8 +82,12 @@ defmodule ACP2.Incoming do
         method: "session/update",
         params: params
       }) do
-    case SessionNotification.parse(params) do
-      {:ok, %{session_id: ^session_id, update: update}} -> updated(client, update)
+    with {:ok, %{session_id: ^session_id, update: %{"sessionUpdate" => kind} = wire}} <-
+           Wire.parse(%SessionNotification{}, params),
+         {:ok, update} <- Map.fetch(@updates, kind),
+         {:ok, update} <- Wire.parse(update, wire) do
+      updated(client, update)
+    else
       _other_session_or_unused -> {client, [], []}
     end
   end
@@ -100,7 +111,7 @@ defmodule ACP2.Incoming do
        do: failed(client, request, {:unsupported_version, version})
 
   defp answered(client, request, %{} = result) do
-    case @responses[request.method].parse(result) do
+    case Wire.parse(@responses[request.method], result) do
       {:ok, response} -> succeeded(client, request, response)
       {:error, _malformed} -> failed(client, request, :invalid_response)
     end

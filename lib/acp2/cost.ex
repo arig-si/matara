@@ -12,10 +12,9 @@ defmodule ACP2.Cost do
     field :currency, :string
   end
 
-  def parse(wire) do
-    %__MODULE__{}
+  def changeset(cost, wire) do
+    cost
     |> Wire.cast(wire, [:amount, :currency])
     |> validate_required([:amount, :currency])
-    |> apply_action(:parse)
   end
 end

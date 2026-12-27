@@ -1,23 +1,20 @@
 defmodule ACP2.SessionNotification do
   @moduledoc false
-  alias ACP2.ConfigOptionUpdate
-  alias ACP2.StateUpdate
-  alias ACP2.UsageUpdate
+  use Ecto.Schema
 
-  @updates %{
-    "config_option_update" => ConfigOptionUpdate,
-    "state_update" => StateUpdate,
-    "usage_update" => UsageUpdate
-  }
+  import Ecto.Changeset
 
-  @enforce_keys [:session_id, :update]
-  defstruct [:session_id, :update]
+  alias ACP2.Wire
 
-  def parse(%{"sessionId" => session_id, "update" => %{"sessionUpdate" => kind} = update})
-      when is_binary(session_id) and is_map_key(@updates, kind) do
-    with {:ok, update} <- @updates[kind].parse(update),
-         do: {:ok, %__MODULE__{session_id: session_id, update: update}}
+  @primary_key false
+  embedded_schema do
+    field :session_id, :string
+    field :update, :map
   end
 
-  def parse(_wire), do: {:error, :malformed}
+  def changeset(notification, wire) do
+    notification
+    |> Wire.cast(wire, [:session_id, :update])
+    |> validate_required([:session_id, :update])
+  end
 end

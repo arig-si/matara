@@ -97,13 +97,13 @@ defmodule ACP2 do
 
   defp check_setup(%{phase: :initialized, capabilities: capabilities}, params) do
     cond do
-      not capabilities.session ->
+      not match?(%{session: %{}}, capabilities) ->
         {:error, {:unsupported, :session}}
 
-      params.mcp_servers != [] and not capabilities.mcp_over_acp ->
+      params.mcp_servers != [] and not match?(%{session: %{mcp: %{acp: %{}}}}, capabilities) ->
         {:error, {:unsupported, :mcp_over_acp}}
 
-      params.system_prompt != nil and not capabilities.system_prompt ->
+      params.system_prompt != nil and not match?(%{session: %{system_prompt: %{}}}, capabilities) ->
         {:error, {:unsupported, :system_prompt}}
 
       true ->

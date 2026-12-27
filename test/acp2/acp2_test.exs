@@ -9,12 +9,14 @@ defmodule ACP2Test do
   alias ACP2.Cost
   alias ACP2.Error
   alias ACP2.Implementation
+  alias ACP2.McpCapabilities
   alias ACP2.McpRequest
   alias ACP2.McpServer
   alias ACP2.NewSessionRequest
   alias ACP2.PermissionOption
   alias ACP2.PermissionRequest
   alias ACP2.ResumeSessionRequest
+  alias ACP2.SessionCapabilities
   alias ACP2.StateUpdate
   alias ACP2.SystemPrompt
   alias ACP2.TextContent
@@ -156,13 +158,22 @@ defmodule ACP2Test do
     end
 
     test "reads support markers, where null and omitted mean unsupported" do
-      assert initialized().capabilities ==
-               %Capabilities{session: true, mcp_over_acp: true, system_prompt: true}
+      assert %Capabilities{
+               session: %SessionCapabilities{mcp: %McpCapabilities{acp: %{}}, system_prompt: %{}}
+             } = initialized().capabilities
 
-      assert initialized(%{"session" => %{"mcp" => %{"acp" => nil}}}).capabilities ==
-               %Capabilities{session: true, mcp_over_acp: false, system_prompt: false}
+      for unsupported <- [%{}, %{"acp" => nil}, %{"acp" => true}] do
+        assert %Capabilities{
+                 session: %SessionCapabilities{
+                   mcp: %McpCapabilities{acp: nil},
+                   system_prompt: nil
+                 }
+               } = initialized(%{"session" => %{"mcp" => unsupported}}).capabilities
+      end
 
-      assert initialized(%{}).capabilities == %Capabilities{}
+      for unreadable <- [nil, true, %{}, %{"session" => nil}, %{"session" => true}] do
+        assert %Capabilities{session: nil} = initialized(unreadable).capabilities
+      end
     end
 
     test "reports an agent that answers with another version" do
@@ -294,7 +305,7 @@ defmodule ACP2Test do
                  "value" => true
                }
 
-      {:ok, client, message} = set_config_option(client, "mode", "code")
+      {:ok, changing, message} = set_config_option(client, "mode", "code")
 
       assert %{"method" => "session/set_config_option", "params" => params} = wire(message)
 
@@ -309,7 +320,10 @@ defmodule ACP2Test do
       result = %{"configOptions" => [%{@mode | "currentValue" => "code"}]}
 
       assert {client, [], [{:config_option_set, "mode", [%ConfigOption{current_value: "code"}]}]} =
-               respond(client, message.id, result)
+               respond(changing, message.id, result)
+
+      assert {_client, [], [{:request_failed, :set_config_option, :invalid_response}]} =
+               respond(changing, message.id, %{})
 
       assert :already_set = set_config_option(client, "mode", "code")
     end
@@ -392,6 +406,14 @@ defmodule ACP2Test do
                state_update(client, update)
 
       assert %Error{code: -32_603, message: "Model unavailable"} = error
+    end
+
+    test "still say the agent stopped when its error is unreadable" do
+      {client, [], _events} = state_update(open(), %{"state" => "running"})
+      update = %{"state" => "idle", "stopReason" => "error", "error" => %{"code" => "?"}}
+
+      assert {_client, [], [{:state_changed, %StateUpdate{state: :idle, error: nil}}]} =
+               state_update(client, update)
     end
 
     test "keep a state or stop reason the client doesn't know" do

@@ -16,10 +16,9 @@ defmodule ACP2.McpRequest do
     field :session_id, :string
   end
 
-  def parse(id, wire) do
-    %__MODULE__{id: id}
+  def changeset(request, wire) do
+    request
     |> Wire.cast(wire, [:server_id, :request_id, :method, :params, :session_id])
     |> validate_required([:server_id, :request_id, :method])
-    |> apply_action(:parse)
   end
 end

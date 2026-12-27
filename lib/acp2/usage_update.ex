@@ -3,16 +3,16 @@ defmodule ACP2.UsageUpdate do
   use Ecto.Schema
 
   alias ACP2.Cost
+  alias ACP2.Wire
 
   @primary_key false
   embedded_schema do
     embeds_one :cost, Cost
   end
 
-  def parse(wire) do
-    case Cost.parse(wire["cost"]) do
-      {:ok, cost} -> {:ok, %__MODULE__{cost: cost}}
-      {:error, _changeset} -> {:ok, %__MODULE__{}}
-    end
+  def changeset(update, wire) do
+    update
+    |> Wire.cast(wire, [])
+    |> Wire.cast_readable_embed(:cost)
   end
 end
