@@ -188,16 +188,19 @@ defmodule Matara.Extensions.Workers.FireTimerTest do
     assert job().state == "discarded"
   end
 
-  test "keeps a timer of a disabled Extension without using up attempts", ctx do
+  test "keeps a timer of a disabled Extension without using up attempts",
+       %{socket: disabled} = ctx do
     create!(ctx.socket)
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     set_enabled(owner, false)
+    assert_receive {:extension_closed, ^disabled}, 2_000
 
     for _minute <- 1..3, do: run_due_timers!()
 
     assert %{state: "scheduled", attempt: 0, max_attempts: 64} = job()
 
     set_enabled(owner, true)
+    assert_receive {:extension_faults, [_unavailable]}, 2_000
     {@first, socket} = initialized()
     assert_healthy()
     run = run_due_timers()
