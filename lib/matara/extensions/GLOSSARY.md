@@ -4,6 +4,9 @@ The separate programs an Owner registers on a Matara instance, and what Matara c
 
 ## Language
 
+**Decision Provider**:
+What an *Extension* offers for judging some state with typed questions, under a plain name. Two Extensions may offer one under the same name.
+
 **Disabled Extension**:
 An *Extension* an Owner has turned off. It stays registered, and Matara does not connect to it or call it.
 

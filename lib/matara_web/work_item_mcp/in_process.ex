@@ -14,7 +14,7 @@ defmodule MataraWeb.WorkItemMcp.InProcess do
 
   @impl true
   def handle_request(scope, %{"method" => method} = request) when method in @methods do
-    case Server.handle_request(request, scope |> frame() |> assign_web_providers(method)) do
+    case Server.handle_request(request, scope |> frame() |> assign_providers(method)) do
       {:reply, result, _frame} -> {:ok, plain(result)}
       {:error, %Error{} = error, _frame} -> {:error, error.code, message(error)}
     end
@@ -31,12 +31,16 @@ defmodule MataraWeb.WorkItemMcp.InProcess do
     }
   end
 
-  defp assign_web_providers(frame, "tools/list") do
+  defp assign_providers(frame, "tools/list") do
     {:ok, names} = Execution.web_provider_names(frame.assigns.current_scope)
-    Frame.assign(frame, :web_provider_names, names)
+    {:ok, providers} = Execution.decision_providers(frame.assigns.current_scope)
+
+    frame
+    |> Frame.assign(:web_provider_names, names)
+    |> Frame.assign(:decision_providers, providers)
   end
 
-  defp assign_web_providers(frame, "tools/call"), do: frame
+  defp assign_providers(frame, "tools/call"), do: frame
 
   defp plain(result), do: result |> JSON.encode!() |> JSON.decode!()
 
