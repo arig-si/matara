@@ -36,6 +36,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
   component Tools.GenerateMedia
   component Tools.WebSearch
   component Tools.WebFetch
+  component Tools.Decide
 
   @media_tools [Tools.ListMediaModels, Tools.GetMediaModel, Tools.GenerateMedia]
   @web_tools %{Tools.WebSearch => :search, Tools.WebFetch => :fetch}
@@ -45,6 +46,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
     tools
     |> offer_media_tools(Extensions.media_model_extensions())
     |> describe_web_tools(frame.assigns)
+    |> describe_decide(frame.assigns)
   end
 
   defp offer_media_tools(tools, []), do: Enum.reject(tools, &(&1.handler in @media_tools))
@@ -63,6 +65,25 @@ defmodule MataraWeb.WorkItemMcp.Server do
   end
 
   defp describe_web_tools(tools, _calling), do: tools
+
+  defp describe_decide(tools, %{decision_providers: providers}) do
+    names = Enum.map(providers, &"#{&1.name} (#{accepted(&1)})")
+
+    Enum.map(tools, fn
+      %{handler: Tools.Decide} = tool ->
+        %{tool | description: "#{tool.description} #{available(names)}"}
+
+      tool ->
+        tool
+    end)
+  end
+
+  defp describe_decide(tools, _calling), do: tools
+
+  defp accepted(%{images: true, video: true}), do: "images, video"
+  defp accepted(%{images: true}), do: "images"
+  defp accepted(%{video: true}), do: "video"
+  defp accepted(_provider), do: "text only"
 
   defp available([]), do: "No provider is available now."
   defp available(names), do: "Providers available now: #{Enum.join(names, ", ")}."

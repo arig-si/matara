@@ -279,6 +279,7 @@
       "Matara.Execution.ExtensionRequests",
       "Matara.Execution.Media",
       "Matara.Execution.Web",
+      "Matara.Execution.Decisions",
       "Matara.Execution.ExtensionFailure",
       "Matara.Execution.LlmWorker",
       "Matara.Execution.LlmWorker.Data",
