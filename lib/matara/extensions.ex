@@ -19,7 +19,7 @@ defmodule Matara.Extensions do
   defdelegate authorize(action, scope, params), to: Matara.Extensions.Policy
 
   @salt "extension-key:v1"
-  @metadata [:identifier, :title, :websocket_url, :enabled, :registered_at]
+  @metadata [:identifier, :title, :short_name, :websocket_url, :enabled, :registered_at]
   @private_query [log: false, telemetry_event: nil]
   @registrations_topic "extensions:registrations"
 
@@ -85,7 +85,20 @@ defmodule Matara.Extensions do
 
       options = [
         conflict_target: :identifier,
-        on_conflict: {:replace, [:title, :websocket_url, :enabled, :ciphertext, :registered_at]}
+        on_conflict:
+          from(extension in Extension,
+            update: [
+              set: [
+                title: fragment("EXCLUDED.title"),
+                short_name: fragment("COALESCE(?, EXCLUDED.short_name)", extension.short_name),
+                websocket_url: fragment("EXCLUDED.websocket_url"),
+                enabled: fragment("EXCLUDED.enabled"),
+                ciphertext: fragment("EXCLUDED.ciphertext"),
+                registered_at: fragment("EXCLUDED.registered_at")
+              ]
+            ]
+          ),
+        returning: [:short_name]
       ]
 
       with {:ok, saved} <- Repo.insert(changeset, options ++ @private_query) do
@@ -229,6 +242,21 @@ defmodule Matara.Extensions do
   def decision_provider_extensions(connection_manager \\ ConnectionManager) do
     for %{identifier: identifier, decision_providers: true} <- connected(connection_manager),
         do: identifier
+  end
+
+  def tool_extensions(connection_manager \\ ConnectionManager) do
+    case for(%{identifier: id, tools: true} <- connected(connection_manager), do: id) do
+      [] ->
+        []
+
+      identifiers ->
+        Repo.all(
+          from extension in Extension,
+            where: extension.identifier in ^identifiers and not is_nil(extension.short_name),
+            order_by: extension.identifier,
+            select: map(extension, [:identifier, :short_name])
+        )
+    end
   end
 
   @doc "The connected Extensions, dependencies first, read at one moment at which they are healthy."

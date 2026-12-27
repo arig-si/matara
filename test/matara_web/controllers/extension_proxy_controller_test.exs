@@ -253,7 +253,7 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
     capture_log(fn ->
       {:ok, _} =
         Extensions.register(ctx.owner, "com.example.gone", %{
-          "title" => "Clone",
+          "title" => "Gone",
           "websocket_url" => url
         })
 

@@ -78,7 +78,10 @@ defmodule Matara.Extensions.ConnectionManagerTest do
 
   defp register(ctx, identifier \\ @identifier) do
     {:ok, %{key: key}} =
-      Extensions.register(ctx.owner, identifier, %{"title" => "Clone", "websocket_url" => ctx.url})
+      Extensions.register(ctx.owner, identifier, %{
+        "title" => identifier,
+        "websocket_url" => ctx.url
+      })
 
     key
   end
@@ -126,7 +129,8 @@ defmodule Matara.Extensions.ConnectionManagerTest do
                routes: [],
                media_models: false,
                web_providers: false,
-               decision_providers: false
+               decision_providers: false,
+               tools: false
              }
            ]
   end
@@ -171,6 +175,19 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     assert Extensions.decision_provider_extensions(ctx.connection_manager) == [@identifier]
   end
 
+  test "names the connected Extensions that bring tools, with their short names", ctx do
+    ctx = with_connection_manager(ctx)
+    register(ctx)
+    assert Extensions.tool_extensions(ctx.connection_manager) == []
+
+    healthy(ctx, %{"tools" => true})
+
+    assert [%{identifier: @identifier, short_name: short_name}] =
+             Extensions.tool_extensions(ctx.connection_manager)
+
+    assert short_name == Extensions.get_extension!(ctx.owner, @identifier).short_name
+  end
+
   test "closes a connection whose announcement does not fit", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
@@ -184,7 +201,8 @@ defmodule Matara.Extensions.ConnectionManagerTest do
             %{"routes" => [%{"path" => "/*/return"}]},
             %{"mediaModels" => "yes"},
             %{"webProviders" => "yes"},
-            %{"decisionProviders" => "yes"}
+            %{"decisionProviders" => "yes"},
+            %{"tools" => "yes"}
           ] do
         {socket, request} = connect()
         ScriptedExtension.answer_initialize(socket, request, result)

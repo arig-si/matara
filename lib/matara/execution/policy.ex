@@ -12,5 +12,7 @@ defmodule Matara.Execution.Policy do
   def authorize(:fetch_web_page, %Scope{kind: :worker, subject_id: id}, id), do: true
   def authorize(:list_decision_providers, %Scope{kind: :worker}, _params), do: true
   def authorize(:decide, %Scope{kind: :worker, subject_id: id}, id), do: true
+  def authorize(:list_extension_tools, %Scope{kind: :worker}, _params), do: true
+  def authorize(:call_extension_tool, %Scope{kind: :worker, subject_id: id}, id), do: true
   def authorize(_action, _scope, _params), do: false
 end

@@ -23,7 +23,7 @@ defmodule Matara.Extensions.TimersTest do
   defp register(owner, identifier) do
     {:ok, _registered} =
       Extensions.register(owner, identifier, %{
-        "title" => "Timers",
+        "title" => identifier,
         "websocket_url" => "ws://timers.example/matara"
       })
   end

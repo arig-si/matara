@@ -36,7 +36,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
     url = ScriptedExtension.start!()
 
     {:ok, _} =
-      Extensions.register(owner(), identifier, %{"title" => "Clone", "websocket_url" => url})
+      Extensions.register(owner(), identifier, %{"title" => identifier, "websocket_url" => url})
 
     :ok
   end

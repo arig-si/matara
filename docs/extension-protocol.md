@@ -16,12 +16,16 @@ An Owner registers an Extension with `PUT /rest/v1/extensions/:identifier`:
 ```
 
 `title` is the name Matara shows for the Extension, at most 200 characters.
+`short_name` is what the names of the Extension's [tools](#tools) start with for agents: 1 to 32 lowercase letters, digits or underscores.
+When it is left out, Matara makes it from the `title`: lowercase, with an underscore for every character that is not a letter from `a` to `z` or a digit, cut at 32 characters. `Grok` gives `grok` and `TypeSafe AI` gives `typesafe_ai`.
+No two Extensions have the same short name: a registration whose short name another Extension has is refused, and the error says so.
 `websocket_url` is the address Matara connects to, `ws://` or `wss://` with a host.
 `enabled` is a boolean and `true` when left out.
 The response carries a key, returned only this once.
 The key is a secret.
 
 Registering the same identifier again replaces the key, the `title`, the `websocket_url` and `enabled`.
+It keeps the `short_name` the Extension has, also when the `title` changes or another `short_name` is given. An Extension that has none gets one then, as on a first registration.
 Matara then closes the open connection and connects anew.
 Deleting an Extension closes its connection and deletes its [timers](#timers) and [storage](#storage).
 Registering it again and disabling it keep both.
@@ -104,6 +108,8 @@ Version 1 defines these methods:
 | [`web/fetch`](#webfetch) | request | Matara |
 | [`decisionProvider/list`](#decisionproviderlist) | request | Matara |
 | [`decision/decide`](#decisiondecide) | request | Matara |
+| [`tool/list`](#toollist) | request | Matara |
+| [`tool/call`](#toolcall) | request | Matara |
 | [`inference/get`](#inferenceget) | request | Matara |
 | [`workItem/get`](#workitemget) | request | Extension |
 | [`workbench/destroyed`](#workbenchdestroyed) | notification, an Extension Event | Matara |
@@ -121,7 +127,7 @@ Version 1 defines these methods:
 | --- | --- |
 | Direction | Matara to Extension, first message on the connection |
 | Params | `protocolVersion`: integer; `extension.identifier`: string |
-| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui`, `routes`, `mediaModels`, `webProviders` and `decisionProviders` |
+| Result | `protocolVersion`, `hooks`, and optionally `events`, `dependsOn`, `ui`, `routes`, `mediaModels`, `webProviders`, `decisionProviders` and `tools` |
 | Errors | "Unsupported protocol version" |
 
 Matara sends `initialize` on every connection.
@@ -148,6 +154,7 @@ The Extension says what it wants in its answer:
 | `routes` | What Matara should know about some of the [Extension Routes](#extension-routes), see [Public routes](#public-routes). May be empty or left out. |
 | `mediaModels` | `true` when this Extension offers [Media Models](#media-models) to agents. `false` when left out. |
 | `webProviders` | `true` when this Extension offers [Web Providers](#web-providers) to agents. `false` when left out. |
+| `tools` | `true` when this Extension brings [tools](#tools) of its own to agents. `false` when left out. |
 | `ui.settings` | The [path](#paths) from which Matara fetches the Extension's Settings card. There is no card when left out. |
 
 The Extension Hook Matara knows is [`workbench/prepare`](#workbenchprepare) and the Extension Event is [`workbench/destroyed`](#workbenchdestroyed).
@@ -213,6 +220,17 @@ Matara never asks a second provider: two can judge the same thing differently, s
 
 Every agent has the tool, also when no Extension has a provider for it.
 A call then tells the agent that none is available on this installation, and that it can report this if it cannot complete its Work Item without one.
+
+#### Tools
+
+An Extension with `"tools":true` brings tools of its own to agents, beside the tools Matara owns.
+Matara asks each such Extension what it has with [`tool/list`](#toollist), and offers every agent each tool with the Extension's `description` and `inputSchema` as they are.
+
+The agent sees a tool under the Extension's `short_name`, two underscores and the tool's `name`: `x_search` of the Extension `grok` is `grok__x_search`.
+The Extension says and receives only `x_search`.
+
+A tool is offered only while its Extension lists it. An Extension that lists none adds nothing.
+When the agent calls one, Matara asks the Extension with [`tool/call`](#toolcall).
 
 ### `workbench/prepare`
 
@@ -571,6 +589,58 @@ Its answer is one of:
 
 Matara checks that every question has the `criteria` its `type` needs, and no more.
 It does not read `files`: the Extension reads each one from the Workbench with [`workbench/exec`](#workbenchexec), and decides what it does with a path that is missing or of a kind its provider does not accept.
+
+Matara waits up to 2 minutes.
+
+### `tool/list`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `{}` |
+| Result | `tools`: list of objects |
+| Errors | Any; its `message` is written to Matara's log |
+
+```json
+{"jsonrpc":"2.0","id":47,"method":"tool/list","params":{}}
+{"jsonrpc":"2.0","id":47,"result":{
+  "tools":[{"name":"x_search","description":"Search posts on X.",
+    "inputSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}}]}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The tool's name within the Extension: 1 to 64 letters, digits, underscores or hyphens. Matara leaves out a tool with another name. |
+| `description` | What the agent reads to decide whether to call the tool. |
+| `inputSchema` | The JSON Schema of the tool's arguments, an object. |
+
+The Extension lists the tools that can be used now, so it leaves out one that nobody is signed in for.
+Matara asks when an agent lists its tools and each time it calls a tool that is not one of Matara's own.
+
+Matara waits up to 10 seconds, and goes on without the Extension's tools when it gets no list.
+
+### `tool/call`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `workbenchId`, `name`: string; `arguments`: object |
+| Result | `result`: any JSON |
+| Errors | Any; its `message` is shown to the agent |
+
+```json
+{"jsonrpc":"2.0","id":48,"method":"tool/call","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "name":"x_search","arguments":{"query":"duck molting"}}}
+{"jsonrpc":"2.0","id":48,"result":{
+  "result":{"posts":[{"text":"Our ducks started molting this week."}]}}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The tool's name as the Extension listed it, without the short name. |
+| `arguments` | The arguments as the agent wrote them. Matara does not check them against the tool's `inputSchema`. |
+| `result` | What the agent gets, as it is. |
 
 Matara waits up to 2 minutes.
 

@@ -72,6 +72,64 @@ defmodule Matara.ExtensionsTest do
       assert %{title: "Desk"} = Extensions.get_extension!(owner, @identifier)
     end
 
+    test "makes the short name from the title", %{owner: owner} do
+      for {title, short_name} <- [
+            {"Grok", "grok"},
+            {"TypeSafe AI", "typesafe_ai"},
+            {"Café 24/7", "caf__24_7"},
+            {String.duplicate("Long ", 10), String.duplicate("long_", 6) <> "lo"}
+          ] do
+        identifier =
+          "com.example.#{short_name |> String.replace("_", "-") |> String.slice(0, 20)}x"
+
+        attrs = %{@attrs | "title" => title}
+        assert {:ok, %{short_name: ^short_name}} = Extensions.register(owner, identifier, attrs)
+      end
+    end
+
+    test "takes a short name that is given, when it can start a tool's name", %{owner: owner} do
+      attrs = Map.put(@attrs, "short_name", "desk")
+      assert {:ok, %{short_name: "desk"}} = Extensions.register(owner, @identifier, attrs)
+
+      for short_name <- ["Desk", "help desk", String.duplicate("a", 33)] do
+        attrs = Map.put(@attrs, "short_name", short_name)
+        assert {:error, changeset} = Extensions.register(owner, "com.example.other", attrs)
+        assert %{short_name: [_message]} = errors_on(changeset)
+      end
+    end
+
+    test "keeps the short name when the Extension is registered again", %{owner: owner} do
+      {:ok, _first} = Extensions.register(owner, @identifier, @attrs)
+
+      for attrs <- [%{@attrs | "title" => "Desk"}, Map.put(@attrs, "short_name", "desk")] do
+        assert {:ok, %{short_name: "tickets"}} = Extensions.register(owner, @identifier, attrs)
+        assert %{short_name: "tickets"} = Extensions.get_extension!(owner, @identifier)
+      end
+    end
+
+    test "gives an Extension that has no short name one when it is registered again",
+         %{owner: owner} do
+      {:ok, _first} = Extensions.register(owner, @identifier, @attrs)
+      Repo.update_all(Extension, set: [short_name: nil])
+
+      assert {:ok, %{short_name: "desk"}} =
+               Extensions.register(owner, @identifier, %{@attrs | "title" => "Desk"})
+
+      assert %{short_name: "desk"} = Extensions.get_extension!(owner, @identifier)
+    end
+
+    test "refuses a short name that another Extension has", %{owner: owner} do
+      {:ok, _first} = Extensions.register(owner, @identifier, @attrs)
+
+      for attrs <- [@attrs, Map.merge(@attrs, %{"title" => "Desk", "short_name" => "tickets"})] do
+        assert {:error, changeset} = Extensions.register(owner, "com.example.other", attrs)
+
+        assert errors_on(changeset) == %{
+                 short_name: ["is taken by another Extension; register with another short_name"]
+               }
+      end
+    end
+
     test "replaces the key on each registration", %{owner: owner} do
       assert {:ok, %{key: first}} =
                Extensions.register(owner, @identifier, @attrs)

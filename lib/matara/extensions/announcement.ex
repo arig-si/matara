@@ -14,6 +14,7 @@ defmodule Matara.Extensions.Announcement do
     field :media_models, :boolean, default: false
     field :web_providers, :boolean, default: false
     field :decision_providers, :boolean, default: false
+    field :tools, :boolean, default: false
 
     embeds_one :ui, Ui, primary_key: false do
       field :settings, :string
@@ -46,7 +47,8 @@ defmodule Matara.Extensions.Announcement do
       :depends_on,
       :media_models,
       :web_providers,
-      :decision_providers
+      :decision_providers,
+      :tools
     ])
     |> cast_embed(:ui, with: &cast(&1, &2, [:settings]))
     |> cast_embed(:routes, with: &route_changeset/2)
@@ -56,7 +58,8 @@ defmodule Matara.Extensions.Announcement do
       :depends_on,
       :media_models,
       :web_providers,
-      :decision_providers
+      :decision_providers,
+      :tools
     ])
     |> apply_action(:initialize)
     |> case do

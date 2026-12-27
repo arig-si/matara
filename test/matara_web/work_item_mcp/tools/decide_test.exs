@@ -63,7 +63,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.DecideTest do
 
   defp connect_extension(identifier) do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
-    attrs = %{"title" => "Decisions", "websocket_url" => ScriptedExtension.start!()}
+    attrs = %{"title" => identifier, "websocket_url" => ScriptedExtension.start!()}
     {:ok, _extension} = Extensions.register(owner, identifier, attrs)
 
     assert_receive {:from_matara, socket, %{"method" => "initialize"} = request}, 2_000
