@@ -33,7 +33,7 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
       assert %{
                "identifier" => @identifier,
                "title" => "Tickets",
-               "short_name" => "tickets",
+               "handle" => "tickets",
                "websocket_url" => "wss://tickets.example:4000/matara",
                "key" => _
              } =
