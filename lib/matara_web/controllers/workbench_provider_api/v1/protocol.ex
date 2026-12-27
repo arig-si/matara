@@ -4,6 +4,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
   alias Matara.Access.AccessToken
   alias Matara.WorkbenchProviders.Command
   alias Matara.WorkbenchProviders.CommandResult
+  alias Matara.WorkbenchProviders.FileRead
   alias Matara.WorkbenchProviders.FileWrite
   alias Matara.WorkbenchProviders.Offer
   alias Matara.WorkbenchProviders.ProviderError
@@ -63,6 +64,21 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
       }
 
       {:ok, {"file/write", params}}
+    else
+      :error
+    end
+  end
+
+  def request({:read_file, workbench_id, %FileRead{} = file_read}) do
+    if text?(workbench_id) do
+      params = %{
+        workbenchId: workbench_id,
+        path: file_read.path,
+        to: file_read.to,
+        timeoutMs: file_read.timeout_ms
+      }
+
+      {:ok, {"file/read", params}}
     else
       :error
     end
@@ -138,6 +154,11 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
          }}
 
   def result({:exec_workbench, _, _}, _), do: :error
+
+  def result({:read_file, _, _}, %{"bytes" => bytes}) when is_integer(bytes) and bytes >= 0,
+    do: {:ok, bytes}
+
+  def result({:read_file, _, _}, _), do: :error
   def result(command, %{}) when is_tuple(command), do: :ok
   def result(_command, _result), do: :error
 

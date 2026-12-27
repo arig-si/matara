@@ -42,7 +42,7 @@ defmodule Matara.Files.Storage.S3 do
       headers: [{"content-length", to_string(metadata.size)}]
     ]
 
-    case request(:put, metadata.sha256, config, options) do
+    case request(:put, "files/#{metadata.sha256}", config, options) do
       {:ok, %{status: status}} when status in 200..299 -> {:ok, upload}
       _failure -> {:error, :eio}
     end
@@ -59,7 +59,7 @@ defmodule Matara.Files.Storage.S3 do
         {:cont, pair}
     end
 
-    case request(:get, sha256, config, into: into) do
+    case request(:get, "files/#{sha256}", config, into: into) do
       {:ok, %{status: 200, private: private}} -> {:ok, Map.get(private, __MODULE__, acc)}
       {:ok, %{status: 404}} -> {:error, :not_found}
       _failure -> {:error, :eio}
@@ -67,16 +67,74 @@ defmodule Matara.Files.Storage.S3 do
   end
 
   @impl true
-  def delete(sha256, config) do
-    case request(:delete, sha256, config) do
+  def delete(sha256, config), do: delete_object("files/#{sha256}", config)
+
+  def delete_object(key, config) do
+    case request(:delete, key, config) do
       {:ok, %{status: status}} when status in 200..299 or status == 404 -> :ok
       _failure -> {:error, :eio}
     end
   end
 
-  defp request(method, sha256, config, options \\ []) do
+  def list(directory, config), do: list(directory, config, nil, [])
+
+  defp list(directory, config, continuation, listed) do
+    query = [{"list-type", "2"}, {"prefix", directory <> "/"}]
+    query = if continuation, do: [{"continuation-token", continuation} | query], else: query
+
+    with {:ok, %{status: 200, body: body}} <- request(:get, "", config, params: query),
+         {page, _rest} = :xmerl_scan.string(:erlang.binary_to_list(body), quiet: true),
+         {:ok, objects} <- objects(page) do
+      case text(page, "/ListBucketResult/NextContinuationToken") do
+        "" -> {:ok, objects ++ listed}
+        next -> list(directory, config, next, objects ++ listed)
+      end
+    else
+      _failure -> {:error, :eio}
+    end
+  end
+
+  defp objects(page) do
+    ~c"/ListBucketResult/Contents"
+    |> :xmerl_xpath.string(page)
+    |> Enum.reduce_while({:ok, []}, fn contents, {:ok, objects} ->
+      case DateTime.from_iso8601(text(contents, "LastModified")) do
+        {:ok, last_modified, _offset} ->
+          object = %{key: text(contents, "Key"), last_modified: last_modified}
+          {:cont, {:ok, [object | objects]}}
+
+        {:error, _reason} ->
+          {:halt, :error}
+      end
+    end)
+  end
+
+  defp text(node, path) do
+    {:xmlObj, :string, text} = :xmerl_xpath.string(~c"string(#{path})", node)
+    List.to_string(text)
+  end
+
+  def signed_url(method, key, expires_in, config) do
+    config
+    |> Keyword.take([:region, :access_key_id, :secret_access_key])
+    |> Keyword.merge(
+      service: :s3,
+      datetime: DateTime.utc_now(),
+      method: method,
+      url: url(key, config),
+      expires: expires_in
+    )
+    |> Req.Utils.aws_sigv4_url()
+    |> URI.to_string()
+  end
+
+  defp url(key, config) do
     endpoint = String.trim_trailing(config[:endpoint], "/")
-    url = URI.parse("#{endpoint}/#{config[:bucket]}/files/#{sha256}")
+    URI.parse(String.trim_trailing("#{endpoint}/#{config[:bucket]}/#{key}", "/"))
+  end
+
+  defp request(method, key, config, options \\ []) do
+    url = url(key, config)
 
     signature =
       config

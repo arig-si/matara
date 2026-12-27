@@ -42,6 +42,8 @@ defmodule Matara.Application do
   defp extensions do
     handlers = %{
       "workbench/exec" => ExtensionRequests,
+      "file/read" => ExtensionRequests,
+      "file/upload" => ExtensionRequests,
       "file/write" => ExtensionRequests,
       "workItem/get" => ExtensionRequests
     }

@@ -100,6 +100,8 @@ Version 1 defines these methods:
 | [`workbench/prepare`](#workbenchprepare) | request, an Extension Hook | Matara |
 | [`workbench/exec`](#workbenchexec) | request | Extension |
 | [`file/write`](#filewrite) | request | Extension |
+| [`file/read`](#fileread) | request | Extension |
+| [`file/upload`](#fileupload) | request | Extension |
 | [`mediaModel/list`](#mediamodellist) | request | Matara |
 | [`mediaModel/get`](#mediamodelget) | request | Matara |
 | [`media/generate`](#mediagenerate) | request | Matara |
@@ -330,6 +332,67 @@ Rules:
 - `from` must be reachable from the machine the provider runs on.
 - The rules of [`workbench/exec`](#workbenchexec) for which Workbenches it is allowed hold here too.
 - "Transfer failed" carries a string in `data` that says why.
+
+### `file/read`
+
+| | |
+| --- | --- |
+| Direction | Extension to Matara |
+| Params | `workbenchId`: string; `path`: string |
+| Result | `url`: string, a URL; `bytes`: integer |
+| Errors | "Unknown Workbench", "Workbench unavailable", "Transfer failed", "Invalid params", "Internal error" |
+
+Reads a file out of a Workbench.
+Matara has the Workbench's provider send the file to Matara's object storage, and answers where the Extension fetches it from:
+
+```json
+{"jsonrpc":"2.0","id":14,"method":"file/read","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "path":"candidates/a.jpg"}}
+{"jsonrpc":"2.0","id":14,"result":{
+  "url":"https://storage.example/matara/exchange/wb_01h455vb4pex5vsknk084sn02q/Zm9v?X-Amz-Signature=5f2b",
+  "bytes":48213}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `path` | Absolute, or relative to the folder the agent works in. |
+| `url` | Answers a `GET` request with the file, for an hour. |
+| `bytes` | The size of the file. |
+
+Rules:
+
+- The rules of [`workbench/exec`](#workbenchexec) for which Workbenches it is allowed hold here too.
+- Matara waits up to 2 minutes for the provider.
+- "Transfer failed" carries a string in `data` that says why. A Matara without object storage answers it too.
+- An Extension MUST NOT log `url`: it is a secret.
+
+### `file/upload`
+
+| | |
+| --- | --- |
+| Direction | Extension to Matara |
+| Params | `workbenchId`: string |
+| Result | `to`, `from`: strings, URLs |
+| Errors | "Unknown Workbench", "Workbench unavailable", "Transfer failed", "Invalid params" |
+
+Gives an Extension a place in Matara's object storage for a file it has no URL for.
+The Extension sends the file in a `PUT` request to `to`, then puts it into the Workbench with [`file/write`](#filewrite) and `from`:
+
+```json
+{"jsonrpc":"2.0","id":15,"method":"file/upload","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q"}}
+{"jsonrpc":"2.0","id":15,"result":{
+  "to":"https://storage.example/matara/exchange/wb_01h455vb4pex5vsknk084sn02q/YmFy?X-Amz-Signature=91c4",
+  "from":"https://storage.example/matara/exchange/wb_01h455vb4pex5vsknk084sn02q/YmFy?X-Amz-Signature=0a7e"}}
+```
+
+Rules:
+
+- The rules of [`workbench/exec`](#workbenchexec) for which Workbenches it is allowed hold here too.
+- `to` and `from` work for an hour. Matara deletes the file after that, or once the Workbench is destroyed.
+- A Matara without object storage answers "Transfer failed".
+- An Extension MUST NOT log `to` or `from`: they are secrets.
 
 ### `mediaModel/list`
 
@@ -1077,7 +1140,7 @@ It ignores any other reply to a request it did not send.
 | `-32000` | Unsupported protocol version | See `initialize`. |
 | `-32004` | Unknown Workbench | The Workbench was destroyed, or never existed. |
 | `-32007` | Command timed out | The command ran longer than its `timeoutMs`. |
-| `-32008` | Transfer failed | The file could not be fetched or written in time. `data` says why. |
+| `-32008` | Transfer failed | The file could not be fetched, read or written in time, or Matara has no object storage. `data` says why. |
 | `-32012` | Workbench unavailable | The Workbench is not ready, or its provider is not connected. |
 | `-32013` | Unknown timer | See `timer/cancel`. |
 | `-32014` | Unknown Work Item | The Work Item does not exist. |

@@ -73,6 +73,7 @@ config :matara, Oban,
     {Oban.Plugins.Cron,
      crontab: [
        {"*/10 * * * *", Matara.CrossContext.ScheduleFloorHardDeletes},
+       {"*/10 * * * *", Matara.Execution.Workers.DeleteOldExchangeFiles},
        {"@daily", Matara.Access.Workers.DeleteRevokedTokens}
      ]}
   ]

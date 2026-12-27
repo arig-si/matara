@@ -191,4 +191,38 @@ defmodule Matara.Execution.ExtensionRequestsTest do
       end
     end
   end
+
+  describe "file/read and file/upload" do
+    defp ask(method, params),
+      do: ExtensionRequests.handle_request("com.example.a", method, params)
+
+    test "fail where Matara has no object storage", ctx do
+      wb = record(ctx)
+      failed = {:error, -32_008, "Transfer failed", "Matara has no object storage"}
+
+      assert ask("file/read", %{"workbenchId" => wb, "path" => "cat.png"}) == failed
+      assert ask("file/upload", %{"workbenchId" => wb}) == failed
+    end
+
+    test "need a ready Workbench", ctx do
+      assert ask("file/read", %{"workbenchId" => record(ctx, :creating), "path" => "cat.png"}) ==
+               @unavailable
+
+      assert ask("file/read", %{"workbenchId" => "nonsense", "path" => "cat.png"}) == @unknown
+      assert ask("file/upload", %{"workbenchId" => record(ctx, :creating)}) == @unavailable
+      assert ask("file/upload", %{"workbenchId" => "nonsense"}) == @unknown
+    end
+
+    test "refuse params that do not fit" do
+      for {method, params} <- [
+            {"file/read", %{"workbenchId" => "wb_1"}},
+            {"file/read", %{"workbenchId" => "wb_1", "path" => ""}},
+            {"file/read", %{"path" => "cat.png"}},
+            {"file/upload", %{}},
+            {"file/upload", %{"workbenchId" => 1}}
+          ] do
+        assert {:error, -32_602, "Invalid params"} = ask(method, params)
+      end
+    end
+  end
 end
