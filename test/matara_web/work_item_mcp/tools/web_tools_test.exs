@@ -15,6 +15,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.WebToolsTest do
 
   @result %{"title" => "Ducks", "url" => "https://ducks.example", "snippet" => "Quack."}
   @url "https://ducks.example"
+  @none_available "No web provider is available now. Let your customer know if you cannot complete your Work Item without it."
 
   setup do
     Extensions.subscribe_to_faults()
@@ -78,29 +79,31 @@ defmodule MataraWeb.WorkItemMcp.Tools.WebToolsTest do
     end)
   end
 
-  test "are offered when a provider can serve them, and name it", ctx do
-    assert Task.await(start_listing(ctx)) == %{}
+  test "are always offered, and name the providers available now", ctx do
+    assert %{"web_search" => search, "web_fetch" => fetch} = Task.await(start_listing(ctx))
+    assert search =~ "No provider is available now."
+    assert fetch =~ "No provider is available now."
 
     socket = connect_extension("com.example.web")
-
-    listing = start_listing(ctx)
-    list(socket, [])
-    assert Task.await(listing) == %{}
-
     listing = start_listing(ctx)
     list(socket, [provider("perplexity", [:search]), provider("grok", [:search])])
-    assert %{"web_search" => description} = offered = Task.await(listing)
-    assert description =~ "Providers available now: grok, perplexity."
-    refute is_map_key(offered, "web_fetch")
 
-    listing = start_listing(ctx)
-    list(socket, [provider("reader", [:fetch])])
-    assert %{"web_fetch" => description} = offered = Task.await(listing)
-    assert description =~ "Providers available now: reader."
-    refute is_map_key(offered, "web_search")
+    assert %{"web_search" => search, "web_fetch" => fetch} = Task.await(listing)
+    assert search =~ "Providers available now: grok, perplexity."
+    assert fetch =~ "No provider is available now."
   end
 
-  test "an Extension that cannot list its providers takes no tool from the others", ctx do
+  test "say that no provider is available, without any Extension too", ctx do
+    for {tool, args} <- [
+          {WebSearch, %{"query" => "ducks"}},
+          {WebFetch, %{"url" => @url}},
+          {WebFetch, %{"url" => @url, "provider" => "grok"}}
+        ] do
+      assert {:error, %{"message" => @none_available}} = call_tool(tool, ctx.supplier, args)
+    end
+  end
+
+  test "an Extension that cannot list its providers hides none of the others'", ctx do
     broken = connect_extension("com.example.broken")
     working = connect_extension("com.example.working")
 
@@ -109,7 +112,8 @@ defmodule MataraWeb.WorkItemMcp.Tools.WebToolsTest do
         listing = start_listing(ctx)
         answer(broken, "webProvider/list", error("Out of order."))
         list(working, [provider("grok", [:search])])
-        assert %{"web_search" => _description} = Task.await(listing)
+        assert %{"web_search" => description} = Task.await(listing)
+        assert description =~ "Providers available now: grok."
       end)
 
     assert log =~ "com.example.broken: Out of order."
@@ -190,13 +194,14 @@ defmodule MataraWeb.WorkItemMcp.Tools.WebToolsTest do
 
   test "say when no provider can do it or has that name", ctx do
     socket = connect_extension("com.example.web")
+    search_only = provider("grok", [:search])
 
-    for {args, message} <- [
-          {%{"url" => @url}, "No web provider is available now"},
-          {%{"url" => @url, "provider" => "grok"}, "No web provider for this is named grok"}
+    for {providers, message} <- [
+          {[search_only], @none_available},
+          {[search_only, provider("reader", [:fetch])], "No web provider for this is named grok"}
         ] do
-      call = start_call(ctx, WebFetch, args)
-      list(socket, [provider("grok", [:search])])
+      call = start_call(ctx, WebFetch, %{"url" => @url, "provider" => "grok"})
+      list(socket, providers)
       assert {:error, %{"message" => ^message}} = Task.await(call)
     end
   end

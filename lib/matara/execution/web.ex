@@ -10,6 +10,7 @@ defmodule Matara.Execution.Web do
 
   @list_timeout_ms to_timeout(second: 10)
   @timeout_ms to_timeout(minute: 2)
+  @none_available "No web provider is available now. Let your customer know if you cannot complete your Work Item without it."
 
   def provider_names do
     providers = list_providers()
@@ -90,13 +91,15 @@ defmodule Matara.Execution.Web do
     end
   end
 
-  defp choose(capability, name) do
-    providers = able_to(list_providers(), capability)
+  defp choose(capability, name), do: list_providers() |> able_to(capability) |> named(name)
 
-    case {name, Enum.filter(providers, &(name in [nil, &1.name]))} do
-      {nil, []} -> {:error, {:rule, "No web provider is available now"}}
-      {name, []} -> {:error, {:rule, "No web provider for this is named #{name}"}}
-      {_name, chosen} -> {:ok, chosen}
+  defp named([], _name), do: {:error, {:rule, @none_available}}
+  defp named(providers, nil), do: {:ok, providers}
+
+  defp named(providers, name) do
+    case Enum.filter(providers, &(&1.name == name)) do
+      [] -> {:error, {:rule, "No web provider for this is named #{name}"}}
+      chosen -> {:ok, chosen}
     end
   end
 

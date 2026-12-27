@@ -44,27 +44,26 @@ defmodule MataraWeb.WorkItemMcp.Server do
   def server_tools(tools, frame) do
     tools
     |> offer_media_tools(Extensions.media_model_extensions())
-    |> offer_web_tools(frame.assigns)
+    |> describe_web_tools(frame.assigns)
   end
 
   defp offer_media_tools(tools, []), do: Enum.reject(tools, &(&1.handler in @media_tools))
   defp offer_media_tools(tools, _extensions), do: tools
 
-  defp offer_web_tools(tools, %{web_provider_names: names}) do
-    Enum.flat_map(tools, fn tool ->
+  defp describe_web_tools(tools, %{web_provider_names: names}) do
+    Enum.map(tools, fn tool ->
       case Map.fetch(@web_tools, tool.handler) do
-        {:ok, capability} -> name_providers(tool, names[capability])
-        :error -> [tool]
+        {:ok, capability} ->
+          %{tool | description: "#{tool.description} #{available(names[capability])}"}
+
+        :error ->
+          tool
       end
     end)
   end
 
-  defp offer_web_tools(tools, _calling), do: tools
+  defp describe_web_tools(tools, _calling), do: tools
 
-  defp name_providers(_tool, []), do: []
-
-  defp name_providers(tool, names) do
-    providers = Enum.join(names, ", ")
-    [%{tool | description: "#{tool.description} Providers available now: #{providers}."}]
-  end
+  defp available([]), do: "No provider is available now."
+  defp available(names), do: "Providers available now: #{Enum.join(names, ", ")}."
 end
