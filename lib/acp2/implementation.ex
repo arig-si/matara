@@ -4,17 +4,15 @@ defmodule ACP2.Implementation do
 
   import Ecto.Changeset
 
-  alias ACP2.Wire
-
   @primary_key false
   embedded_schema do
     field :name, :string
     field :version, :string
   end
 
-  def changeset(implementation, wire) do
+  def changeset(implementation, attrs) do
     implementation
-    |> Wire.cast(wire, [:name, :version])
+    |> cast(attrs, [:name, :version])
     |> validate_required([:name, :version])
   end
 end

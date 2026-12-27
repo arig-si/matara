@@ -2,9 +2,11 @@ defmodule ACP2.SessionCapabilities do
   @moduledoc false
   use Ecto.Schema
 
+  import ACP2.LenientEmbed
+  import Ecto.Changeset
+
   alias ACP2.McpCapabilities
   alias ACP2.SupportMarker
-  alias ACP2.Wire
 
   @primary_key false
   embedded_schema do
@@ -12,9 +14,9 @@ defmodule ACP2.SessionCapabilities do
     embeds_one :mcp, McpCapabilities
   end
 
-  def changeset(capabilities, wire) do
+  def changeset(capabilities, attrs) do
     capabilities
-    |> Wire.cast(wire, [:system_prompt])
-    |> Wire.cast_readable_embed(:mcp)
+    |> cast(attrs, [:system_prompt])
+    |> cast_valid_embed(:mcp)
   end
 end

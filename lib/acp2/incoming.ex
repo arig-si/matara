@@ -1,6 +1,7 @@
 defmodule ACP2.Incoming do
   @moduledoc false
   import ACP2.Client, only: [take: 3]
+  import Ecto.Changeset, only: [apply_action: 2]
 
   alias ACP2.ConfigOptionUpdate
   alias ACP2.InitializeResponse
@@ -13,7 +14,6 @@ defmodule ACP2.Incoming do
   alias ACP2.SetConfigOptionResponse
   alias ACP2.StateUpdate
   alias ACP2.UsageUpdate
-  alias ACP2.Wire
   alias JSONRPC.Error
   alias JSONRPC.Notification
   alias JSONRPC.Request
@@ -50,7 +50,7 @@ defmodule ACP2.Incoming do
   end
 
   def handle(client, %Request{id: id, method: "mcp/message", params: params}) do
-    with {:ok, request} <- Wire.parse(%McpRequest{id: id}, params),
+    with {:ok, request} <- parse(%McpRequest{id: id}, params),
          :ok <- check_server(client, request),
          :ok <- check_new(client, request) do
       client = %{client | mcp_requests: [request | client.mcp_requests]}
@@ -66,7 +66,7 @@ defmodule ACP2.Incoming do
   end
 
   def handle(client, %Request{id: id, method: "session/request_permission", params: params}) do
-    case Wire.parse(%PermissionRequest{id: id}, params) do
+    case parse(%PermissionRequest{id: id}, params) do
       {:ok, request} ->
         client = %{client | permission_requests: [request | client.permission_requests]}
         {client, [], [{:permission_requested, id, request}]}
@@ -82,10 +82,10 @@ defmodule ACP2.Incoming do
         method: "session/update",
         params: params
       }) do
-    with {:ok, %{session_id: ^session_id, update: %{"sessionUpdate" => kind} = wire}} <-
-           Wire.parse(%SessionNotification{}, params),
+    with {:ok, %{session_id: ^session_id, update: %{"session_update" => kind} = attrs}} <-
+           parse(%SessionNotification{}, params),
          {:ok, update} <- Map.fetch(@updates, kind),
-         {:ok, update} <- Wire.parse(update, wire) do
+         {:ok, update} <- parse(update, attrs) do
       updated(client, update)
     else
       _other_session_or_unused -> {client, [], []}
@@ -93,6 +93,11 @@ defmodule ACP2.Incoming do
   end
 
   def handle(client, %Notification{}), do: {client, [], []}
+
+  defp parse(%schema{} = struct, %{} = attrs),
+    do: struct |> schema.changeset(attrs) |> apply_action(:parse)
+
+  defp parse(_struct, _not_an_object), do: {:error, :malformed}
 
   defp check_server(client, request),
     do: if(request.server_id in client.mcp_server_ids, do: :ok, else: {:error, :unknown_server})
@@ -106,18 +111,16 @@ defmodule ACP2.Incoming do
        else: :ok
   end
 
-  defp answered(client, %{method: :initialize} = request, %{"protocolVersion" => version})
+  defp answered(client, %{method: :initialize} = request, %{"protocol_version" => version})
        when is_integer(version) and version != 2,
        do: failed(client, request, {:unsupported_version, version})
 
-  defp answered(client, request, %{} = result) do
-    case Wire.parse(@responses[request.method], result) do
+  defp answered(client, request, result) do
+    case parse(@responses[request.method], result) do
       {:ok, response} -> succeeded(client, request, response)
       {:error, _malformed} -> failed(client, request, :invalid_response)
     end
   end
-
-  defp answered(client, request, _result), do: failed(client, request, :invalid_response)
 
   defp succeeded(client, _request, %InitializeResponse{capabilities: capabilities}) do
     client = %{client | phase: :initialized, capabilities: capabilities}

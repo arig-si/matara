@@ -2,18 +2,22 @@ defmodule ACP2.SetConfigOptionResponse do
   @moduledoc false
   use Ecto.Schema
 
+  import ACP2.LenientEmbed
+  import Ecto.Changeset
+
   alias ACP2.ConfigOption
-  alias ACP2.Wire
 
   @primary_key false
   embedded_schema do
     embeds_many :config_options, ConfigOption
   end
 
-  def changeset(response, wire) do
+  def changeset(response, %{"config_options" => options} = attrs) when is_list(options) do
     response
-    |> Wire.cast(wire, [])
-    |> Wire.validate_list(:config_options)
-    |> Wire.cast_readable_embed(:config_options)
+    |> cast(attrs, [])
+    |> cast_valid_embed(:config_options)
   end
+
+  def changeset(response, _attrs),
+    do: response |> change() |> add_error(:config_options, "is invalid")
 end

@@ -4,17 +4,15 @@ defmodule ACP2.SessionNotification do
 
   import Ecto.Changeset
 
-  alias ACP2.Wire
-
   @primary_key false
   embedded_schema do
     field :session_id, :string
     field :update, :map
   end
 
-  def changeset(notification, wire) do
+  def changeset(notification, attrs) do
     notification
-    |> Wire.cast(wire, [:session_id, :update])
+    |> cast(attrs, [:session_id, :update])
     |> validate_required([:session_id, :update])
   end
 end

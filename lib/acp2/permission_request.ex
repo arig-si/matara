@@ -5,7 +5,6 @@ defmodule ACP2.PermissionRequest do
   import Ecto.Changeset
 
   alias ACP2.PermissionOption
-  alias ACP2.Wire
 
   @primary_key false
   embedded_schema do
@@ -15,9 +14,9 @@ defmodule ACP2.PermissionRequest do
     embeds_many :options, PermissionOption
   end
 
-  def changeset(request, wire) do
+  def changeset(request, attrs) do
     request
-    |> Wire.cast(wire, [:session_id, :title])
+    |> cast(attrs, [:session_id, :title])
     |> validate_required([:session_id, :title])
     |> cast_embed(:options, required: true)
   end

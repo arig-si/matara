@@ -2,10 +2,10 @@ defmodule ACP2.NewSessionResponse do
   @moduledoc false
   use Ecto.Schema
 
+  import ACP2.LenientEmbed
   import Ecto.Changeset
 
   alias ACP2.ConfigOption
-  alias ACP2.Wire
 
   @primary_key false
   embedded_schema do
@@ -13,10 +13,10 @@ defmodule ACP2.NewSessionResponse do
     embeds_many :config_options, ConfigOption
   end
 
-  def changeset(response, wire) do
+  def changeset(response, attrs) do
     response
-    |> Wire.cast(wire, [:session_id])
+    |> cast(attrs, [:session_id])
     |> validate_required([:session_id])
-    |> Wire.cast_readable_embed(:config_options)
+    |> cast_valid_embed(:config_options)
   end
 end

@@ -2,11 +2,11 @@ defmodule ACP2.StateUpdate do
   @moduledoc false
   use Ecto.Schema
 
+  import ACP2.LenientEmbed
   import Ecto.Changeset
 
   alias ACP2.Error
   alias ACP2.OpenEnum
-  alias ACP2.Wire
 
   @primary_key false
   embedded_schema do
@@ -18,10 +18,10 @@ defmodule ACP2.StateUpdate do
     embeds_one :error, Error
   end
 
-  def changeset(update, wire) do
+  def changeset(update, attrs) do
     update
-    |> Wire.cast(wire, [:state, :stop_reason])
+    |> cast(attrs, [:state, :stop_reason])
     |> validate_required([:state])
-    |> Wire.cast_readable_embed(:error)
+    |> cast_valid_embed(:error)
   end
 end

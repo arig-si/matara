@@ -70,7 +70,7 @@ defmodule ACP2Test do
     "serverId" => @server,
     "requestId" => "mcp-request:a11f",
     "method" => "tools/call",
-    "params" => %{"name" => "echo", "arguments" => %{"message" => "hello"}}
+    "params" => %{"name" => "echo", "arguments" => %{"messageText" => "hello", "to" => nil}}
   }
 
   @permission %{
@@ -458,7 +458,10 @@ defmodule ACP2Test do
                server_id: @server,
                request_id: "mcp-request:a11f",
                method: "tools/call",
-               params: %{"name" => "echo", "arguments" => %{"message" => "hello"}}
+               params: %{
+                 "name" => "echo",
+                 "arguments" => %{"messageText" => "hello", "to" => nil}
+               }
              } = request
 
       result = %{"content" => [%{"type" => "text", "text" => "hello"}], "isError" => false}

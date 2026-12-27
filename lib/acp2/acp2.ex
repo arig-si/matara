@@ -5,6 +5,7 @@ defmodule ACP2 do
   alias ACP2.Client
   alias ACP2.ConfigOption
   alias ACP2.Error
+  alias ACP2.FieldNames
   alias ACP2.Implementation
   alias ACP2.Incoming
   alias ACP2.InitializeRequest
@@ -16,7 +17,6 @@ defmodule ACP2 do
   alias ACP2.ResumeSessionRequest
   alias ACP2.SetConfigOptionRequest
   alias ACP2.TextContent
-  alias ACP2.Wire
   alias JSONRPC.Result
 
   def initialize(%Implementation{} = info),
@@ -65,7 +65,7 @@ defmodule ACP2 do
   def answer_mcp(%Client{} = client, id, answer) do
     case take(client, :mcp_requests, id) do
       {:ok, _request, client} ->
-        {:ok, client, %Result{id: id, result: answer |> mcp_response() |> Wire.dump()}}
+        {:ok, client, %Result{id: id, result: answer |> mcp_response() |> FieldNames.to_acp()}}
 
       :error ->
         {:error, :unknown_request}
@@ -76,7 +76,7 @@ defmodule ACP2 do
     case take(client, :permission_requests, id) do
       {:ok, _request, client} ->
         response = %PermissionResponse{outcome: permission_outcome(answer)}
-        {:ok, client, %Result{id: id, result: Wire.dump(response)}}
+        {:ok, client, %Result{id: id, result: FieldNames.to_acp(response)}}
 
       :error ->
         {:error, :unknown_request}
@@ -86,7 +86,7 @@ defmodule ACP2 do
   def receive_message(%Client{} = client, text) do
     with {:ok, decoded} <- JSONRPC.decode(text),
          {:ok, message} <- JSONRPC.parse(decoded) do
-      Incoming.handle(client, message)
+      Incoming.handle(client, FieldNames.from_acp(message))
     else
       {:error, %JSONRPC.Error{} = error} -> {client, [error], []}
       {:error, :invalid_response} -> {client, [], []}

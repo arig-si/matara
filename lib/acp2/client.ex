@@ -2,8 +2,8 @@ defmodule ACP2.Client do
   @moduledoc false
   use Ecto.Schema
 
+  alias ACP2.FieldNames
   alias ACP2.PendingRequest
-  alias ACP2.Wire
   alias JSONRPC.Request
 
   @methods %{
@@ -45,7 +45,7 @@ defmodule ACP2.Client do
         pending_requests: [pending | client.pending_requests]
     }
 
-    {client, %Request{id: id, method: @methods[method], params: Wire.dump(params)}}
+    {client, %Request{id: id, method: @methods[method], params: FieldNames.to_acp(params)}}
   end
 
   def take(%__MODULE__{} = client, list, id) do

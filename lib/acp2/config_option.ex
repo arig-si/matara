@@ -6,7 +6,6 @@ defmodule ACP2.ConfigOption do
 
   alias ACP2.OpenEnum
   alias ACP2.SelectOption
-  alias ACP2.Wire
 
   @primary_key false
   embedded_schema do
@@ -17,9 +16,9 @@ defmodule ACP2.ConfigOption do
     embeds_many :options, SelectOption
   end
 
-  def changeset(option, wire) do
+  def changeset(option, attrs) do
     option
-    |> Wire.cast(ungroup(wire), [:config_id, :name, :type, :current_value])
+    |> cast(ungroup(attrs), [:config_id, :name, :type, :current_value])
     |> validate_required([:config_id, :name, :type, :current_value])
     |> cast_type()
   end
@@ -27,14 +26,14 @@ defmodule ACP2.ConfigOption do
   def values(%__MODULE__{type: :boolean}), do: [true, false]
   def values(%__MODULE__{options: options}), do: Enum.map(options, & &1.value)
 
-  defp ungroup(%{"type" => "select", "options" => [%{"groupId" => _} | _] = groups} = wire),
+  defp ungroup(%{"type" => "select", "options" => [%{"group_id" => _} | _] = groups} = attrs),
     do: %{
-      wire
+      attrs
       | "options" =>
           for(%{"options" => [_ | _] = options} <- groups, option <- options, do: option)
     }
 
-  defp ungroup(wire), do: wire
+  defp ungroup(attrs), do: attrs
 
   defp cast_type(changeset) do
     case {get_field(changeset, :type), get_field(changeset, :current_value)} do

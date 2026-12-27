@@ -4,8 +4,6 @@ defmodule ACP2.Error do
 
   import Ecto.Changeset
 
-  alias ACP2.Wire
-
   @primary_key false
   embedded_schema do
     field :code, :integer
@@ -13,9 +11,9 @@ defmodule ACP2.Error do
     field :data, ACP2.JsonValue
   end
 
-  def changeset(error, wire) do
+  def changeset(error, attrs) do
     error
-    |> Wire.cast(wire, [:code, :message, :data])
+    |> cast(attrs, [:code, :message, :data])
     |> validate_required([:code, :message])
   end
 end

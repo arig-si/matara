@@ -4,16 +4,14 @@ defmodule ACP2.PromptResponse do
 
   import Ecto.Changeset
 
-  alias ACP2.Wire
-
   @primary_key false
   embedded_schema do
     field :message_id, :string
   end
 
-  def changeset(response, wire) do
+  def changeset(response, attrs) do
     response
-    |> Wire.cast(wire, [:message_id])
+    |> cast(attrs, [:message_id])
     |> validate_required([:message_id])
   end
 end

@@ -2,17 +2,19 @@ defmodule ACP2.UsageUpdate do
   @moduledoc false
   use Ecto.Schema
 
+  import ACP2.LenientEmbed
+  import Ecto.Changeset
+
   alias ACP2.Cost
-  alias ACP2.Wire
 
   @primary_key false
   embedded_schema do
     embeds_one :cost, Cost
   end
 
-  def changeset(update, wire) do
+  def changeset(update, attrs) do
     update
-    |> Wire.cast(wire, [])
-    |> Wire.cast_readable_embed(:cost)
+    |> cast(attrs, [])
+    |> cast_valid_embed(:cost)
   end
 end

@@ -2,12 +2,12 @@ defmodule ACP2.McpCapabilities do
   @moduledoc false
   use Ecto.Schema
 
-  alias ACP2.Wire
+  import Ecto.Changeset
 
   @primary_key false
   embedded_schema do
     field :acp, ACP2.SupportMarker
   end
 
-  def changeset(capabilities, wire), do: Wire.cast(capabilities, wire, [:acp])
+  def changeset(capabilities, attrs), do: cast(capabilities, attrs, [:acp])
 end

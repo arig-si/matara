@@ -4,8 +4,6 @@ defmodule ACP2.McpRequest do
 
   import Ecto.Changeset
 
-  alias ACP2.Wire
-
   @primary_key false
   embedded_schema do
     field :id, ACP2.JsonValue
@@ -16,9 +14,9 @@ defmodule ACP2.McpRequest do
     field :session_id, :string
   end
 
-  def changeset(request, wire) do
+  def changeset(request, attrs) do
     request
-    |> Wire.cast(wire, [:server_id, :request_id, :method, :params, :session_id])
+    |> cast(attrs, [:server_id, :request_id, :method, :params, :session_id])
     |> validate_required([:server_id, :request_id, :method])
   end
 end
