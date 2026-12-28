@@ -99,7 +99,7 @@ defmodule Matara.Execution.AcpLinksTest do
     link = AcpLinks.insert(ctx.wb, ctx.item)
     link = AcpLinks.save(%{link | sent: 1}, [{1, "a"}])
 
-    reset = AcpLinks.reset(ctx.wb, %{link | sent: 0, client: nil})
+    reset = AcpLinks.reset(link, [])
 
     assert %{lock_version: 3, sent: 0} = reset
     assert [] = RetransmissionBuffer.list(ctx.wb, 0)

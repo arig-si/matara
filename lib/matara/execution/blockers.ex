@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Blockers do
-  @moduledoc "The reason and text of each Blocker an LLM Worker raises, as `{:blocker, reason, detail}`."
+  @moduledoc "The reason and text of each Blocker Execution raises, as `{:blocker, reason, detail}`."
 
   def workbench_failed(message),
     do: blocker("workbench_failed", message || "The Workbench failed.")
@@ -33,16 +33,10 @@ defmodule Matara.Execution.Blockers do
       )
 
   def no_inference(why),
-    do: blocker("agent_start_failed", "The Extension gave the agent no model: #{why}")
+    do: blocker("harness_start_failed", "The Extension gave the Harness no model: #{why}")
 
-  def agent_exited(code),
-    do: blocker("agent_exited", "The agent exited#{if code, do: " with code #{code}"}.")
-
-  def message_too_large,
-    do: blocker("agent_failed", "A message to the agent was too large to send.")
-
-  def gave_up(turns, cause),
-    do: blocker("gave_up", "The agent failed #{turns} Turns in a row: #{inspect(cause)}")
+  def harness_exited(code),
+    do: blocker("harness_exited", "The Harness exited#{if code, do: " with code #{code}"}.")
 
   def from_failure(:mcp_unsupported),
     do:
@@ -56,17 +50,17 @@ defmodule Matara.Execution.Blockers do
   def from_failure(:too_many_stops),
     do:
       blocker(
-        "agent_restarted_too_often",
-        "The agent had to be stopped and started again three times within ten minutes."
+        "harness_restarted_too_often",
+        "The Harness had to be stopped and started again three times within ten minutes."
       )
 
-  def from_failure({:agent_exited, code}), do: agent_exited(code)
+  def from_failure({:harness_exited, code}), do: harness_exited(code)
 
-  def from_failure({:agent_start_failed, reason}),
-    do: blocker("agent_start_failed", "The agent could not be started: #{inspect(reason)}")
+  def from_failure({:harness_start_failed, reason}),
+    do: blocker("harness_start_failed", "The Harness could not be started: #{inspect(reason)}")
 
   def from_failure(reason),
-    do: blocker("agent_failed", "The agent session failed: #{inspect(reason)}")
+    do: blocker("harness_failed", "The session failed: #{inspect(reason)}")
 
   defp blocker(reason, detail), do: {:blocker, reason, detail}
 end

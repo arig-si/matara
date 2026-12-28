@@ -5,14 +5,15 @@ defmodule Matara.Execution.AcpTest do
   alias Matara.Execution.Acp.Step
   alias Matara.Execution.AcpLink
 
-  @context %{settings: %{"model" => "m"}, system: "You are the worker."}
+  @context %{settings: %{"model" => "m"}, instructions: "You are the worker."}
   @capabilities %{"session" => %{"mcp" => %{"acp" => %{}}}}
 
   defp link(changes \\ []) do
     struct(
       %AcpLink{
         workbench_id: TypeID.new("wb"),
-        work_item_id: TypeID.new("wi")
+        work_item_id: TypeID.new("wi"),
+        harness_id: TypeID.new("hrn")
       },
       changes
     )
@@ -74,7 +75,7 @@ defmodule Matara.Execution.AcpTest do
   defp configured_link, do: opened(link(), [option("model", "m")]).link
 
   defp prompted_link do
-    assert {:ok, %Step{link: link}} = Acp.prompt(configured_link(), "go", false)
+    assert {:ok, %Step{link: link}} = Acp.prompt(configured_link(), "go", "Be brief.")
     feed(link, state("running")).link
   end
 
@@ -123,7 +124,7 @@ defmodule Matara.Execution.AcpTest do
       step = answer(step, %{"configOptions" => [option("model", "m")]})
 
       assert %{ready: true, system_in_prompt: true} = step.link
-      assert [:ready] = step.effects
+      assert [{:ready, :new}] = step.effects
     end
 
     test "gives the system prompt to an agent that takes one" do
@@ -157,7 +158,7 @@ defmodule Matara.Execution.AcpTest do
 
       options = [option("effort", "m"), option("model", "m")]
       step = answer(step, %{"configOptions" => options}, context)
-      assert [:ready] = step.effects
+      assert [{:ready, :new}] = step.effects
     end
 
     test "skips a setting the agent already has" do
@@ -210,13 +211,16 @@ defmodule Matara.Execution.AcpTest do
     end
 
     test "resumes the stored session of a restarted agent" do
-      step = initialized(link(session_id: "s1", generation: 1, reported_nano: 5))
+      step =
+        initialized(
+          link(session_id: "s1", session_started: true, generation: 1, reported_nano: 5)
+        )
 
       assert [%{"method" => "session/resume", "params" => %{"sessionId" => "s1"}}] = sent(step)
       assert %{reported_nano: 5} = step.link
 
       step = answer(step, %{"configOptions" => [option("model", "m")]})
-      assert [:ready] = step.effects
+      assert [{:ready, :resumed}] = step.effects
     end
 
     test "starts a new session for a restarted agent that had none" do
@@ -237,38 +241,31 @@ defmodule Matara.Execution.AcpTest do
   describe "prompts" do
     test "sends a prompt when ready and idle, and not while one is in flight" do
       link = configured_link()
-      assert {:ok, %Step{link: busy, out: [{_seq, line}]}} = Acp.prompt(link, "go", false)
+      assert {:ok, %Step{link: busy, out: [{_seq, line}]}} = Acp.prompt(link, "go", "Be brief.")
       assert %{"method" => "session/prompt"} = JSON.decode!(line)
       assert %{prompting: true, turns: 1} = busy
-      assert {:error, :busy} = Acp.prompt(busy, "again", false)
+      assert {:error, :busy} = Acp.prompt(busy, "again", "Be brief.")
     end
 
     test "sends none before the agent is configured, or while it works by itself" do
-      assert {:error, :busy} = Acp.prompt(initialized(link()).link, "go", false)
+      assert {:error, :busy} = Acp.prompt(initialized(link()).link, "go", "Be brief.")
 
       link = feed(configured_link(), state("running")).link
-      assert {:error, :busy} = Acp.prompt(link, "go", false)
+      assert {:error, :busy} = Acp.prompt(link, "go", "Be brief.")
     end
 
-    test "accepts the opening prompt once" do
-      link = configured_link()
-      assert %{turns: 0} = link
-      assert {:ok, %Step{link: introduced}} = Acp.prompt(link, "hello", true)
-      assert %{turns: 1} = introduced
+    test "puts the instructions before the first prompt of an agent that takes no system prompt" do
+      {:ok, %Step{link: link} = first} = Acp.prompt(configured_link(), "go", "Be brief.")
+      assert [%{"params" => %{"prompt" => [%{"text" => "Be brief.\n\ngo"}]}}] = sent(first)
 
-      assert {:error, :opening_sent} =
-               Acp.prompt(%{introduced | prompting: false}, "hello", true)
-    end
-
-    test "refuses a prompt that does not fit on the wire and numbers nothing" do
-      link = configured_link()
-      assert {:error, :too_large} = Acp.prompt(link, String.duplicate("x", 8_000_000), false)
+      {:ok, second} = Acp.prompt(%{link | prompting: false}, "again", "Be brief.")
+      assert [%{"params" => %{"prompt" => [%{"text" => "again"}]}}] = sent(second)
     end
   end
 
   describe "the end of a Turn" do
     test "is when the agent is idle, not when the prompt is answered" do
-      {:ok, %Step{link: link} = prompt} = Acp.prompt(configured_link(), "go", false)
+      {:ok, %Step{link: link} = prompt} = Acp.prompt(configured_link(), "go", "Be brief.")
 
       step = answer(%{prompt | link: link}, %{"messageId" => "message-1"})
       assert [] = step.effects
@@ -278,34 +275,34 @@ defmodule Matara.Execution.AcpTest do
       assert [] = step.effects
 
       step = feed(step.link, state("idle", %{"stopReason" => "end_turn"}))
-      assert [{:turn_ended, :ok}] = step.effects
+      assert [{:idle, :ok, nil}] = step.effects
       assert %{prompting: false} = step.link
     end
 
     test "tells how the Turn ended" do
       link = prompted_link()
 
-      assert [{:turn_ended, {:failed, {:incomplete, :refusal}}}] =
+      assert [{:idle, {:failed, {:incomplete, :refusal}}, nil}] =
                feed(link, state("idle", %{"stopReason" => "refusal"})).effects
 
       failed = %{"stopReason" => "error", "error" => %{"code" => -32_000, "message" => "boom"}}
 
-      assert [{:turn_ended, {:failed, {:rpc, -32_000, "boom"}}}] =
+      assert [{:idle, {:failed, {:rpc, -32_000, "boom"}}, nil}] =
                feed(link, state("idle", failed)).effects
     end
 
     test "is at once when the agent refuses the prompt" do
-      {:ok, %Step{} = prompt} = Acp.prompt(configured_link(), "go", false)
+      {:ok, %Step{} = prompt} = Acp.prompt(configured_link(), "go", "Be brief.")
       assert [%{"id" => id}] = sent(prompt)
 
       step = feed(prompt.link, error(id, -32_000, "boom"))
-      assert [{:turn_ended, {:failed, {:rpc, -32_000, "boom"}}}] = step.effects
+      assert [{:idle, {:failed, {:rpc, -32_000, "boom"}}, nil}] = step.effects
       assert %{prompting: false} = step.link
     end
 
     test "of an agent that works without a prompt is told apart" do
       step = feed(configured_link(), state("running"))
-      assert [:unprompted_started] = step.effects
+      assert [:running] = step.effects
 
       step = feed(step.link, state("requires_action"))
       assert [] = step.effects
@@ -313,7 +310,7 @@ defmodule Matara.Execution.AcpTest do
       assert [] = step.effects
 
       step = feed(step.link, state("idle", %{"stopReason" => "end_turn"}))
-      assert [:unprompted_ended] = step.effects
+      assert [{:idle, :ok, nil}] = step.effects
     end
   end
 
@@ -423,6 +420,84 @@ defmodule Matara.Execution.AcpTest do
         })
 
       assert [{:cost, %{amount: 1.5, currency: "USD"}}] = feed(configured_link(), note).effects
+    end
+  end
+
+  describe "what the agent writes" do
+    defp chunk(message_id, text) do
+      update(%{
+        sessionUpdate: "agent_message_chunk",
+        messageId: message_id,
+        content: %{type: "text", text: text}
+      })
+    end
+
+    defp message(message_id, text) do
+      update(%{
+        sessionUpdate: "agent_message",
+        messageId: message_id,
+        content: [%{type: "text", text: text}]
+      })
+    end
+
+    defp tool_call(id, status),
+      do: update(%{sessionUpdate: "tool_call_update", toolCallId: id, status: status})
+
+    defp effects(messages) do
+      {effects, _link} =
+        Enum.flat_map_reduce(messages, prompted_link(), fn message, link ->
+          step = feed(link, message)
+          {step.effects, step.link}
+        end)
+
+      effects
+    end
+
+    test "before a tool call is told when the call starts, and the rest when it stops" do
+      assert [{:text, "Let me look."}, {:idle, :ok, "All done."}] =
+               effects([
+                 chunk("m1", "Let me "),
+                 chunk("m1", "look."),
+                 tool_call("t1", "pending"),
+                 chunk("m2", "All"),
+                 tool_call("t1", "completed"),
+                 chunk("m2", " done."),
+                 state("idle", %{"stopReason" => "end_turn"})
+               ])
+    end
+
+    test "is replaced by a whole message with the same id" do
+      assert [{:idle, :ok, "Better.\n\nMore."}] =
+               effects([
+                 chunk("m1", "Drft"),
+                 message("m1", "Better."),
+                 message("m2", "More."),
+                 state("idle", %{"stopReason" => "end_turn"})
+               ])
+    end
+
+    test "loses its null characters, which cannot be stored" do
+      assert [{:idle, :ok, "Done.\n\nAll."}] =
+               effects([
+                 chunk("m1", "Do\0ne."),
+                 message("m2", "\0All."),
+                 state("idle", %{"stopReason" => "end_turn"})
+               ])
+    end
+
+    test "in thoughts or in anything but text is not told" do
+      image = %{type: "image", data: "aGk=", mimeType: "image/png"}
+
+      assert [{:idle, :ok, nil}] =
+               effects([
+                 update(%{
+                   sessionUpdate: "agent_thought_chunk",
+                   messageId: "m1",
+                   content: %{type: "text", text: "Hm"}
+                 }),
+                 update(%{sessionUpdate: "agent_message_chunk", messageId: "m2", content: image}),
+                 state("idle", %{"stopReason" => "end_turn"})
+               ])
     end
   end
 

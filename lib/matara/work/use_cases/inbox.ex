@@ -8,8 +8,6 @@ defmodule Matara.Work.UseCases.Inbox do
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.InboxMessages
-  alias Matara.Work.Projections
   alias Matara.Work.Queries
   alias Matara.Work.Views
 
@@ -21,7 +19,9 @@ defmodule Matara.Work.UseCases.Inbox do
 
       entries = Repo.all(from entry in unread, order_by: entry.position, limit: @batch)
       pending = Repo.aggregate(unread, :count) - length(entries)
-      {:ok, %{entries: render_messages(entries), pending: pending}}
+      entries = preload(entries)
+
+      {:ok, %{entries: entries, actor_names: actor_names(entries), pending: pending}}
     end
   end
 
@@ -61,37 +61,18 @@ defmodule Matara.Work.UseCases.Inbox do
   end
 
   def read_inbox(scope, work_item_id) do
-    with {:ok, %{entries: entries, pending: pending}} <- list_unread_entries(scope, work_item_id),
+    with {:ok, %{entries: entries} = unread} <- list_unread_entries(scope, work_item_id),
          {:ok, _read_up_to} <- mark_read(scope, work_item_id, List.last(entries)),
-         do: {:ok, %{entries: entries, pending: pending, text: InboxMessages.combine(entries)}}
+         do: {:ok, unread}
   end
 
-  def subscribe_inbox(scope, work_item_id) do
-    with {:ok, id} <- authorize_inbox(scope, work_item_id),
-         do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.Inbox.topic(id))
+  defp preload(entries) do
+    for entry <- Repo.preload(entries, Views.WorkItemInboxEntry.__schema__(:associations)),
+        do: %{entry | actor: Views.WorkItemInboxEntry.actor(entry)}
   end
 
-  def unsubscribe_inbox(work_item_id),
-    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Projections.Inbox.topic(work_item_id))
-
-  def subscribe_work_item_ended(work_item_id),
-    do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
-
-  def unsubscribe_work_item_ended(work_item_id),
-    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
-
-  defp render_messages(entries) do
-    entries =
-      for entry <- Repo.preload(entries, Views.WorkItemInboxEntry.__schema__(:associations)),
-          do: Map.put(entry, :actor, Views.WorkItemInboxEntry.actor(entry))
-
-    names = actor_names(Enum.map(entries, & &1.actor))
-
-    for entry <- entries,
-        do: %{position: entry.position, text: InboxMessages.message(entry, names)}
-  end
-
-  defp actor_names(actors) do
+  defp actor_names(entries) do
+    actors = Enum.map(entries, & &1.actor)
     stations = Revisions.station_names(for {:station, id} <- actors, uniq: true, do: id)
     users = Accounts.user_emails(for {:user, id} <- actors, uniq: true, do: id)
 

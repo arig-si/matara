@@ -1,4 +1,4 @@
-defmodule Matara.Execution.AgentTest do
+defmodule Matara.Execution.HarnessTest do
   use Matara.DataCase, async: true
 
   import Matara.ExecutionFixtures
@@ -9,9 +9,8 @@ defmodule Matara.Execution.AgentTest do
   alias Matara.EventStore
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.LlmWorker
   alias Matara.Execution.RetransmissionBuffer
-  alias Matara.Execution.WorkerScope
+  alias Matara.Execution.WorkbenchServer
   alias Matara.ExecutionEvents
   alias Matara.Work
   alias Matara.Work.Projections
@@ -97,18 +96,18 @@ defmodule Matara.Execution.AgentTest do
     Execution.ensure_work_item(id, ctx.options)
     make_ready(provider)
     assert_receive {:prompt, _}
-    ExecutionEvents.await_turn_end(id)
+    ExecutionEvents.await_idle(id)
 
-    worker = WorkerScope.scope(id)
+    worker = Scope.worker(id)
     {:ok, _, _} = WorkFixtures.commit_work_item(worker, id, %{"understanding" => "Do it."})
     {:ok, _, _} = WorkFixtures.return_work_item(worker, id, %{"result" => "Done."})
     WorkSubscribers.run(WorkSubscribers.all())
-    assert {:ok, %{turn: :idle}} = LlmWorker.status(ctx.options, id)
+    assert {:ok, %{prompting?: false}} = WorkbenchServer.status(ctx.options, id)
 
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, _, _} = Work.reject_work_item(member, id, %{"reason" => "Not yet."})
     :ok = EventStore.run_in_sandbox(Projections.Inbox.projection())
-    assert {:ok, _status} = LlmWorker.status(ctx.options, id)
+    assert {:ok, _status} = WorkbenchServer.status(ctx.options, id)
     :ok = EventStore.run_in_sandbox(Projections.WorkItems.projection())
 
     assert_receive {:prompt, [%{"text" => text}]}, 1_000
@@ -127,9 +126,9 @@ defmodule Matara.Execution.AgentTest do
     assert detail =~ "cannot work with Matara"
   end
 
-  test "an agent that exits raises a Blocker and its Workbench is destroyed", ctx do
+  test "a Harness that exits before it has a session raises a Blocker", ctx do
     id = work_item(ctx.provider)
-    {_agent, provider} = start_agent(ctx, [])
+    {_agent, provider} = start_agent(ctx, attach: fn _params -> :no_answer end)
     Execution.ensure_work_item(id, ctx.options)
     wb = make_ready(provider)
     assert_receive {:from_matara, "agent/attach", _}
@@ -142,7 +141,7 @@ defmodule Matara.Execution.AgentTest do
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 2_000
     assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
 
-    assert [%{reason: "agent_exited", detail: "The agent exited with code 3."}] =
+    assert [%{reason: "harness_exited", detail: "The Harness exited with code 3."}] =
              blockers(id)
   end
 

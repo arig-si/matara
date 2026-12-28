@@ -77,6 +77,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
       station_id: view.station_id,
       title: view.title,
       state: view.state,
+      worker_state: view.worker_state,
       attempt: view.attempt,
       request: body(view.request_text),
       commitment: body(view.commitment_text),

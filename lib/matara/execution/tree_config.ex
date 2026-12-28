@@ -15,9 +15,6 @@ defmodule Matara.Execution.TreeConfig do
       :attach,
       :stop_agent,
       :destroy,
-      :turn_retry,
-      :poll,
-      :fast_poll,
       :resync,
       :ack,
       :backoff

@@ -1,14 +1,14 @@
 # Known problems
 
-Problems in Execution that were left open on purpose. Read this before you review or work on this code, so you don't report one again or "fix" one without knowing why it was left. An entry is removed when its problem is closed.
+Problems in Execution and LLM Workers that were left open on purpose. Read this before you review or work on this code, so you don't report one again or "fix" one without knowing why it was left. An entry is removed when its problem is closed.
 
 ## A tool call can run twice
 
 Matara records a tool call when the agent asks for it and drops the record when it answers. If Matara performed a call and went down before recording its answer, the call is replayed, or a resumed agent decides to call it again. Work refuses most repeats by its own rules, but the tools that create or change something without a rule against a repeat can do it twice: `create_work_item` creates a second child, `ask` sends a second *Ask*, and `add_budget` moves the budget again. A replayed `inbox` returns nothing, because the first call marked its entries read, so the agent never sees them. The user left this open on 2026-12-21; closing it needs a record of what each call did, or tools that are safe to repeat.
 
-## A Turn in flight is lost when Matara cannot rejoin the agent
+## A Turn in flight is lost when Matara cannot rejoin the Harness
 
-When Matara cannot rejoin a running agent, it stops the agent and resumes its session. The *Turn* in flight is lost.
+When Matara cannot rejoin a running *Harness*, it stops it, starts it again and resumes its session. The *Turn* in flight is interrupted, and the *LLM Worker* is told so.
 
 ## Stopping an agent mid-Turn and resuming is tried only with Claude Code
 
@@ -30,9 +30,17 @@ For the Ducktory *Harness*, the Workbench Provider's configuration holds the API
 
 It never gives up by itself, which was decided. Execution can say why it waits, but nothing shows that in the UI or the API yet. Closing it means exposing the reason.
 
-## An agent that ends its Turn early is not prompted again
+## An LLM Worker that ends its Turn early is not prompted again
 
-When an agent ends a *Turn* while its *Work Item* still needs work and nothing new is in its inbox, Matara waits for something to arrive and never prompts it again. Nothing in Execution decides that such a *Work Item* needs a nudge. Closing it takes a decision on when to prompt an agent that has stopped on its own.
+When an *LLM Worker* ends a *Turn* while its *Work Item* still needs work and nothing new is in its inbox, Matara waits for something to arrive and never prompts it again. Its *Closing Message* is kept and shown to nobody. Closing it takes a decision on when to prompt an *LLM Worker* that has stopped on its own.
+
+## An event a listener cannot handle is skipped after ten tries
+
+LLM Workers hears events one at a time, so an event that keeps failing would hold up every *LLM Worker*. After ten tries it is set aside and the ones behind it go on. The *LLM Worker* it was about can stay where it was until something else happens in its *Work Order*.
+
+## The token of a gone Worker still works
+
+Every *Worker* of a *Work Item* acts as the same principal, `worker:<work item id>`, so Work cannot tell a call of a *Worker* that is gone from a call of the next one. Execution keeps them apart by stopping the *Harness* before it assigns again. Closing it takes a principal for each assignment.
 
 ## The Dispatcher retries and resyncs on a timer
 
@@ -56,7 +64,7 @@ The old run path had a `remote-acp` *Harness*: the runner dialed an agent over a
 
 ## Not carried over from the old run path
 
-The *Transcript*, *Heartbeats*, *Approval Requests* and Skills. A *Work Item* run by Execution shows no *Transcript*.
+The *Transcript*, *Heartbeats*, *Approval Requests* and Skills. The *In-Turn Messages* and *Closing Messages* are kept, and shown nowhere.
 
 ## A Setup cut off by a restart or a lost connection starts over
 

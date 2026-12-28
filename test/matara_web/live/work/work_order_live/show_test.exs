@@ -329,7 +329,9 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       render_patch(view, ~p"/orders/#{ctx.order.id}?item=#{root_id}")
 
       assert %{
+               "worker" => "assigned",
                "happenings" => [
+                 %{"heading" => "A Worker was assigned", "sanitizedHtml" => nil},
                  %{
                    "heading" => "builder asked you",
                    "sanitizedHtml" => "<p>Which release?</p>" <> _,
@@ -408,6 +410,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
                    "at" => %{"datetime" => "2026-12-24T10:00:00" <> _},
                    "sanitizedHtml" => "<p>No offer carries isa=arm64</p>" <> _
                  },
+                 %{"heading" => "A Worker was assigned"},
                  %{"heading" => "builder asked you"}
                ]
              } = item(view)
@@ -429,7 +432,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
           DateTime.utc_now()
         )
 
-      assert %{"happenings" => [_, _, %{"heading" => heading}]} = item(view)
+      assert %{"happenings" => [_, _, _, %{"heading" => heading}]} = item(view)
       assert heading == "Waiting for a Workbench for under a minute"
       assert order(view)["items"]["now"] == nil
     end

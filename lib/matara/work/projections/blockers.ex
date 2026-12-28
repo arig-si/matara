@@ -10,6 +10,7 @@ defmodule Matara.Work.Projections.Blockers do
   alias Matara.Work.Events.BlockerRaised
   alias Matara.Work.Partition
   alias Matara.Work.Views.Blocker
+  alias Matara.Work.WorkItemChanges
 
   def projection do
     %Projection{
@@ -59,8 +60,10 @@ defmodule Matara.Work.Projections.Blockers do
 
   defp project(multi, _event), do: multi
 
-  defp after_commit(%{work_item_id: id}),
-    do: Phoenix.PubSub.broadcast(Matara.PubSub, topic(), {:work_item_blockers, id})
+  defp after_commit(%{work_item_id: id}) do
+    Phoenix.PubSub.broadcast(Matara.PubSub, topic(), {:work_item_blockers, id})
+    WorkItemChanges.publish(id)
+  end
 
   defp after_commit(_changes), do: :ok
 end

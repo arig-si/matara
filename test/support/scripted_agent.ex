@@ -10,6 +10,8 @@ defmodule MataraWeb.ScriptedAgent do
     :workbench_id,
     :seq,
     tool_calls: [],
+    says: [],
+    refuses_resume: false,
     capabilities: %{},
     cost: nil,
     between: nil,
@@ -43,6 +45,8 @@ defmodule MataraWeb.ScriptedAgent do
        test: test,
        seq: 0,
        tool_calls: Keyword.get(opts, :tool_calls, []),
+       says: Keyword.get(opts, :says, []),
+       refuses_resume: Keyword.get(opts, :refuses_resume, false),
        cost: opts[:cost],
        between: opts[:between],
        hold: Keyword.get(opts, :hold, false),
@@ -55,8 +59,7 @@ defmodule MataraWeb.ScriptedAgent do
   def handle_call({:attach, provider}, _from, state),
     do: {:reply, :ok, %{state | provider: provider}}
 
-  def handle_call(:reset, _from, state),
-    do: {:reply, :ok, %{state | seq: 0, received: 0, history: [], held: false}}
+  def handle_call(:reset, _from, state), do: {:reply, :ok, start_over(state)}
 
   def handle_call(:received, _from, state), do: {:reply, state.received, state}
 
@@ -124,6 +127,11 @@ defmodule MataraWeb.ScriptedAgent do
     {:noreply, state}
   end
 
+  def handle_info({:from_matara, "agent/start", _params} = event, state) do
+    send(state.test, event)
+    {:noreply, if(state.exited, do: start_over(state), else: state)}
+  end
+
   def handle_info({:from_matara, _method, _params} = event, state) do
     send(state.test, event)
     {:noreply, state}
@@ -133,6 +141,9 @@ defmodule MataraWeb.ScriptedAgent do
     send(state.test, other)
     {:noreply, state}
   end
+
+  defp start_over(state),
+    do: %{state | seq: 0, received: 0, history: [], held: false, exited: nil}
 
   defp handle_acp(%{"method" => "initialize", "id" => id}, state) do
     reply(state, id, %{
@@ -157,7 +168,10 @@ defmodule MataraWeb.ScriptedAgent do
 
   defp handle_acp(%{"method" => "session/resume", "id" => id} = message, state) do
     send(state.test, {:session_resume, message["params"]})
-    reply(state, id, %{configOptions: model_options()})
+
+    if state.refuses_resume,
+      do: send_client(state, %{jsonrpc: "2.0", id: id, error: %{code: -32_002, message: "gone"}}),
+      else: reply(state, id, %{configOptions: model_options()})
   end
 
   defp handle_acp(%{"method" => "session/prompt", "id" => id, "params" => params}, state) do
@@ -186,7 +200,19 @@ defmodule MataraWeb.ScriptedAgent do
 
   defp handle_acp(_message, state), do: state
 
-  defp next_tool_call(%{tool_calls: [{name, arguments} | rest]} = state) do
+  defp next_tool_call(%{says: [text | says]} = state) do
+    update = %{
+      sessionUpdate: "agent_message_chunk",
+      messageId: "said-#{state.seq}",
+      content: %{type: "text", text: text}
+    }
+
+    %{state | says: says} |> session_update(update) |> call_tool()
+  end
+
+  defp next_tool_call(state), do: call_tool(state)
+
+  defp call_tool(%{tool_calls: [{name, arguments} | rest]} = state) do
     id = "tool-#{length(rest)}"
 
     request = %{
@@ -204,7 +230,7 @@ defmodule MataraWeb.ScriptedAgent do
     send_client(%{state | tool_calls: rest}, request)
   end
 
-  defp next_tool_call(state), do: stop(state)
+  defp call_tool(state), do: stop(state)
 
   defp stop(state), do: state_update(state, %{state: "idle", stopReason: "end_turn"})
 

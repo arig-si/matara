@@ -7,8 +7,8 @@ defmodule Matara.Work.Views.WorkOrderHistoryEntry do
   alias Matara.Work.WorkItemState
 
   @kinds ~w(submitted created committed pushed_back amended returned accepted rejected
-            cancelled paused resumed budget_changed ask_asked ask_answered
-            ask_closed blocker_raised blocker_cleared repository_created)
+            cancelled paused resumed budget_changed worker_assigned worker_started
+            worker_gone ask_asked ask_answered ask_closed blocker_raised blocker_cleared repository_created)
 
   def kinds, do: @kinds
 

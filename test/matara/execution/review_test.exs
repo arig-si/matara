@@ -9,7 +9,8 @@ defmodule Matara.Execution.ReviewTest do
   alias Matara.Execution
   alias Matara.Execution.AcpLink
   alias Matara.Execution.AcpLinks
-  alias Matara.Execution.LlmWorker
+  alias Matara.Execution.Events.SessionIdle
+  alias Matara.Execution.WorkbenchServer
   alias Matara.Repo
   alias MataraWeb.ScriptedAgent
   alias MataraWeb.ScriptedWorkbenchProvider
@@ -18,7 +19,7 @@ defmodule Matara.Execution.ReviewTest do
     setup_execution()
   end
 
-  defp worker(ctx, id), do: LlmWorker.whereis(ctx.options, id)
+  defp worker(ctx, id), do: WorkbenchServer.whereis(ctx.options, id)
 
   defp running_agent(ctx, opts \\ []) do
     id = work_item(ctx.provider)
@@ -28,7 +29,7 @@ defmodule Matara.Execution.ReviewTest do
     assert_receive {:from_matara, "agent/start", _}
     assert_receive {:from_matara, "agent/attach", _}
     assert_receive {:prompt, _}
-    if !opts[:hold], do: await_turn_end(id)
+    if !opts[:hold], do: await_idle(id)
     flush()
     %{id: id, agent: agent, provider: provider, wb: wb}
   end
@@ -68,14 +69,14 @@ defmodule Matara.Execution.ReviewTest do
 
   test "a restart of the agent in the middle of a Turn does not leave the Work Item stuck", ctx do
     run = running_agent(ctx, hold: true)
-    assert {:ok, %{prompting?: true}} = LlmWorker.status(ctx.options, run.id)
+    assert {:ok, %{prompting?: true}} = WorkbenchServer.status(ctx.options, run.id)
 
     lose(ctx, run)
 
     assert_receive {:from_matara, "agent/stop", _}, 1_000
     assert_receive {:prompt, [%{"text" => text}]}, 3_000
-    assert text =~ "restarted"
-    assert {:ok, %{turn: :prompting}} = LlmWorker.status(ctx.options, run.id)
+    assert text =~ "You were interrupted"
+    assert {:ok, %{prompting?: true}} = WorkbenchServer.status(ctx.options, run.id)
   end
 
   test "an ACP link started for an agent that already has history stops it first", ctx do
@@ -88,8 +89,7 @@ defmodule Matara.Execution.ReviewTest do
     crash(worker(ctx, run.id), run.id)
 
     assert_receive {:from_matara, "agent/stop", _}, 3_000
-    assert_receive {:prompt, [%{"text" => text}]}, 3_000
-    assert text =~ "restarted"
+    assert_receive {:session_resume, _}, 3_000
   end
 
   test "an agent that dies right after it is started does not make a hot loop", ctx do
@@ -106,7 +106,7 @@ defmodule Matara.Execution.ReviewTest do
     make_ready(provider)
 
     await_blocker(id)
-    assert [%{reason: "agent_restarted_too_often"}] = blockers(id)
+    assert [%{reason: "harness_restarted_too_often"}] = blockers(id)
 
     starts =
       fn ->
@@ -128,44 +128,40 @@ defmodule Matara.Execution.ReviewTest do
 
     old = worker(ctx, run.id)
     drain(run.id)
-    watch([:turn, :stop], %{work_item_id: run.id})
+    watch([:prompt, :stop], %{work_item_id: run.id})
     crash(old, run.id)
     ScriptedAgent.release(run.agent, :error)
 
     await_replacement(run.id)
 
-    assert_receive {:telemetry, [:turn, :stop], _, %{outcome: :failed, cause: {:rpc, _, _}}},
+    assert_receive {:telemetry, [:prompt, :stop], _, %{outcome: :failed, cause: {:rpc, _, _}}},
                    3_000
 
-    await(fn ->
-      match?({:ok, %{retries: retries}} when retries > 0, LlmWorker.status(ctx.options, run.id))
-    end)
-
-    assert {:ok, %{retries: 1}} = LlmWorker.status(ctx.options, run.id)
+    assert :failed = await_idle(run.id)
+    refute_received {:execution_work_item, _id, %SessionIdle{}}
   end
 
   test "spend of a resumed session goes on from what was reported", ctx do
     run = running_agent(ctx, cost: %{"amount" => 0.5, "currency" => "USD"})
     id = run.id
-    await_cost(id, 500_000_000)
     assert spent(id) == 500_000_000
 
     ScriptedAgent.set_cost(run.agent, %{"amount" => 0.8, "currency" => "USD"})
     lose(ctx, run)
 
-    assert_receive {:prompt, [%{"text" => text}]}, 3_000
-    assert text =~ "restarted"
+    assert_receive {:session_resume, _}, 3_000
+    await(fn -> match?({:ok, %{ready?: true}}, WorkbenchServer.status(ctx.options, id)) end)
+    await(fn -> prompt(id, "go on") == :ok end)
     await_cost(id, 800_000_000)
     assert spent(id) == 800_000_000
   end
 
   test "what was reported is stored at once", ctx do
     run = running_agent(ctx, cost: %{"amount" => 0.5, "currency" => "USD"})
-    await_cost(run.id, 500_000_000)
     assert %{reported_nano: 500_000_000} = AcpLinks.fetch(run.wb)
   end
 
-  test "an agent that exits while the worker is away is not forgotten", ctx do
+  test "a Harness that exits while the server is away is started again", ctx do
     run = running_agent(ctx)
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
 
@@ -173,8 +169,9 @@ defmodule Matara.Execution.ReviewTest do
     crash(old, run.id)
     ScriptedAgent.exit(run.agent, 9)
 
-    await_blocker(run.id)
-    assert [%{reason: "agent_exited"}] = blockers(run.id)
+    assert_receive {:from_matara, "agent/start", _}, 3_000
+    assert_receive {:session_resume, _}, 3_000
+    assert [] = blockers(run.id)
   end
 
   test "a provider that keeps answering with an error raises a Blocker", ctx do
@@ -187,7 +184,7 @@ defmodule Matara.Execution.ReviewTest do
     make_ready(provider)
 
     await_blocker(id)
-    assert [%{reason: "agent_failed"}] = blockers(id)
+    assert [%{reason: "harness_failed"}] = blockers(id)
   end
 
   test "an unknown Workbench is replaced", ctx do
@@ -216,7 +213,7 @@ defmodule Matara.Execution.ReviewTest do
     assert %{generation: 0} = AcpLinks.fetch(run.wb)
 
     lose(ctx, run)
-    assert_receive {:prompt, _}, 3_000
+    assert_receive {:session_resume, _}, 3_000
     assert %{generation: 1} = AcpLinks.fetch(run.wb)
   end
 
@@ -224,8 +221,7 @@ defmodule Matara.Execution.ReviewTest do
     run = running_agent(ctx)
     before = AcpLinks.fetch(run.wb).sent
 
-    assert {:error, :too_large} =
-             LlmWorker.prompt(ctx.options, run.id, String.duplicate("x", 8_000_000))
+    assert {:error, :too_large} = prompt(run.id, String.duplicate("x", 8_000_000))
 
     assert AcpLinks.fetch(run.wb).sent == before
   end

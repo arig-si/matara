@@ -133,7 +133,7 @@ defmodule Matara.Planning do
   defp check_state(work_item) do
     {:error,
      {:rule,
-      "Work Item #{work_item.id} is #{work_item.state}. You can only upsert_work_plan while it is " <>
+      "Work Item #{work_item.id} is #{work_item.state}. Its Work Plan can only change while it is " <>
         "#{Enum.join(@upsert_states, " or ")}."}}
   end
 

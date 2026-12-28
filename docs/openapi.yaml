@@ -3169,6 +3169,9 @@ paths:
                 - paused
                 - resumed
                 - budget_changed
+                - worker_assigned
+                - worker_started
+                - worker_gone
                 - ask_asked
                 - ask_answered
                 - ask_closed
@@ -4618,7 +4621,7 @@ paths:
                   nullable: true
                   type: string
                 setup:
-                  description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Matara runs it in the Workbench before the agent starts.
+                  description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Matara runs it in the Workbench before the Harness starts.
                   nullable: true
                   type: string
                 skills:
@@ -4638,7 +4641,7 @@ paths:
                   description: "How the Station's work is done. Replaces the whole worker on update: a worker without workbench clears the Station's requirements."
                   properties:
                     llm:
-                      description: A Worker that does its work through an agent of a Harness.
+                      description: A Worker that does its work in a session of a Harness.
                       properties:
                         harness:
                           additionalProperties:
@@ -5105,7 +5108,7 @@ paths:
                   nullable: true
                   type: string
                 setup:
-                  description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Matara runs it in the Workbench before the agent starts.
+                  description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Matara runs it in the Workbench before the Harness starts.
                   nullable: true
                   type: string
                 skills:
@@ -5125,7 +5128,7 @@ paths:
                   description: "How the Station's work is done. Replaces the whole worker on update: a worker without workbench clears the Station's requirements."
                   properties:
                     llm:
-                      description: A Worker that does its work through an agent of a Harness.
+                      description: A Worker that does its work in a session of a Harness.
                       properties:
                         harness:
                           additionalProperties:
@@ -7114,7 +7117,7 @@ components:
           pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         setup:
-          description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Matara runs it in the Workbench before the agent starts.
+          description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Matara runs it in the Workbench before the Harness starts.
           nullable: true
           type: string
         skills:
@@ -7140,7 +7143,7 @@ components:
                 requires: {}
           properties:
             llm:
-              description: A Worker that does its work through an agent of a Harness.
+              description: A Worker that does its work in a session of a Harness.
               example:
                 harness:
                   claude-code: {}
@@ -7385,6 +7388,7 @@ components:
         station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
         title: a
         work_order_id: ""
+        worker_state: waiting
       properties:
         acceptance:
           maxLength: 100000
@@ -7474,6 +7478,14 @@ components:
         work_order_id:
           pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
+        worker_state:
+          description: Whether the Work Item waits for a Worker, has one assigned, or has one working on it. Null once the Work Item ended.
+          enum:
+            - waiting
+            - assigned
+            - working
+          nullable: true
+          type: string
       readOnly: true
       required:
         - id
@@ -7487,6 +7499,7 @@ components:
         - own_spend_nano
         - spent_nano
         - state
+        - worker_state
         - attempt
         - push_back_count
         - returned_attempt
@@ -7509,6 +7522,7 @@ components:
         - own_spend_nano
         - spent_nano
         - state
+        - worker_state
         - attempt
         - push_back_count
         - returned_attempt
@@ -7585,6 +7599,7 @@ components:
         station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
         title: a
         work_order_id: ""
+        worker_state: waiting
       properties:
         acceptance:
           maxLength: 100000
@@ -7678,6 +7693,14 @@ components:
         work_order_id:
           pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
+        worker_state:
+          description: Whether the Work Item waits for a Worker, has one assigned, or has one working on it. Null once the Work Item ended.
+          enum:
+            - waiting
+            - assigned
+            - working
+          nullable: true
+          type: string
       readOnly: true
       required:
         - id
@@ -7691,6 +7714,7 @@ components:
         - own_spend_nano
         - spent_nano
         - state
+        - worker_state
         - attempt
         - push_back_count
         - returned_attempt
@@ -7714,6 +7738,7 @@ components:
         - own_spend_nano
         - spent_nano
         - state
+        - worker_state
         - attempt
         - push_back_count
         - returned_attempt
@@ -7761,6 +7786,7 @@ components:
         station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
         title: a
         work_order_id: ""
+        worker_state: waiting
       properties:
         acceptance:
           maxLength: 100000
@@ -7856,6 +7882,14 @@ components:
         work_order_id:
           pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
+        worker_state:
+          description: Whether the Work Item waits for a Worker, has one assigned, or has one working on it. Null once the Work Item ended.
+          enum:
+            - waiting
+            - assigned
+            - working
+          nullable: true
+          type: string
       readOnly: true
       required:
         - id
@@ -7869,6 +7903,7 @@ components:
         - own_spend_nano
         - spent_nano
         - state
+        - worker_state
         - attempt
         - push_back_count
         - returned_attempt
@@ -7893,6 +7928,7 @@ components:
         - own_spend_nano
         - spent_nano
         - state
+        - worker_state
         - attempt
         - push_back_count
         - returned_attempt
@@ -7947,6 +7983,7 @@ components:
           station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
           title: a
           work_order_id: ""
+          worker_state: waiting
         root_work_item_id: ""
         submitted_by:
           id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
@@ -8101,6 +8138,9 @@ components:
             - paused
             - resumed
             - budget_changed
+            - worker_assigned
+            - worker_started
+            - worker_gone
             - ask_asked
             - ask_answered
             - ask_closed

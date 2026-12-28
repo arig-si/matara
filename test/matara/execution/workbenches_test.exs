@@ -12,7 +12,6 @@ defmodule Matara.Execution.WorkbenchesTest do
   alias Matara.Execution.AcpLinks
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.Workbenches
-  alias Matara.Execution.WorkerScope
   alias Matara.Work
   alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedWorkbenchProvider
@@ -42,7 +41,7 @@ defmodule Matara.Execution.WorkbenchesTest do
 
   defp open_blockers(id) do
     WorkSubscribers.run(WorkSubscribers.all())
-    Work.get_work_item!(WorkerScope.scope(id), id).blockers
+    Work.get_work_item!(Scope.worker(id), id).blockers
   end
 
   test "a Work Item waits for an offer that fits and is placed when one appears", ctx do
@@ -139,7 +138,7 @@ defmodule Matara.Execution.WorkbenchesTest do
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
-    assert [%{reason: "agent_start_failed"}] = open_blockers(id)
+    assert [%{reason: "harness_start_failed"}] = open_blockers(id)
   end
 
   test "an offer's capacity counts the Workbenches Execution holds", ctx do

@@ -14,10 +14,8 @@ defmodule Matara.Work.Queries.WorkItems do
 
   def readable_by(queryable, %Scope{kind: :user}), do: queryable
 
-  def readable_by(queryable, %Scope{kind: :worker, principal: %Principal{id: id} = principal}) do
-    {:ok, worker} = Principal.dump(principal)
-    where(queryable, [item], item.worker == ^worker or item.parent_id == ^id)
-  end
+  def readable_by(queryable, %Scope{kind: :worker, principal: %Principal{id: id}}),
+    do: where(queryable, [item], item.id == ^id or item.parent_id == ^id)
 
   def readable_by(queryable, _scope), do: where(queryable, false)
 

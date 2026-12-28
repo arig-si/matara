@@ -21,7 +21,9 @@ defmodule Matara.Application do
       {Phoenix.PubSub, name: Matara.PubSub},
       Matara.WorkbenchProviders.Presence,
       {Oban, oban_opts()},
-      Matara.Work.Supervisor
+      Matara.Work.Supervisor,
+      Matara.Execution.Partition,
+      Matara.LlmWorkers.Supervisor
     ]
 
     children =

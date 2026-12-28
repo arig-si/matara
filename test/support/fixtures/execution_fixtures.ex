@@ -1,6 +1,7 @@
 defmodule Matara.ExecutionFixtures do
   @moduledoc false
 
+  import Ecto.Query, only: [from: 2]
   import ExUnit.Assertions
   import ExUnit.Callbacks, only: [start_supervised!: 1]
   import Matara.WorkbenchProvidersFixtures
@@ -11,10 +12,12 @@ defmodule Matara.ExecutionFixtures do
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
+  alias Matara.Execution
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.ExtensionRequests
+  alias Matara.Execution.Harness
   alias Matara.Execution.TreeConfig
-  alias Matara.Execution.WorkerScope
+  alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.WorkbenchProviders
@@ -98,6 +101,7 @@ defmodule Matara.ExecutionFixtures do
     )
 
     start_supervised!({Matara.Execution.Supervisor, options})
+    start_supervised!({Matara.Listeners, [self()]})
 
     port = ScriptedWorkbenchProvider.start_server!()
 
@@ -212,8 +216,25 @@ defmodule Matara.ExecutionFixtures do
     wb
   end
 
+  def raise_blocker(id) do
+    scope = %{Scope.system() | principal: Scope.worker(id).principal}
+    attrs = %{reason: "harness_failed", detail: "boom"}
+    {:ok, _work_order, _version} = Work.raise_blocker(scope, id, attrs)
+  end
+
+  def harness(id),
+    do:
+      Repo.one!(
+        from harness in Harness, where: harness.work_item_id == ^id and is_nil(harness.lost_at)
+      )
+
+  def prompt(id, text) do
+    harness = harness(id)
+    Execution.prompt(Scope.system(), harness.id, harness.version, text)
+  end
+
   def blockers(id) do
     WorkSubscribers.run(WorkSubscribers.all())
-    Work.get_work_item!(WorkerScope.scope(id), id).blockers
+    Work.get_work_item!(Scope.worker(id), id).blockers
   end
 end

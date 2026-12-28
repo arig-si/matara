@@ -631,7 +631,7 @@ defmodule Matara.CrossContextTest do
         reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
 
       %{data: [submitted, created, committed, returned, rejected], next_after: nil} =
-        history(ctx.member, ctx)
+        history(ctx.member, ctx, %{"kind" => "submitted,created,committed,returned,rejected"})
 
       assert %{
                kind: "submitted",
@@ -677,6 +677,27 @@ defmodule Matara.CrossContextTest do
       refute Map.has_key?(committed.detail, "understanding_text_id")
     end
 
+    test "tells the life of the Workers of a Work Item in the words of Work", ctx do
+      {:ok, _, _version} = Work.report_worker_started(Scope.system(), ctx.child, ctx.child)
+
+      {:ok, _, _version} =
+        Work.report_worker_gone(Scope.system(), ctx.child, ctx.child, "It stopped.")
+
+      entries =
+        history(ctx.member, ctx, %{"kind" => "worker_assigned,worker_started,worker_gone"}).data
+
+      assert [assigned, started, gone] =
+               Enum.filter(entries, &(to_string(&1.work_item_id) == ctx.child))
+
+      assert {"worker_assigned", "worker_started", "worker_gone"} =
+               {assigned.kind, started.kind, gone.kind}
+
+      assert %{"reason" => "It stopped."} = gone.detail
+
+      for entry <- [assigned, started, gone],
+          do: refute(Map.has_key?(entry.detail, "worker_reference"))
+    end
+
     test "names each actor as it is when the History is read", ctx do
       {:ok, _, _version} =
         commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
@@ -711,12 +732,14 @@ defmodule Matara.CrossContextTest do
 
       {:ok, _, _version} = return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
 
-      page = history(ctx.member, ctx, %{"order" => "desc", "limit" => "2"})
+      kinds = "submitted,created,committed,returned"
+      page = history(ctx.member, ctx, %{"order" => "desc", "limit" => "2", "kind" => kinds})
       assert [{_, "returned"}, {_, "committed"}] = kinds(page)
 
       {:ok, rest} =
         Work.list_history(ctx.member, ctx.work_order_id, %{
           "order" => "desc",
+          "kind" => kinds,
           "before" => to_string(page.next_before)
         })
 
@@ -836,7 +859,8 @@ defmodule Matara.CrossContextTest do
 
       assert %WorkOrderHistoryEntry{from_state: "in_handoff", to_state: "paused"} = entry
 
-      assert [{_, "submitted"}, {_, "created"}, {_, "paused"}] = kinds(history(ctx.member, ctx))
+      assert [{_, "submitted"}, {_, "created"}, {_, "paused"}] =
+               kinds(history(ctx.member, ctx, %{"kind" => "submitted,created,paused"}))
     end
   end
 

@@ -19,9 +19,12 @@ defmodule Matara.Work.Projections.WorkItems do
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Events.WorkItemWorkerAssigned
+  alias Matara.Work.Events.WorkItemWorkerGone
+  alias Matara.Work.Events.WorkItemWorkerStarted
   alias Matara.Work.History
   alias Matara.Work.Partition
   alias Matara.Work.Views.WorkItem
+  alias Matara.Work.WorkItemChanges
 
   @events [
     WorkItemAccepted,
@@ -36,7 +39,9 @@ defmodule Matara.Work.Projections.WorkItems do
     WorkItemResumed,
     WorkItemReturned,
     WorkItemSpendReported,
-    WorkItemWorkerAssigned
+    WorkItemWorkerAssigned,
+    WorkItemWorkerGone,
+    WorkItemWorkerStarted
   ]
 
   def projection do
@@ -62,6 +67,7 @@ defmodule Matara.Work.Projections.WorkItems do
 
   defp after_commit(%{work_order_id: work_order_id, work_item_id: id}) do
     Phoenix.PubSub.broadcast(Matara.PubSub, topic(), {:work_item_view, id})
+    WorkItemChanges.publish(id)
     History.notify(work_order_id)
   end
 
@@ -83,7 +89,8 @@ defmodule Matara.Work.Projections.WorkItems do
         budget_nano: event.budget_nano,
         state: to_string(event.state),
         created_at: event.created_at,
-        state_changed_at: event.created_at
+        state_changed_at: event.created_at,
+        worker_state_changed_at: event.created_at
       },
       on_conflict: :nothing,
       conflict_target: :id
@@ -127,7 +134,8 @@ defmodule Matara.Work.Projections.WorkItems do
     do:
       set(multi, event, :accepted, event.accepted_at,
         state: to_string(event.state),
-        ended_at: event.accepted_at
+        ended_at: event.accepted_at,
+        worker_state: nil
       )
 
   defp project(multi, %WorkItemRejected{} = event),
@@ -141,7 +149,8 @@ defmodule Matara.Work.Projections.WorkItems do
     do:
       set(multi, event, :cancelled, event.cancelled_at,
         state: to_string(event.state),
-        ended_at: event.cancelled_at
+        ended_at: event.cancelled_at,
+        worker_state: nil
       )
 
   defp project(multi, %WorkItemSpendReported{} = event) do
@@ -183,19 +192,38 @@ defmodule Matara.Work.Projections.WorkItems do
     do: set(multi, event, :resumed, event.resumed_at, state: to_string(event.state))
 
   defp project(multi, %WorkItemWorkerAssigned{} = event),
-    do: set(multi, event, :worker_assigned, nil, worker: event.worker)
+    do:
+      set(multi, event, :worker_assigned, event.assigned_at,
+        worker: event.worker,
+        worker_reference: event.worker_reference,
+        worker_state: :assigned
+      )
+
+  defp project(multi, %WorkItemWorkerStarted{} = event),
+    do: set(multi, event, :worker_started, event.started_at, worker_state: :working)
+
+  defp project(multi, %WorkItemWorkerGone{} = event),
+    do:
+      set(multi, event, :worker_gone, event.gone_at,
+        worker: nil,
+        worker_reference: nil,
+        worker_state: :waiting
+      )
 
   defp set(multi, event, step, at, changes) do
-    changes =
-      if Keyword.has_key?(changes, :state),
-        do: changes ++ [state_changed_at: at],
-        else: changes
+    changed_at =
+      for {field, changed_at} <- [
+            state: :state_changed_at,
+            worker_state: :worker_state_changed_at
+          ],
+          Keyword.has_key?(changes, field),
+          do: {changed_at, at}
 
     Multi.update_all(
       multi,
       {WorkItem, event.work_item_id, step},
       from(item in WorkItem, where: item.id == ^event.work_item_id),
-      set: changes
+      set: changes ++ changed_at
     )
   end
 end

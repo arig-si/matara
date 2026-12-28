@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Setup do
-  @moduledoc "The steps of Setup, what happens to a new Workbench before its agent starts."
+  @moduledoc "The steps of Setup, what happens to a new Workbench before its Harness starts."
 
   alias JSONRPC.Error
   alias Matara.Execution.TreeConfig

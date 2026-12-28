@@ -9,6 +9,7 @@
     state: OrderState
     station: string | null
     blocker: { since: Moment | null; reason: string; detail: string | null } | null
+    worker: 'waiting' | 'assigned' | 'working' | null
     took: string
     worked: string
     turns: number
@@ -46,6 +47,8 @@
   import StateBadge from '../shared/StateBadge.svelte'
   import Attachments from './Attachments.svelte'
 
+  const workerStates = { waiting: 'Waiting for one', assigned: 'Assigned', working: 'Working' }
+
   let { item, onClose }: { item: WorkItemProps | null; onClose: () => void } = $props()
 
   let kept = $state.raw<WorkItemProps | null>(null)
@@ -80,15 +83,16 @@
           {#if shown.blocker}
             <Alert tone="warning" title="Blocked">
               {#if shown.blocker.since}<p>Raised: <Timestamp {...shown.blocker.since} /></p>{/if}
-              <p>The agent {shown.blocker.reason}.</p>
+              <p>Reason: {shown.blocker.reason}.</p>
               {#if shown.blocker.detail}<p>{shown.blocker.detail}</p>{/if}
               <p>A member or the Station above it can retry it, which clears the Blocker.</p>
             </Alert>
           {/if}
 
           <Facts>
+            {#if shown.worker}<Fact label="Worker" value={workerStates[shown.worker]} />{/if}
             <Fact label="Took" value={shown.took} />
-            <Fact label="Agent worked" value={shown.worked} note={shown.turns ? `${shown.turns} ${shown.turns === 1 ? 'Turn' : 'Turns'}` : undefined} />
+            <Fact label="Worker worked" value={shown.worked} note={shown.turns ? `${shown.turns} ${shown.turns === 1 ? 'Turn' : 'Turns'}` : undefined} />
             <Fact label="Waited to start" value={shown.waitedToStart} />
             {#if shown.waitedForWorkbench}<Fact label="Waited for a Workbench" value={shown.waitedForWorkbench} />{/if}
             <Fact label="Waited for review" value={shown.waitedForReview} />

@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Timekeeping do
-  @moduledoc "Tells Timesheets when the agent of a Work Item works and when it waits for a Workbench."
+  @moduledoc "Tells Timesheets when a Work Item waits for a Workbench."
 
   alias Matara.Access.Scope
   alias Matara.Timesheets
@@ -10,9 +10,6 @@ defmodule Matara.Execution.Timekeeping do
     with {:error, :not_found} <- Timesheets.fetch_timesheet(Scope.system(), work_item.id),
          do: Timesheets.create_timesheet(Scope.system(), work_item)
   end
-
-  def turn_started(timesheet), do: tell(timesheet, &Timesheets.turn_started/3)
-  def turn_ended(timesheet), do: tell(timesheet, &Timesheets.turn_ended/3)
 
   def workbench_wait_started(timesheet, reason),
     do: tell(timesheet, &Timesheets.workbench_wait_started(&1, &2, reason, &3))

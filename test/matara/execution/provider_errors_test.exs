@@ -14,7 +14,7 @@ defmodule Matara.Execution.ProviderErrorsTest do
     assert :gone = ProviderErrors.classify(error(-32_602))
     assert {:fatal, :workbench_gone} = ProviderErrors.classify(error(-32_004))
 
-    assert {:fatal, {:agent_start_failed, %ProviderError{code: -32_003}}} =
+    assert {:fatal, {:harness_start_failed, %ProviderError{code: -32_003}}} =
              ProviderErrors.classify(error(-32_003))
 
     assert :refused = ProviderErrors.classify(error(-32_603))

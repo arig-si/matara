@@ -5,9 +5,21 @@ defmodule Matara.Access.Scope do
   For a Worker, the subject is the Work Item.
   """
 
+  alias Matara.Access.Principal
+
   defstruct [:kind, :subject_id, :role, :user, :token_id, :principal]
 
   def system, do: %__MODULE__{kind: :system}
+
+  def worker(work_item_id) do
+    id = to_string(work_item_id)
+
+    %__MODULE__{
+      kind: :worker,
+      subject_id: id,
+      principal: %Principal{kind: "worker", id: id}
+    }
+  end
 
   defguard is_owner(scope)
            when is_struct(scope, __MODULE__) and scope.kind == :user and scope.role == :owner

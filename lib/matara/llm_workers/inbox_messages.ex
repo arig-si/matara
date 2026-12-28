@@ -1,14 +1,14 @@
-defmodule Matara.Work.InboxMessages do
-  @moduledoc false
+defmodule Matara.LlmWorkers.InboxMessages do
+  @moduledoc "How the entries of its inbox are put to an LLM Worker."
 
   alias Matara.Money
 
-  def combine([]), do: "Nothing new."
+  def combine([], _names), do: "Nothing new."
 
-  def combine(entries) do
+  def combine(entries, names) do
     entries
     |> Enum.with_index(1)
-    |> Enum.map_join("", fn {%{text: text}, index} -> "\n\n#{index}. #{text}" end)
+    |> Enum.map_join("", fn {entry, index} -> "\n\n#{index}. #{message(entry, names)}" end)
     |> then(&"#{length(entries)} new, oldest first:#{&1}")
   end
 

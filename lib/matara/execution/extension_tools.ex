@@ -1,5 +1,5 @@
 defmodule Matara.Execution.ExtensionTools do
-  @moduledoc "The tools of their own that Extensions bring to the agent of a Work Item."
+  @moduledoc "The tools of their own that Extensions bring to the Worker of a Work Item."
 
   import Matara.Execution.ExtensionFailure, only: [failed: 2]
 

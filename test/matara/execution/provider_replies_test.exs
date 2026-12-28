@@ -55,21 +55,21 @@ defmodule Matara.Execution.ProviderRepliesTest do
   describe "an error" do
     test "waits out a missing connection" do
       assert {:retry, []} =
-               ProviderReplies.reply(:starting_agent, :start_agent, {:error, :timeout}, @ctx)
+               ProviderReplies.reply(:starting_harness, :start_agent, {:error, :timeout}, @ctx)
     end
 
     test "replaces a Workbench the provider does not know" do
       error = %ProviderError{code: -32_004, message: "Unknown Workbench"}
 
       assert :replace =
-               ProviderReplies.reply(:starting_agent, :start_agent, {:error, error}, @ctx)
+               ProviderReplies.reply(:starting_harness, :start_agent, {:error, error}, @ctx)
     end
 
     test "blocks on an agent that could not be started" do
       error = %ProviderError{code: -32_003, message: "Unsupported Harness"}
 
-      assert {:close, {:blocker, "agent_start_failed", _}} =
-               ProviderReplies.reply(:starting_agent, :start_agent, {:error, error}, @ctx)
+      assert {:close, {:blocker, "harness_start_failed", _}} =
+               ProviderReplies.reply(:starting_harness, :start_agent, {:error, error}, @ctx)
     end
 
     test "gives a refusal three tries" do
@@ -84,7 +84,7 @@ defmodule Matara.Execution.ProviderRepliesTest do
                  | attempts: 1
                })
 
-      assert {:close, {:blocker, "agent_failed", _}} =
+      assert {:close, {:blocker, "harness_failed", _}} =
                ProviderReplies.reply(:stopping, :stop_agent, {:error, error}, %{
                  @ctx
                  | attempts: 2

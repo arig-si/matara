@@ -205,7 +205,7 @@ If that one fails, Matara asks the next, and `web_search` tells the agent the `m
 When the agent names one, no other is asked.
 
 Every agent has both tools, also when no Extension has a provider for them.
-A call then tells the agent that none is available on this installation, and that it can report this if it cannot complete its Work Item without one.
+A call then tells the agent that none is available on this installation.
 
 #### Decision Providers
 
@@ -220,7 +220,7 @@ When the agent names no provider, Matara asks the first one by name.
 Matara never asks a second provider: two can judge the same thing differently, so the agent is told the `message` of the failure.
 
 Every agent has the tool, also when no Extension has a provider for it.
-A call then tells the agent that none is available on this installation, and that it can report this if it cannot complete its Work Item without one.
+A call then tells the agent that none is available on this installation.
 
 #### Tools
 

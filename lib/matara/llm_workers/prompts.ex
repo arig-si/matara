@@ -1,5 +1,5 @@
-defmodule Matara.Execution.Prompts do
-  @moduledoc "What an agent is told about its Work Item."
+defmodule Matara.LlmWorkers.Prompts do
+  @moduledoc "What an LLM Worker is told about its Work Item."
 
   @tools_server "matara"
 
@@ -71,18 +71,28 @@ defmodule Matara.Execution.Prompts do
     ])
   end
 
-  def first_prompt(view), do: first_prompt(view, view.state)
+  def opening(view, takes_over?: false), do: request(view, view.state)
 
-  def first_prompt(view, "in_handoff"), do: handoff(view)
-  def first_prompt(view, _state), do: view.request <> inputs(view)
+  def opening(view, takes_over?: true),
+    do: Enum.join([request(view, view.state), take_over()], "\n\n")
 
-  def restarted do
+  defp request(view, "in_handoff"), do: handoff(view)
+  defp request(view, _state), do: view.request <> inputs(view)
+
+  defp take_over do
     paragraph([
-      "Your agent was restarted: you do not remember what you did before.",
-      "Before you repeat anything, read the state of your Work Item with the work_item tool,",
-      "check your inbox, and look at your files.",
+      "Another Worker had this item before you and is gone.",
+      "Before you do anything, read the state of the item with the work_item tool,",
+      "check your inbox, and look at the files that are there.",
       "Do not repeat actions already done.",
-      "Then continue."
+      "Then continue where it stopped."
+    ])
+  end
+
+  def resumed do
+    paragraph([
+      "You were interrupted in the middle of your last turn, and a tool call may have been cut off.",
+      "Check what was done before you repeat it, then continue."
     ])
   end
 

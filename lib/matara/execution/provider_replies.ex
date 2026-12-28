@@ -1,5 +1,5 @@
 defmodule Matara.Execution.ProviderReplies do
-  @moduledoc "What each reply of a Workbench Provider or an Extension, or its silence, means for an LLM Worker in each state, as a decision for the worker to apply."
+  @moduledoc "What each reply of a Workbench Provider or an Extension, or its silence, means for a Workbench in each state, as a decision to apply."
 
   alias Matara.Execution.Blockers
   alias Matara.Execution.ProviderErrors
@@ -14,7 +14,7 @@ defmodule Matara.Execution.ProviderReplies do
           {:next, atom(), changes()}
           | {:retry, changes()}
           | {:ask_again, changes()}
-          | {:start_agent, struct()}
+          | {:start_harness, struct()}
           | :step_done
           | :start_over
           | {:retry_destroy, term()}
@@ -61,16 +61,18 @@ defmodule Matara.Execution.ProviderReplies do
   def reply(:setting_up, :prepare, {:error, reason}, %{step: step}),
     do: {:close, Blockers.setup_failed(step, extension_reason(reason))}
 
-  def reply(:starting_agent, :inference, {:ok, inference}, _ctx), do: {:start_agent, inference}
-  def reply(:starting_agent, :inference, {:error, :not_connected}, _ctx), do: {:retry, []}
+  def reply(:starting_harness, :inference, {:ok, inference}, _ctx),
+    do: {:start_harness, inference}
 
-  def reply(:starting_agent, :inference, {:error, reason}, _ctx),
+  def reply(:starting_harness, :inference, {:error, :not_connected}, _ctx), do: {:retry, []}
+
+  def reply(:starting_harness, :inference, {:error, reason}, _ctx),
     do: {:close, Blockers.no_inference(extension_reason(reason))}
 
-  def reply(:starting_agent, :start_agent, :ok, _ctx),
+  def reply(:starting_harness, :start_agent, :ok, _ctx),
     do: {:next, :attaching, mode: :fresh, attempts: 0}
 
-  def reply(:starting_agent, :start_agent, {:error, reason}, ctx), do: problem(reason, ctx)
+  def reply(:starting_harness, :start_agent, {:error, reason}, ctx), do: problem(reason, ctx)
 
   def reply(:attaching, :attach, {:ok, 0}, %{mode: :fresh}), do: :begin_handshake
   def reply(:attaching, :attach, {:ok, _history}, %{mode: :fresh}), do: {:restart, :stop}

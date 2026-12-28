@@ -5,6 +5,12 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.WorkItem do
   alias MataraWeb.Work.WorkOrderLive.Data.Blocked
   alias MataraWeb.Work.WorkOrderLive.Data.Pause
 
+  @worker_life %{
+    "worker_assigned" => :worker_assigned,
+    "worker_started" => :worker_started,
+    "worker_gone" => :worker_gone
+  }
+
   def build(%{selected: nil}), do: nil
 
   def build(%{selected: item, station_names: names, floor: floor} = source) do
@@ -19,6 +25,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.WorkItem do
       id: item.id,
       title: item.title,
       state: item.state,
+      worker_state: item.worker_state,
       station: Map.get(names, item.station_id),
       request: item.request,
       result: item.result,
@@ -81,7 +88,17 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.WorkItem do
             text: capitalize(reason)
           }
 
-    Enum.sort_by(asks ++ send_backs ++ workbench_waits, &DateTime.to_unix(&1.at, :microsecond))
+    Enum.sort_by(
+      worker_life(item, source) ++ asks ++ send_backs ++ workbench_waits,
+      &DateTime.to_unix(&1.at, :microsecond)
+    )
+  end
+
+  defp worker_life(item, source) do
+    for %{work_item_id: id, kind: kind} = event <- source.events,
+        id == item.id,
+        happening = @worker_life[kind],
+        do: %{kind: happening, at: event.at, text: event.detail["reason"]}
   end
 
   defp capitalize(text) do

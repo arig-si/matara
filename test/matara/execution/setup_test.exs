@@ -7,7 +7,7 @@ defmodule Matara.Execution.SetupTest do
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.Execution
-  alias Matara.Execution.LlmWorker
+  alias Matara.Execution.WorkbenchServer
   alias Matara.Work
   alias MataraWeb.ScriptedWorkbenchProvider
 
@@ -152,7 +152,7 @@ defmodule Matara.Execution.SetupTest do
     assert_receive {:from_matara, "workbench/exec", %{"stdin" => @script}}
 
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", listing(wb))
-    crash(LlmWorker.whereis(ctx.options, run.id), run.id)
+    crash(WorkbenchServer.whereis(ctx.options, run.id), run.id)
 
     new = assert_new_workbench(wb)
     ready(run.provider, new)
@@ -175,7 +175,7 @@ defmodule Matara.Execution.SetupTest do
 
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", listing(wb))
     drain(run.id)
-    crash(LlmWorker.whereis(ctx.options, run.id), run.id)
+    crash(WorkbenchServer.whereis(ctx.options, run.id), run.id)
     await_replacement(run.id)
 
     assert_receive {:from_matara, "agent/attach", _}
@@ -195,7 +195,7 @@ defmodule Matara.Execution.SetupTest do
     ScriptedWorkbenchProvider.script(run.provider, "agent/attach", unknown_agent_once())
 
     send(
-      LlmWorker.whereis(ctx.options, run.id),
+      WorkbenchServer.whereis(ctx.options, run.id),
       {:workbench_provider, ctx.provider.id, :connected}
     )
 
@@ -204,25 +204,22 @@ defmodule Matara.Execution.SetupTest do
     refute_received {:from_matara, "workbench/destroy", _}
   end
 
-  test "a Work Item whose Station cannot be read is blocked instead of set up", ctx do
+  test "the Workbench of a Work Item that is no longer there is given back", ctx do
     _synced = :sys.get_state(ctx.options.extensions)
 
-    data = %LlmWorker.Data{
+    data = %WorkbenchServer.Data{
       options: ctx.options,
-      timesheet: nil,
       work_item_id: to_string(Matara.Ids.new_work_item_id()),
       workbench_id: to_string(Matara.Ids.new_workbench_id()),
       provider_id: nil,
       offer: "general",
       harness: "claude-code",
       settings: %{},
-      system: "prompt",
-      subscribed?: true,
       delay: 1
     }
 
-    assert {:next_state, :closing, %{action: {:blocker, "setup_failed", _}}, []} =
-             LlmWorker.handle_event(:state_timeout, :go, :preparing, data)
+    assert {:next_state, :closing, %{action: :done}, []} =
+             WorkbenchServer.handle_event(:state_timeout, :go, :preparing, data)
   end
 
   defp unknown_agent_once do

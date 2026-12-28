@@ -3,6 +3,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   import Ecto.Query
 
+  alias Matara.Access.Principal
   alias Matara.Access.Scope
   alias Matara.Floors
   alias Matara.Ids
@@ -181,11 +182,45 @@ defmodule Matara.Work.UseCases.WorkItems do
     end
   end
 
-  def assign_worker(scope, work_item_id, worker) do
-    with {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
+  def assign_worker(scope, work_item_id, %Principal{} = worker, worker_reference) do
+    with {:ok, worker} <- Principal.dump(worker),
+         {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
          :ok <- Bodyguard.permit(Work, :assign_worker, scope, item) do
-      params = %{work_item_id: item.id, worker: worker}
+      params = %{
+        work_item_id: item.id,
+        worker: worker,
+        worker_reference: worker_reference,
+        at: DateTime.utc_now()
+      }
+
       append(item.work_order_id, &WorkOrder.assign_worker(&1, params), %{}, [])
+    end
+  end
+
+  def report_worker_started(scope, work_item_id, worker_reference) do
+    with {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
+         :ok <- Bodyguard.permit(Work, :report_worker_started, scope, item) do
+      params = %{
+        work_item_id: item.id,
+        worker_reference: worker_reference,
+        at: DateTime.utc_now()
+      }
+
+      append(item.work_order_id, &WorkOrder.report_worker_started(&1, params), %{}, [])
+    end
+  end
+
+  def report_worker_gone(scope, work_item_id, worker_reference, reason) do
+    with {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
+         :ok <- Bodyguard.permit(Work, :report_worker_gone, scope, item) do
+      params = %{
+        work_item_id: item.id,
+        worker_reference: worker_reference,
+        reason: reason,
+        at: DateTime.utc_now()
+      }
+
+      append(item.work_order_id, &WorkOrder.report_worker_gone(&1, params), %{}, [])
     end
   end
 

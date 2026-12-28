@@ -1,5 +1,5 @@
 defmodule Matara.Execution.WorkItemEvents do
-  @moduledoc "What happens to the Workbench and agent of a Work Item, published as `{:execution_work_item, work_item_id, event}` on the topic of that Work Item."
+  @moduledoc "What happens to the Workbench and Harness of a Work Item, published as `{:execution_work_item, work_item_id, event}` on the topic of that Work Item."
 
   def subscribe(work_item_id), do: Phoenix.PubSub.subscribe(Matara.PubSub, topic(work_item_id))
 

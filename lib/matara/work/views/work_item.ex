@@ -7,6 +7,7 @@ defmodule Matara.Work.Views.WorkItem do
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItemAttachment
   alias Matara.Work.Views.WorkOrder
+  alias Matara.Work.WorkerState
   alias Matara.Work.WorkItemState
 
   @primary_key {:id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid}
@@ -20,6 +21,9 @@ defmodule Matara.Work.Views.WorkItem do
     belongs_to :request_text, Text, type: Ecto.UUID
     belongs_to :acceptance_text, Text, type: Ecto.UUID
     field :worker, :string
+    field :worker_reference, :string
+    field :worker_state, Ecto.Enum, values: WorkerState.values(), default: :waiting
+    field :worker_state_changed_at, :utc_datetime_usec
     field :budget_nano, :integer
     field :own_spend_nano, :integer, default: 0
     field :spent_nano, :integer, default: 0
@@ -67,6 +71,17 @@ defmodule Matara.Work.Views.WorkItem do
   open_api_property(key: :own_spend_nano, schema: integer(0))
   open_api_property(key: :spent_nano, schema: integer(0))
   open_api_property(key: :state, schema: enum(Enum.map(WorkItemState.values(), &to_string/1)))
+
+  open_api_property(
+    key: :worker_state,
+    schema: %{
+      nullable(enum(Enum.map(WorkerState.values(), &to_string/1)))
+      | description:
+          "Whether the Work Item waits for a Worker, has one assigned, or has one working on it. " <>
+            "Null once the Work Item ended."
+    }
+  )
+
   open_api_property(key: :attempt, schema: integer(1))
   open_api_property(key: :push_back_count, schema: integer(0))
   open_api_property(key: :returned_attempt, schema: nullable(integer(1)))
@@ -93,7 +108,7 @@ defmodule Matara.Work.Views.WorkItem do
   open_api_property(key: :state_changed_at, schema: timestamp())
 
   @fields ~w(id work_order_id parent_id station_id customer_station_id title acceptance
-             budget_nano own_spend_nano spent_nano state attempt push_back_count returned_attempt
+             budget_nano own_spend_nano spent_nano state worker_state attempt push_back_count returned_attempt
              commitment result attachments returned_attachments blockers)a
 
   open_api_schema(

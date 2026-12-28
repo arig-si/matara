@@ -21,6 +21,8 @@ defmodule Matara.Work.WorkOrder do
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Events.WorkItemWorkerAssigned
+  alias Matara.Work.Events.WorkItemWorkerGone
+  alias Matara.Work.Events.WorkItemWorkerStarted
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
   alias Matara.Work.WorkOrder.Ask
@@ -38,7 +40,9 @@ defmodule Matara.Work.WorkOrder do
     WorkItemRejected,
     WorkItemResumed,
     WorkItemReturned,
-    WorkItemWorkerAssigned
+    WorkItemWorkerAssigned,
+    WorkItemWorkerGone,
+    WorkItemWorkerStarted
   ]
 
   defstruct [
@@ -104,9 +108,32 @@ defmodule Matara.Work.WorkOrder do
   def assign_worker(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :assign_worker) do
-      if item.worker == params.worker,
+      if WorkItem.worked_by?(item, params.worker_reference),
         do: {:ok, []},
         else: {:ok, [work_item_worker_assigned(work_order, item, params)]}
+    end
+  end
+
+  def report_worker_started(%__MODULE__{} = work_order, params) do
+    with {:ok, item} <- fetch_work_item(work_order, params.work_item_id) do
+      case {WorkItem.worked_by?(item, params.worker_reference), item.worker_state} do
+        {true, :assigned} ->
+          {:ok, [work_item_worker_started(work_order, item, params)]}
+
+        {true, :working} ->
+          {:ok, []}
+
+        {false, _worker_state} ->
+          {:error, {:rule, "This Worker no longer has Work Item #{item.id}."}}
+      end
+    end
+  end
+
+  def report_worker_gone(%__MODULE__{} = work_order, params) do
+    with {:ok, item} <- fetch_work_item(work_order, params.work_item_id) do
+      if WorkItem.worked_by?(item, params.worker_reference),
+        do: {:ok, [work_item_worker_gone(work_order, item, params)]},
+        else: {:ok, []}
     end
   end
 
@@ -316,9 +343,7 @@ defmodule Matara.Work.WorkOrder do
   defp check_rounds(item, rounds) when item.push_back_count < rounds, do: :ok
 
   defp check_rounds(item, rounds) do
-    {:error,
-     {:rule,
-      "You have used all #{rounds} rounds of push back on Work Item #{item.id}. Disagree and commit with commit_work_item."}}
+    {:error, {:rule, "You have used all #{rounds} rounds of push back on Work Item #{item.id}."}}
   end
 
   defp children(work_order, parent), do: Enum.map(parent.child_ids, &work_order.work_items[&1])
@@ -594,7 +619,28 @@ defmodule Matara.Work.WorkOrder do
     %WorkItemWorkerAssigned{
       work_item_id: item.id,
       work_order_id: work_order.id,
-      worker: params.worker
+      worker: params.worker,
+      worker_reference: params.worker_reference,
+      assigned_at: params.at
+    }
+  end
+
+  defp work_item_worker_started(work_order, item, params) do
+    %WorkItemWorkerStarted{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      worker_reference: params.worker_reference,
+      started_at: params.at
+    }
+  end
+
+  defp work_item_worker_gone(work_order, item, params) do
+    %WorkItemWorkerGone{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      worker_reference: params.worker_reference,
+      reason: params.reason,
+      gone_at: params.at
     }
   end
 

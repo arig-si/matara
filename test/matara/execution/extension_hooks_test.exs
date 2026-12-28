@@ -11,7 +11,6 @@ defmodule Matara.Execution.ExtensionHooksTest do
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.SetupDrops
   alias Matara.Execution.Workbenches
-  alias Matara.Execution.WorkerScope
   alias Matara.Extensions
   alias Matara.Ids
   alias Matara.WorkSubscribers
@@ -441,7 +440,6 @@ defmodule Matara.Execution.ExtensionHooksTest do
       )
 
     wb = to_string(wb)
-    :ok = WorkerScope.assign(id)
     WorkSubscribers.run(WorkSubscribers.all())
     {:ok, agent} = ScriptedAgent.start_link(self(), [])
 

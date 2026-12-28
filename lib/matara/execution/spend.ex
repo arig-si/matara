@@ -1,7 +1,8 @@
 defmodule Matara.Execution.Spend do
-  @moduledoc "Reports what an agent's model usage costs to the Work Item it works on."
+  @moduledoc "Reports what the model usage of a Harness costs to the Work Item it works on."
 
-  alias Matara.Execution.WorkerScope
+  alias Matara.Access.Scope
+  alias Matara.Work
 
   require Logger
 
@@ -21,8 +22,10 @@ defmodule Matara.Execution.Spend do
   def observe(_work_item_id, _model, reported, _cost), do: reported
 
   defp report(work_item_id, amount_nano, model) do
-    case WorkerScope.report_spend(work_item_id, amount_nano, model) do
-      :ok ->
+    attrs = %{amount_nano: amount_nano, model: model, estimate: false}
+
+    case Work.report_spend(Scope.system(), work_item_id, attrs) do
+      {:ok, _work_order, _version} ->
         :ok
 
       {:error, reason} ->

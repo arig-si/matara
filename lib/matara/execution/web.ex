@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Web do
-  @moduledoc "The web search and page reading Extensions give the agent of a Work Item."
+  @moduledoc "The web search and page reading Extensions give the Worker of a Work Item."
 
   import Matara.Execution.ExtensionFailure, only: [failed: 2]
 
@@ -10,7 +10,7 @@ defmodule Matara.Execution.Web do
 
   @list_timeout_ms to_timeout(second: 10)
   @timeout_ms to_timeout(minute: 2)
-  @none_available "No web provider is available on this installation now. You can report this if you cannot complete your Work Item without it."
+  @none_available "No web provider is available on this installation now."
 
   def provider_names do
     providers = list_providers()

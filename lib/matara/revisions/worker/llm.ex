@@ -34,7 +34,7 @@ defmodule Matara.Revisions.Worker.Llm do
 
   open_api_schema(
     title: "LlmWorker",
-    description: "A Worker that does its work through an agent of a Harness.",
+    description: "A Worker that does its work in a session of a Harness.",
     properties: [:harness, :workbench],
     required: [:harness]
   )

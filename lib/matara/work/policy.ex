@@ -41,6 +41,14 @@ defmodule Matara.Work.Policy do
     list_addressed_open_asks: "list the open Asks of"
   }
 
+  @system_actions [
+    :assign_worker,
+    :raise_blocker,
+    :report_spend,
+    :report_worker_gone,
+    :report_worker_started
+  ]
+
   @user_actions [
     :list_screen_work_orders,
     :floor_work_order_stats
@@ -54,9 +62,7 @@ defmodule Matara.Work.Policy do
   def authorize(:list_work_orders, _scope, _params),
     do: forbidden("Only a user can list Work Orders.")
 
-  def authorize(:assign_worker, %Scope{kind: :system}, _item), do: true
-
-  def authorize(:raise_blocker, %Scope{kind: :system}, _item), do: true
+  def authorize(action, %Scope{kind: :system}, _params) when action in @system_actions, do: true
 
   def authorize(action, %Scope{kind: :user}, _params) when action in @user_actions, do: true
 

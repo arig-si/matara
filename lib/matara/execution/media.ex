@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Media do
-  @moduledoc "The images, videos, audio and 3D models Extensions generate for the agent of a Work Item."
+  @moduledoc "The images, videos, audio and 3D models Extensions generate for the Worker of a Work Item."
 
   import Matara.Execution.ExtensionFailure, only: [failed: 2]
 

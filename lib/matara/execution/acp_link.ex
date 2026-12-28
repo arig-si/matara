@@ -1,5 +1,5 @@
 defmodule Matara.Execution.AcpLink do
-  @moduledoc "What Matara keeps of its ACP link to the agent of one Workbench, to rejoin it."
+  @moduledoc "What Matara keeps of its ACP link to the Harness in one Workbench, to rejoin it."
   use Ecto.Schema
 
   import Ecto.Changeset
@@ -11,11 +11,13 @@ defmodule Matara.Execution.AcpLink do
                 autogenerate: false}
   schema "execution_acp_links" do
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
+    field :harness_id, TypeID, prefix: Ids.harness_prefix(), type: :uuid
 
     embeds_one :client, Client, on_replace: :delete
     field :ready, :boolean, default: false
     field :prompting, :boolean, default: false
     field :session_id, :string
+    field :session_started, :boolean, default: false
     field :received, :integer, default: 0
     field :sent, :integer, default: 0
     field :turns, :integer, default: 0
@@ -23,12 +25,15 @@ defmodule Matara.Execution.AcpLink do
     field :stops, {:array, :integer}, default: []
     field :system_in_prompt, :boolean, default: false
     field :generation, :integer, default: 0
+    field :written, {:array, :map}, default: []
+    field :tool_call_ids, {:array, :string}, default: []
     field :lock_version, :integer, default: 1
 
     timestamps(type: :utc_datetime_usec)
   end
 
-  @columns ~w(ready prompting session_id received sent turns reported_nano stops system_in_prompt generation)a
+  @columns ~w(harness_id ready prompting session_id session_started received sent turns
+              reported_nano stops system_in_prompt generation written tool_call_ids)a
 
   def overwrite(%__MODULE__{} = link) do
     holding_a_client = change(%{link | client: %Client{}})

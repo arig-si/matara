@@ -35,8 +35,7 @@ defmodule Matara.Execution.TimekeepingTest do
     {agent, provider} = start_agent(ctx, [hold: true] ++ opts)
     Execution.ensure_work_item(id, ctx.options)
     wb = make_ready(provider)
-    await_turn_start(id)
-    assert [%{ended_at: nil}] = lines(id, :turn)
+    await_turns(id, &match?([%{ended_at: nil}], &1))
     script_list(provider, wb)
     %{id: id, agent: agent, provider: provider, wb: wb}
   end
@@ -49,8 +48,15 @@ defmodule Matara.Execution.TimekeepingTest do
     )
   end
 
-  defp await_turn_start(id),
-    do: assert_receive({:execution_work_item, ^id, {:turn_started, _}}, 5_000)
+  defp await_turns(id, holds?, tries \\ 200) do
+    turns = lines(id, :turn)
+
+    cond do
+      holds?.(turns) -> turns
+      tries == 0 -> flunk("the Turns of #{id} are #{inspect(turns)}")
+      true -> Process.sleep(10) && await_turns(id, holds?, tries - 1)
+    end
+  end
 
   defp cancel(id) do
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
@@ -103,31 +109,26 @@ defmodule Matara.Execution.TimekeepingTest do
   test "a Turn ends when the agent stops", ctx do
     run = in_turn(ctx)
     ScriptedAgent.release(run.agent, :ok)
-    await_turn_end(run.id)
-    assert [%{ended_at: %DateTime{}} | _] = lines(run.id, :turn)
+    await_turns(run.id, &match?([%{ended_at: %DateTime{}} | _], &1))
   end
 
   test "an agent that works without a prompt gets a Turn of its own", ctx do
     run = in_turn(ctx)
     ScriptedAgent.release(run.agent, :ok)
-    await_turn_end(run.id)
-    Timesheets.subscribe_timesheets(@owner, %WorkOrder{id: timesheet(run.id).work_order_id})
+    await_idle(run.id)
 
     ScriptedAgent.report(run.agent, %{state: "running"})
-    assert_receive {:updated, _}, 2_000
-    assert [%{ended_at: %DateTime{}}, %{ended_at: nil}] = lines(run.id, :turn)
+    await_turns(run.id, &match?([%{ended_at: %DateTime{}}, %{ended_at: nil}], &1))
 
     ScriptedAgent.report(run.agent, %{state: "idle", stopReason: "end_turn"})
-    assert_receive {:updated, _}, 2_000
-    assert [_, %{ended_at: %DateTime{}}] = lines(run.id, :turn)
-    refute_received {:execution_work_item, _, {:turn_started, _}}
+    await_turns(run.id, &match?([_, %{ended_at: %DateTime{}}], &1))
   end
 
   test "a Turn ends when its Work Item does", ctx do
     run = in_turn(ctx)
     cancel(run.id)
     assert_receive {:execution_work_item, _, {:workbench_destroyed, _}}, 3_000
-    assert [%{ended_at: %DateTime{}}] = lines(run.id, :turn)
+    await_turns(run.id, &match?([%{ended_at: %DateTime{}}], &1))
   end
 
   test "a Turn stays open while Matara restarts", ctx do
@@ -155,9 +156,8 @@ defmodule Matara.Execution.TimekeepingTest do
 
     provider = connect_agent(ctx, run.agent, attach: attach)
     script_list(provider, run.wb)
-    await_turn_start(run.id)
 
-    assert [%{ended_at: %DateTime{}}, %{ended_at: nil}] = lines(run.id, :turn)
+    await_turns(run.id, &match?([%{ended_at: %DateTime{}}, %{ended_at: nil}], &1))
   end
 
   test "a Turn without an LLM Worker ends when the record of its Workbench is deleted", ctx do
@@ -167,12 +167,15 @@ defmodule Matara.Execution.TimekeepingTest do
 
     Workbenches.delete(run.wb, ctx.options.extensions)
 
-    assert [%{ended_at: %DateTime{}}] = lines(run.id, :turn)
+    await_turns(run.id, &match?([%{ended_at: %DateTime{}}], &1))
   end
 
   test "a line that cannot be written is logged" do
     assert capture_log(fn ->
-             Timekeeping.turn_started(%Timesheet{id: Ecto.UUID.generate(), work_item_id: "no-id"})
+             Timekeeping.workbench_wait_ended(%Timesheet{
+               id: "no-uuid",
+               work_item_id: "no-id"
+             })
            end) =~
              "Could not write the Timesheet of no-id"
   end

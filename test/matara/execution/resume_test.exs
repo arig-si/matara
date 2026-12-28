@@ -9,7 +9,6 @@ defmodule Matara.Execution.ResumeTest do
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.Workbenches
-  alias Matara.Execution.WorkerScope
   alias Matara.Ids
   alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedAgent
@@ -70,7 +69,6 @@ defmodule Matara.Execution.ResumeTest do
         state: :ready
       )
 
-    :ok = WorkerScope.assign(id)
     WorkSubscribers.run(WorkSubscribers.all())
 
     {:ok, agent} = ScriptedAgent.start_link(self(), [])

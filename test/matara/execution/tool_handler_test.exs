@@ -5,13 +5,11 @@ defmodule Matara.Execution.ToolHandlerTest do
 
   alias ACP2.McpRequest
   alias Matara.Execution.ToolHandler
-  alias Matara.Execution.WorkerScope
   alias Matara.WorkSubscribers
   alias MataraWeb.WorkItemMcp.InProcess
 
   setup do
     id = work_item(nil, %{}, %{}, [])
-    :ok = WorkerScope.assign(id)
     WorkSubscribers.run(WorkSubscribers.all())
     %{id: id, handler: ToolHandler.handler(id, InProcess)}
   end

@@ -73,7 +73,7 @@ defmodule Matara.Revisions.Station do
       description:
         "UTF-8 shell script without NUL. An empty string is a no-op script. " <>
           "Null clears the script. " <>
-          "Matara runs it in the Workbench before the agent starts."
+          "Matara runs it in the Workbench before the Harness starts."
     }
   )
 

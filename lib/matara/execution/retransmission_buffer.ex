@@ -1,5 +1,5 @@
 defmodule Matara.Execution.RetransmissionBuffer do
-  @moduledoc "The messages Matara sent to an agent and the provider has not confirmed, kept to send again after a rejoin."
+  @moduledoc "The messages Matara sent to a Harness and the provider has not confirmed, kept to send again after a rejoin."
 
   import Ecto.Query
 

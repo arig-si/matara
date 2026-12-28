@@ -3,6 +3,8 @@ defmodule Matara.ExecutionEvents do
 
   import ExUnit.Assertions
 
+  alias Matara.Execution.Events.SessionIdle
+
   def await_blocker(id, timeout \\ 5_000) do
     receive do
       {:execution_work_item, ^id, {:blocker_raised, reason}} -> reason
@@ -11,11 +13,11 @@ defmodule Matara.ExecutionEvents do
     end
   end
 
-  def await_turn_end(id, timeout \\ 5_000) do
+  def await_idle(id, timeout \\ 5_000) do
     receive do
-      {:execution_work_item, ^id, {:turn_ended, outcome}} -> outcome
+      {:execution_work_item, ^id, %SessionIdle{outcome: outcome}} -> outcome
     after
-      timeout -> flunk("a Turn of #{id} did not end")
+      timeout -> flunk("the session of #{id} did not become idle")
     end
   end
 
@@ -29,17 +31,17 @@ defmodule Matara.ExecutionEvents do
 
   def await_rejoined(id, timeout \\ 5_000) do
     receive do
-      {:execution_work_item, ^id, :agent_rejoined} -> :ok
+      {:execution_work_item, ^id, :harness_rejoined} -> :ok
     after
-      timeout -> flunk("the agent of #{id} did not rejoin")
+      timeout -> flunk("the Harness of #{id} did not rejoin")
     end
   end
 
   def await_replacement(id, timeout \\ 5_000) do
     receive do
-      {:execution_work_item, ^id, {:worker_started, _}} -> :ok
+      {:execution_work_item, ^id, {:server_started, _}} -> :ok
     after
-      timeout -> flunk("#{id} got no new worker")
+      timeout -> flunk("#{id} got no new server")
     end
   end
 

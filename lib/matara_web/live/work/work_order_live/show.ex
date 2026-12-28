@@ -356,6 +356,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
       station: item.station,
       blocker: blocker(item.blocker, now),
       took: Format.duration(item.took_seconds),
+      worker: item.worker_state && to_string(item.worker_state),
       worked: if(item.turns == 0, do: "not yet", else: Format.duration(item.worked_seconds)),
       turns: item.turns,
       waitedToStart: Format.duration(item.waited_to_start_seconds),
@@ -393,6 +394,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   defp heading(%{kind: :answered, by: by}), do: "#{by || "Someone"} answered"
   defp heading(%{kind: :closed, by: by}), do: "#{by || "Someone"} closed the Ask unanswered"
   defp heading(%{kind: :send_back, by: by}), do: "#{by || "Someone"} sent it back"
+
+  defp heading(%{kind: :worker_assigned}), do: "A Worker was assigned"
+  defp heading(%{kind: :worker_started}), do: "The Worker started working"
+  defp heading(%{kind: :worker_gone}), do: "The Worker is gone"
 
   defp heading(%{kind: :workbench_wait, open?: true, seconds: seconds}),
     do: "Waiting for a Workbench for #{Format.duration(seconds)}"

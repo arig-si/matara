@@ -10,9 +10,8 @@ defmodule Matara.Execution.RecoveryTest do
   alias Matara.Access.Scope
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.LlmWorker
   alias Matara.Execution.Workbenches
-  alias Matara.Execution.WorkerScope
+  alias Matara.Execution.WorkbenchServer
   alias Matara.Ids
   alias Matara.WorkbenchProviders
   alias MataraWeb.ScriptedWorkbenchProvider
@@ -23,7 +22,7 @@ defmodule Matara.Execution.RecoveryTest do
     setup_execution(timings: Map.get(tags, :timings, []))
   end
 
-  defp worker(ctx, id), do: LlmWorker.whereis(ctx.options, id)
+  defp worker(ctx, id), do: WorkbenchServer.whereis(ctx.options, id)
 
   defp running_agent(ctx, opts \\ []) do
     id = work_item(ctx.provider)
@@ -71,7 +70,7 @@ defmodule Matara.Execution.RecoveryTest do
           send(pid, {:workbench_provider, ctx.provider.id, :connected})
 
           try do
-            LlmWorker.status(ctx.options, id)
+            WorkbenchServer.status(ctx.options, id)
           catch
             :exit, _ -> :ok
           end
@@ -110,7 +109,7 @@ defmodule Matara.Execution.RecoveryTest do
     refute_received {:from_matara, "workbench/destroy", _}
   end
 
-  test "an LlmWorker that crashes is replaced with a growing delay, not at once", ctx do
+  test "an WorkbenchServer that crashes is replaced with a growing delay, not at once", ctx do
     run = running_agent(ctx)
 
     ScriptedWorkbenchProvider.script(
@@ -145,7 +144,9 @@ defmodule Matara.Execution.RecoveryTest do
 
     log =
       capture_log(fn ->
-        ScriptedWorkbenchProvider.notify(provider, "agent/exited", %{"workbenchId" => wb})
+        ScriptedWorkbenchProvider.notify(provider, "workbench/changed", %{
+          "workbench" => workbench(wb, "general", "failed", "r")
+        })
 
         for _try <- 1..3, do: assert_receive(:destroy_tried, 1_000)
         assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
@@ -153,20 +154,18 @@ defmodule Matara.Execution.RecoveryTest do
 
     assert log =~ "Could not destroy Workbench #{wb}"
     assert {:ok, []} = Execution.list_workbenches(@owner)
-    assert [%{reason: "agent_exited"}] = blockers(id)
+    assert [%{reason: "workbench_failed"}] = blockers(id)
   end
 
   test "a connection that is not there is waited out, not blocked on", ctx do
     idle = workbench_provider_fixture(@owner, %{name: "idle"})
     id = work_item([ctx.provider, idle])
     wb = record(idle, id, :creating)
-    :ok = WorkerScope.assign(id)
 
     watch([:provider_request, :stop], %{work_item_id: id})
 
     {:ok, pid} =
-      LlmWorker.start(ctx.options, %{
-        timesheet: timesheet(id),
+      WorkbenchServer.start(ctx.options, %{
         work_item_id: id,
         workbench_id: wb,
         provider_id: idle.id,
@@ -198,7 +197,6 @@ defmodule Matara.Execution.RecoveryTest do
   test "a resume that gets an error from the provider is tried again", ctx do
     id = work_item(ctx.provider)
     wb = record(ctx.provider, id)
-    :ok = WorkerScope.assign(id)
     Matara.WorkSubscribers.run(Matara.WorkSubscribers.all())
 
     flaky =
@@ -220,7 +218,7 @@ defmodule Matara.Execution.RecoveryTest do
       capture_log(fn ->
         send(pid, {:session_ended, self(), :done})
         send(pid, {:ready_timeout, stale})
-        assert {:ok, _status} = LlmWorker.status(ctx.options, run.id)
+        assert {:ok, _status} = WorkbenchServer.status(ctx.options, run.id)
       end)
 
     assert log =~ "Unexpected :info event {:session_ended, #{inspect(self())}, :done} in attached"

@@ -16,6 +16,9 @@ defmodule Matara.Work.Projections.WorkItemsTest do
   alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Events.WorkItemWorkerAssigned
+  alias Matara.Work.Events.WorkItemWorkerGone
+  alias Matara.Work.Events.WorkItemWorkerStarted
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
   alias Matara.Work.History
@@ -156,11 +159,51 @@ defmodule Matara.Work.Projections.WorkItemsTest do
            }, :returned,
            [state: "in_review", result_text_id: text, returned_attempt: 2, state_changed_at: at]},
           {%WorkItemAccepted{accepted_at: at, attempt: 2, state: :accepted}, :accepted,
-           [state: "accepted", ended_at: at, state_changed_at: at]},
+           [
+             state: "accepted",
+             ended_at: at,
+             worker_state: nil,
+             state_changed_at: at,
+             worker_state_changed_at: at
+           ]},
           {%WorkItemRejected{rejected_at: at, reason_text_id: text, attempt: 1, state: :in_work},
            :rejected, [state: "in_work", attempt: 2, state_changed_at: at]},
           {%WorkItemCancelled{cancelled_at: at, reason_text_id: text, state: :cancelled},
-           :cancelled, [state: "cancelled", ended_at: at, state_changed_at: at]}
+           :cancelled,
+           [
+             state: "cancelled",
+             ended_at: at,
+             worker_state: nil,
+             state_changed_at: at,
+             worker_state_changed_at: at
+           ]}
+        ] do
+      assert event |> struct!(ids) |> update() == {step, changes}
+    end
+  end
+
+  test "follows the life of its Workers", %{work_order_id: wo, id: id} do
+    ids = %{work_order_id: wo, work_item_id: id}
+    at = DateTime.utc_now()
+
+    for {event, step, changes} <- [
+          {%WorkItemWorkerAssigned{worker: "worker:1", worker_reference: "a", assigned_at: at},
+           :worker_assigned,
+           [
+             worker: "worker:1",
+             worker_reference: "a",
+             worker_state: :assigned,
+             worker_state_changed_at: at
+           ]},
+          {%WorkItemWorkerStarted{worker_reference: "a", started_at: at}, :worker_started,
+           [worker_state: :working, worker_state_changed_at: at]},
+          {%WorkItemWorkerGone{worker_reference: "a", reason: "Lost", gone_at: at}, :worker_gone,
+           [
+             worker: nil,
+             worker_reference: nil,
+             worker_state: :waiting,
+             worker_state_changed_at: at
+           ]}
         ] do
       assert event |> struct!(ids) |> update() == {step, changes}
     end

@@ -10,19 +10,20 @@ defmodule Matara.Execution.BlockersTest do
     assert {:blocker, "harness_unsupported", "nope"} =
              Blockers.from_failure({:unsupported, "nope"})
 
-    assert {:blocker, "agent_restarted_too_often", _} = Blockers.from_failure(:too_many_stops)
+    assert {:blocker, "harness_restarted_too_often", _} = Blockers.from_failure(:too_many_stops)
 
-    assert {:blocker, "agent_exited", "The agent exited with code 3."} =
-             Blockers.from_failure({:agent_exited, 3})
+    assert {:blocker, "harness_exited", "The Harness exited with code 3."} =
+             Blockers.from_failure({:harness_exited, 3})
 
-    assert {:blocker, "agent_start_failed", _} = Blockers.from_failure({:agent_start_failed, :x})
+    assert {:blocker, "harness_start_failed", _} =
+             Blockers.from_failure({:harness_start_failed, :x})
 
-    assert {:blocker, "agent_failed", "The agent session failed: :boom"} =
+    assert {:blocker, "harness_failed", "The session failed: :boom"} =
              Blockers.from_failure(:boom)
   end
 
-  test "an agent that exited without a code" do
-    assert {:blocker, "agent_exited", "The agent exited."} = Blockers.agent_exited(nil)
+  test "a Harness that exited without a code" do
+    assert {:blocker, "harness_exited", "The Harness exited."} = Blockers.harness_exited(nil)
   end
 
   test "a Workbench that failed without a message" do
@@ -38,10 +39,5 @@ defmodule Matara.Execution.BlockersTest do
 
     assert {:blocker, "setup_failed", "Setup failed at the Station's setup script: " <> _} =
              Blockers.setup_unreadable()
-  end
-
-  test "the Turns an agent failed in a row" do
-    assert {:blocker, "gave_up", "The agent failed 4 Turns in a row: :boom"} =
-             Blockers.gave_up(4, :boom)
   end
 end

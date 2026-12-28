@@ -26,4 +26,4 @@ A request assigned to a *Supplier* within a *Work Order*.
 A tree of *Work Items* pinned to one *Revision*.
 
 **Worker**:
-The one assigned to work on a *Work Item* for its *Supplier*. A *Work Item* has at most one at a time, and a new assignment replaces the previous one.
+The one assigned to work on a *Work Item* for its *Supplier*. A *Work Item* has at most one at a time. It waits for a *Worker*, has one assigned, or has one working on it, and it waits again when its *Worker* is gone.

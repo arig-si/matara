@@ -21,6 +21,9 @@ defmodule Matara.Work.WorkOrderTest do
   alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Events.WorkItemWorkerAssigned
+  alias Matara.Work.Events.WorkItemWorkerGone
+  alias Matara.Work.Events.WorkItemWorkerStarted
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
   alias Matara.Work.WorkOrder
@@ -106,6 +109,10 @@ defmodule Matara.Work.WorkOrderTest do
     do: act!(work_order, :push_back_work_item, push_back_params(ctx, rounds))
 
   defp return(ctx, work_order), do: act!(work_order, :return_work_item, return_params(ctx))
+
+  defp assign_params(params) do
+    Enum.into(params, %{worker: "worker:1", worker_reference: "first", at: DateTime.utc_now()})
+  end
 
   defp commit_params(ctx), do: %{work_item_id: ctx.root, understanding: "I will deliver"}
 
@@ -636,7 +643,7 @@ defmodule Matara.Work.WorkOrderTest do
                act(work_order, :push_back_work_item, push_back_params(ctx, 1))
 
       assert message ==
-               "You have used all 1 rounds of push back on Work Item #{ctx.root}. Disagree and commit with commit_work_item."
+               "You have used all 1 rounds of push back on Work Item #{ctx.root}."
 
       assert {:ok, _events, _work_order} =
                act(work_order, :commit_work_item, commit_params(ctx))
@@ -1107,7 +1114,9 @@ defmodule Matara.Work.WorkOrderTest do
     test "is on a Blocker's events", ctx do
       %{station_id: customer_station_id, child: %{id: id, station_id: station_id}} = ctx
       blocker_id = Ids.new_blocker_id()
-      work_order = act!(ctx.work_order, :assign_worker, %{work_item_id: id, worker: "packer"})
+
+      work_order =
+        act!(ctx.work_order, :assign_worker, assign_params(%{work_item_id: id, worker: "packer"}))
 
       assert {:ok, [%BlockerRaised{raised_by_station_id: ^station_id} = raised]} =
                WorkOrder.raise_blocker(work_order, %{
@@ -1682,6 +1691,83 @@ defmodule Matara.Work.WorkOrderTest do
                  reason: nil,
                  cancelled_by_user_id: nil
                })
+    end
+  end
+
+  describe "the life of a Worker" do
+    setup ctx do
+      %{
+        first: assign_params(%{work_item_id: ctx.root, reason: "Lost"}),
+        second: assign_params(%{work_item_id: ctx.root, worker_reference: "second"})
+      }
+    end
+
+    test "waits, is assigned a Worker that starts working, and waits again when it is gone",
+         ctx do
+      assert %{worker_state: :waiting, worker: nil} = item(ctx.work_order, ctx)
+
+      assert {:ok, [%WorkItemWorkerAssigned{worker_reference: "first"}], assigned} =
+               act(ctx.work_order, :assign_worker, ctx.first)
+
+      assert %{worker_state: :assigned, worker: "worker:1"} = item(assigned, ctx)
+
+      assert {:ok, [%WorkItemWorkerStarted{worker_reference: "first"}], working} =
+               act(assigned, :report_worker_started, ctx.first)
+
+      assert %{worker_state: :working} = item(working, ctx)
+
+      assert {:ok, [%WorkItemWorkerGone{worker_reference: "first", reason: "Lost"}], waiting} =
+               gone(working, ctx.first)
+
+      assert %{worker_state: :waiting, worker: nil, worker_reference: nil} =
+               item(waiting, ctx)
+    end
+
+    test "tells each thing once", ctx do
+      assigned = act!(ctx.work_order, :assign_worker, ctx.first)
+      assert {:ok, [], _} = act(assigned, :assign_worker, ctx.first)
+
+      working = act!(assigned, :report_worker_started, ctx.first)
+      assert {:ok, [], _} = act(working, :report_worker_started, ctx.first)
+
+      {:ok, _events, waiting} = gone(working, ctx.first)
+      assert {:ok, [], _} = gone(waiting, ctx.first)
+    end
+
+    test "does not take what is told of an earlier Worker for the one that has it now", ctx do
+      {:ok, _events, waiting} =
+        ctx.work_order |> act!(:assign_worker, ctx.first) |> gone(ctx.first)
+
+      work_order = act!(waiting, :assign_worker, ctx.second)
+
+      assert {:error, {:rule, _}} = act(work_order, :report_worker_started, ctx.first)
+
+      assert {:ok, [], _} =
+               gone(work_order, ctx.first)
+
+      assert %{worker_state: :assigned, worker_reference: "second"} = item(work_order, ctx)
+    end
+
+    test "is over when the Work Item ends", ctx do
+      ended =
+        ctx.work_order
+        |> act!(:assign_worker, ctx.first)
+        |> act!(:commit_work_item, commit_params(ctx))
+        |> act!(:return_work_item, return_params(ctx))
+        |> act!(:accept_work_item, %{
+          work_item_id: ctx.root,
+          at: DateTime.utc_now(),
+          accepted_by_station_id: nil,
+          accepted_by_user_id: ctx.user_id
+        })
+
+      assert %{state: :accepted, worker_state: nil} = item(ended, ctx)
+      assert {:error, {:rule, _}} = act(ended, :assign_worker, ctx.second)
+    end
+
+    defp gone(work_order, params) do
+      with {:ok, events} <- WorkOrder.report_worker_gone(work_order, params),
+           do: {:ok, events, rebuild(work_order, events)}
     end
   end
 end

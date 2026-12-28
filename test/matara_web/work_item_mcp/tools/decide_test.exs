@@ -39,7 +39,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.DecideTest do
     "anger" => %{"refused" => "No customer is in the state."}
   }
   @ask %{"state" => "Reference product photo.", "questions" => @questions}
-  @none_available "No decision provider is available on this installation now. You can report this if you cannot complete your Work Item without it."
+  @none_available "No decision provider is available on this installation now."
 
   setup do
     Extensions.subscribe_to_faults()

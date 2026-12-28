@@ -9,9 +9,8 @@ defmodule Matara.Execution.DispatcherTest do
   alias Matara.EventStore
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.LlmWorker
   alias Matara.Execution.Workbenches
-  alias Matara.Execution.WorkerScope
+  alias Matara.Execution.WorkbenchServer
   alias Matara.Execution.WorkItemWakeups
   alias Matara.Extensions
   alias Matara.Ids
@@ -68,9 +67,9 @@ defmodule Matara.Execution.DispatcherTest do
   end
 
   test "a Work Item is placed again once its Blocker is projected as cleared", ctx do
+    stop_supervised!(Matara.Listeners)
     id = work_item(ctx.provider)
-    :ok = WorkerScope.assign(id)
-    :ok = WorkerScope.raise_blocker(id, "agent_failed", "boom")
+    raise_blocker(id)
     assert [%{id: blocker_id}] = blockers(id)
     {_agent, _provider} = start_agent(ctx, [])
     start_supervised!({WorkItemWakeups, ctx.options})
@@ -152,7 +151,7 @@ defmodule Matara.Execution.DispatcherTest do
     Execution.ensure_work_item(id, ctx.options)
     wb = make_ready(provider)
     assert_receive {:prompt, _}
-    assert {:ok, %{state: :attached}} = LlmWorker.status(ctx.options, id)
+    assert {:ok, %{state: :attached}} = WorkbenchServer.status(ctx.options, id)
 
     shutdown_dispatcher(ctx.options)
 

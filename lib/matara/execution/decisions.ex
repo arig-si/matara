@@ -10,7 +10,7 @@ defmodule Matara.Execution.Decisions do
 
   @list_timeout_ms to_timeout(second: 10)
   @timeout_ms to_timeout(minute: 2)
-  @none_available "No decision provider is available on this installation now. You can report this if you cannot complete your Work Item without it."
+  @none_available "No decision provider is available on this installation now."
 
   def providers do
     Extensions.decision_provider_extensions()

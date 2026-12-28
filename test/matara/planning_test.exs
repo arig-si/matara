@@ -210,7 +210,7 @@ defmodule Matara.PlanningTest do
         after_next_read(fn -> {:ok, _} = upsert(ctx, [part(key)]) end)
 
         assert refusal(ctx, [part("late")]) == [
-                 "Another call changed your Work Plan at the same time, so nothing of this one was saved. Call upsert_work_plan again."
+                 "Another call changed your Work Plan at the same time, so nothing of this one was saved."
                ]
 
         assert keys(ctx) == kept
@@ -226,7 +226,7 @@ defmodule Matara.PlanningTest do
       assert upsert(ctx, reopen) ==
                {:error,
                 {:rule,
-                 "Work Item #{ctx.root} is in_review. You can only upsert_work_plan while it is in_handoff or pushed_back or in_work."}}
+                 "Work Item #{ctx.root} is in_review. Its Work Plan can only change while it is in_handoff or pushed_back or in_work."}}
 
       {:ok, _, _version} = reject_work_item(ctx.member, ctx.root, %{"reason" => "Again"})
       assert {:ok, %{parts: [%{state: :started}]}} = upsert(ctx, reopen)
@@ -257,12 +257,7 @@ defmodule Matara.PlanningTest do
       end
 
       assert fetch.("cor") ==
-               refusal.(
-                 "It has no Work Parts. Add one with upsert_work_plan first, or leave work_part out."
-               )
-
-      use_them =
-        " Use one of them, add a new one with upsert_work_plan first, or leave work_part out."
+               refusal.("It has no Work Parts.")
 
       for {key, has} <- [
             {"core", "It has core."},
@@ -270,7 +265,7 @@ defmodule Matara.PlanningTest do
             {"docs", "It has core, build and docs."}
           ] do
         {:ok, _} = upsert(ctx, [part(key)])
-        assert fetch.("cor") == refusal.(has <> use_them)
+        assert fetch.("cor") == refusal.(has)
       end
 
       assert {:ok, %{key: "build"}} = fetch.("build")
@@ -417,8 +412,7 @@ defmodule Matara.PlanningTest do
 
       assert check(ctx.supplier, ctx) ==
                {:error,
-                {:rule,
-                 "These Work Parts are not done or cancelled: core, build, release. Update them with upsert_work_plan, then call return_result again."}}
+                {:rule, "These Work Parts are not done or cancelled: core, build, release."}}
 
       {:ok, _} =
         upsert(ctx, [
@@ -427,9 +421,7 @@ defmodule Matara.PlanningTest do
         ])
 
       assert check(ctx.supplier, ctx) ==
-               {:error,
-                {:rule,
-                 "These Work Parts are not done or cancelled: release. Update them with upsert_work_plan, then call return_result again."}}
+               {:error, {:rule, "These Work Parts are not done or cancelled: release."}}
 
       {:ok, _} = upsert(ctx, [%{"key" => "release", "state" => "done"}])
       assert check(ctx.supplier, ctx) == :ok

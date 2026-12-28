@@ -8,6 +8,9 @@ defmodule Matara.Execution.EventsTest do
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.Execution
+  alias Matara.Execution.Events.SessionIdle
+  alias Matara.Execution.Events.SessionRunning
+  alias Matara.Execution.Events.SessionStarted
   alias Matara.Execution.Workbench
   alias Matara.WorkFixtures
 
@@ -15,13 +18,13 @@ defmodule Matara.Execution.EventsTest do
     setup_execution()
   end
 
-  test "a Work Item's Workbench and agent are published from placement to destruction", ctx do
+  test "a Work Item's Workbench and session are published from placement to destruction", ctx do
     id = work_item(ctx.provider)
     ids = %{work_item_id: id}
     watch([:workbench, :ready], ids)
-    watch([:agent, :started], ids)
-    watch([:turn, :start], ids)
-    watch([:turn, :stop], ids)
+    watch([:harness, :started], ids)
+    watch([:prompt, :start], ids)
+    watch([:prompt, :stop], ids)
     watch([:provider_request, :stop], ids)
     watch([:workbench, :destroyed], ids)
     watch([:blocker_raised], ids)
@@ -31,26 +34,26 @@ defmodule Matara.Execution.EventsTest do
     wb = make_ready(provider)
 
     assert_receive {:execution_work_item, ^id,
-                    {:worker_started, %{workbench_id: ^wb, recovered?: false}}}
+                    {:server_started, %{workbench_id: ^wb, recovered?: false}}}
 
     assert_receive {:execution_work_item, ^id, {:workbench_changed, %Workbench{state: :creating}}}
     assert_receive {:execution_work_item, ^id, {:workbench_changed, %Workbench{state: :ready}}}
-    assert_receive {:execution_work_item, ^id, {:agent_started, %{restarted?: false}}}
-    assert_receive {:execution_work_item, ^id, {:turn_started, %{turn: 1}}}
+    assert_receive {:execution_work_item, ^id, %SessionStarted{}}
+    assert_receive {:execution_work_item, ^id, %SessionRunning{}}
     assert_receive {:execution_work_item, ^id, {:cost_reported, 500_000_000}}
-    assert_receive {:execution_work_item, ^id, {:turn_ended, :ok}}
+    assert_receive {:execution_work_item, ^id, %SessionIdle{outcome: :done}}
 
     assert_receive {:telemetry, [:workbench, :ready], %{duration: ready}, %{workbench_id: ^wb}}
     assert ready >= 0
 
-    assert_receive {:telemetry, [:agent, :started], %{duration: _},
+    assert_receive {:telemetry, [:harness, :started], %{duration: _},
                     %{mode: :fresh, provider_id: _}}
 
-    assert_receive {:telemetry, [:turn, :start], _,
-                    %{turn: 1, harness: "claude-code", model: "m"}}
+    assert_receive {:telemetry, [:prompt, :start], _,
+                    %{prompt: 1, harness: "claude-code", model: "m"}}
 
-    assert_receive {:telemetry, [:turn, :stop], %{duration: _, cost_nano: 500_000_000},
-                    %{turn: 1, outcome: :ok, workbench_id: ^wb}}
+    assert_receive {:telemetry, [:prompt, :stop], %{duration: _, cost_nano: 500_000_000},
+                    %{prompt: 1, outcome: :ok, workbench_id: ^wb}}
 
     assert_receive {:telemetry, [:provider_request, :stop], %{duration: _},
                     %{kind: :create, result: :ok}}

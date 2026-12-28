@@ -6,12 +6,11 @@ defmodule Matara.Execution.Workbenches do
   alias Matara.Access
   alias Matara.Access.AccessToken
   alias Matara.Access.Scope
-  alias Matara.Execution.Timekeeping
+  alias Matara.Execution.AcpLinks
+  alias Matara.Execution.Harnesses
   alias Matara.Execution.Workbench
-  alias Matara.Execution.WorkerScope
   alias Matara.Extensions
   alias Matara.Repo
-  alias Matara.Timesheets
 
   def insert(attrs), do: %Workbench{} |> Workbench.changeset(Map.new(attrs)) |> Repo.insert()
 
@@ -36,7 +35,7 @@ defmodule Matara.Execution.Workbenches do
   def create_token(workbench_id, work_item_id) do
     Repo.transact(fn ->
       with {:ok, token} <-
-             Access.create_token(%{principal: WorkerScope.principal(work_item_id)}) do
+             Access.create_token(%{principal: Scope.worker(work_item_id).principal}) do
         case update(workbench_id, access_token_id: token.id) do
           {:ok, _workbench} -> {:ok, token}
           :none -> {:error, :workbench_gone}
@@ -57,10 +56,12 @@ defmodule Matara.Execution.Workbenches do
 
     deleted =
       Repo.transact(fn ->
+        link = AcpLinks.fetch(workbench_id)
+
         case Repo.delete_all(query) do
           {1, [workbench]} ->
             revoke_token(workbench)
-            {:ok, workbench}
+            {:ok, {workbench, if(link, do: Harnesses.lose(link, :workbench_gone), else: [])}}
 
           {0, []} ->
             {:error, :not_found}
@@ -68,8 +69,8 @@ defmodule Matara.Execution.Workbenches do
       end)
 
     case deleted do
-      {:ok, workbench} ->
-        end_turn(workbench)
+      {:ok, {workbench, events}} ->
+        Harnesses.publish(workbench.work_item_id, events)
         tell_destroyed(workbench, connection_manager)
         {:ok, workbench}
 
@@ -82,12 +83,6 @@ defmodule Matara.Execution.Workbenches do
 
   defp revoke_token(%Workbench{access_token_id: id}),
     do: Access.revoke_token(%AccessToken{id: id})
-
-  defp end_turn(workbench) do
-    with {:ok, timesheet} <-
-           Timesheets.fetch_timesheet(Scope.system(), workbench.work_item_id),
-         do: Timekeeping.turn_ended(timesheet)
-  end
 
   def setup_started?(workbench_id) do
     query =

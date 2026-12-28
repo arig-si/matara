@@ -19,6 +19,9 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Events.WorkItemWorkerAssigned
+  alias Matara.Work.Events.WorkItemWorkerGone
+  alias Matara.Work.Events.WorkItemWorkerStarted
+  alias Matara.Work.WorkerState
   alias Matara.Work.WorkItemState
 
   @primary_key false
@@ -32,6 +35,8 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     field :request_text_id, Ecto.UUID
     field :acceptance_text_id, Ecto.UUID
     field :worker, :string
+    field :worker_reference, :string
+    field :worker_state, Ecto.Enum, values: WorkerState.values(), default: :waiting
     field :budget_nano, :integer
     field :own_spend_nano, :integer, default: 0
     field :spent_nano, :integer, default: 0
@@ -88,13 +93,13 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   end
 
   def apply_event(%__MODULE__{} = item, %WorkItemAccepted{} = event),
-    do: update(item, state: event.state)
+    do: update(item, state: event.state, worker_state: nil)
 
   def apply_event(%__MODULE__{} = item, %WorkItemRejected{} = event),
     do: update(item, state: event.state, attempt: event.attempt + 1)
 
   def apply_event(%__MODULE__{} = item, %WorkItemCancelled{} = event),
-    do: update(item, state: event.state)
+    do: update(item, state: event.state, worker_state: nil)
 
   def apply_event(%__MODULE__{} = item, %WorkItemSpendReported{} = event) do
     item
@@ -111,8 +116,19 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def apply_event(%__MODULE__{} = item, %WorkItemResumed{} = event),
     do: update(item, state: event.state)
 
-  def apply_event(%__MODULE__{} = item, %WorkItemWorkerAssigned{} = event),
-    do: update(item, worker: event.worker)
+  def apply_event(%__MODULE__{} = item, %WorkItemWorkerAssigned{} = event) do
+    update(item,
+      worker: event.worker,
+      worker_reference: event.worker_reference,
+      worker_state: :assigned
+    )
+  end
+
+  def apply_event(%__MODULE__{} = item, %WorkItemWorkerStarted{}),
+    do: update(item, worker_state: :working)
+
+  def apply_event(%__MODULE__{} = item, %WorkItemWorkerGone{}),
+    do: update(item, worker: nil, worker_reference: nil, worker_state: :waiting)
 
   def add_spend(%__MODULE__{} = item, amount),
     do: update(item, spent_nano: item.spent_nano + amount)
@@ -147,6 +163,9 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
   def ended?(item), do: item.state in @ended_states
 
+  def worked_by?(item, reference),
+    do: item.worker_state in [:assigned, :working] and item.worker_reference == reference
+
   def budget_change(%{state: :in_work} = item, _resume?) when item.spent_nano >= item.budget_nano,
     do: :paused
 
@@ -164,9 +183,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def check_not_paused(_item), do: :ok
 
   def check(%{state: :pushed_back} = item, action) when action in [:commit, :push_back] do
-    rule(
-      "Your push back on Work Item #{item.id} is still waiting for your customer's reply. End your turn. The reply arrives in your inbox."
-    )
+    rule("Your push back on Work Item #{item.id} is still waiting for your customer's reply.")
   end
 
   def check(%{state: state} = item, action)
@@ -177,15 +194,11 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   end
 
   def check(%{state: :in_handoff} = item, :amend) do
-    rule(
-      "Work Item #{item.id} is in handoff and has no push back waiting for your reply. Wait for its supplier to commit or push back, or send it an Ask."
-    )
+    rule("Work Item #{item.id} is in handoff and has no push back waiting for your reply.")
   end
 
   def check(%{state: :in_review} = item, :amend) do
-    rule(
-      "Work Item #{item.id} has returned its result. Use accept(item_id) or reject(item_id, reason)."
-    )
+    rule("Work Item #{item.id} has returned its result, which waits to be accepted or rejected.")
   end
 
   def check(%{state: state} = item, :amend) when state in @ended_states,
@@ -201,15 +214,15 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     do: require_state(item, "ask", [:in_handoff, :pushed_back, :in_work, :paused, :in_review])
 
   def check(item, :create_child),
-    do: require_state(item, "create_work_item", [:in_handoff, :pushed_back, :in_work])
+    do: require_state(item, "create a Work Item from it", [:in_handoff, :pushed_back, :in_work])
 
   def check(item, action) when action in [:accept, :reject],
     do: require_state(item, action, [:in_review])
 
   def check(%{state: state} = item, :change_budget) when state in @ended_states,
-    do: require_state(item, "add_budget", @open_states)
+    do: require_state(item, "change its budget", @open_states)
 
-  def check(item, :return), do: require_state(item, "return_result", [:in_work])
+  def check(item, :return), do: require_state(item, "return its result", [:in_work])
   def check(item, :assign_worker), do: require_state(item, "assign a Worker", @open_states)
   def check(item, :raise_blocker), do: require_state(item, "raise a Blocker", @open_states)
   def check(_item, _action), do: :ok

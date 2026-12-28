@@ -394,6 +394,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       state: "in_work",
       station: "tester",
       blocker: %{since: nil, reason: "gave up", detail: nil},
+      worker: "working",
       took: "1 h",
       worked: "2 min",
       turns: 3,
@@ -460,7 +461,8 @@ defmodule MataraWeb.Volt.ServerRenderTest do
 
     assert html =~ ~s(href="/orders/o1?item=child")
     assert html =~ "<strong>all</strong>"
-    assert html =~ "The agent gave up."
+    assert html =~ "Reason: gave up."
+    assert html =~ "Working"
     assert html =~ "3 Turns"
     assert html =~ "Waited for a Workbench"
     assert html =~ "All done."

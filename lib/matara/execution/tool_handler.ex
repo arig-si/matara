@@ -1,13 +1,13 @@
 defmodule Matara.Execution.ToolHandler do
-  @moduledoc "Answers what an agent asks of the Work Item MCP."
+  @moduledoc "Answers what a Harness asks of the Work Item MCP."
 
   alias ACP2.McpRequest
-  alias Matara.Execution.WorkerScope
+  alias Matara.Access.Scope
 
   @server "matara"
 
   def handler(work_item_id, mcp_server) do
-    scope = WorkerScope.scope(work_item_id)
+    scope = Scope.worker(work_item_id)
 
     fn
       %McpRequest{server_id: @server, method: "server/discover"} ->

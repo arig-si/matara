@@ -4,12 +4,12 @@ defmodule Matara.Execution.Dispatcher do
 
   alias Matara.Access.Scope
   alias Matara.Execution.DispatcherDecisions
-  alias Matara.Execution.LlmWorker
   alias Matara.Execution.Timekeeping
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.WorkbenchCleanup
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkbenchPlacement
+  alias Matara.Execution.WorkbenchServer
   alias Matara.Execution.WorkItemEvents
   alias Matara.Execution.WorkItemNeeds
   alias Matara.Execution.WorkItemResync
@@ -358,7 +358,8 @@ defmodule Matara.Execution.Dispatcher do
   defp place_free(state, need) do
     case recorded_workbench(state.options, need.item.id) do
       {:ok, workbench} -> state |> forget(need.work_item_id) |> launch(need, workbench, true)
-      :none -> select_offer(state, need)
+      :none when need.item.worker_state == :waiting -> select_offer(state, need)
+      :none -> forget(state, need.work_item_id)
     end
   end
 
@@ -425,7 +426,6 @@ defmodule Matara.Execution.Dispatcher do
 
   defp launch(state, need, workbench, resume?) do
     args = %{
-      timesheet: need.timesheet,
       work_item_id: need.work_item_id,
       workbench_id: to_string(workbench.id),
       provider_id: workbench.provider_id,
@@ -436,7 +436,7 @@ defmodule Matara.Execution.Dispatcher do
       resume: resume?
     }
 
-    case LlmWorker.start(state.options, args) do
+    case WorkbenchServer.start(state.options, args) do
       {:ok, pid} ->
         monitor(state, need.work_item_id, pid)
 
@@ -444,7 +444,9 @@ defmodule Matara.Execution.Dispatcher do
         state
 
       {:error, reason} ->
-        Logger.error("Could not start the worker of #{need.work_item_id}: #{inspect(reason)}")
+        Logger.error(
+          "Could not start the Workbench server of #{need.work_item_id}: #{inspect(reason)}"
+        )
 
         :back_off = DispatcherDecisions.launch_failed(reason)
         back_off(state, need.work_item_id)

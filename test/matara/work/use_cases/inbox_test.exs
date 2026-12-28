@@ -78,9 +78,9 @@ defmodule Matara.Work.UseCases.InboxTest do
     length(events)
   end
 
-  defp texts(scope, id) do
-    {:ok, %{entries: entries}} = Work.list_unread_entries(scope, id)
-    Enum.map(entries, & &1.text)
+  defp actors(scope, id) do
+    {:ok, %{entries: entries, actor_names: names}} = Work.list_unread_entries(scope, id)
+    Enum.map(entries, &names[&1.actor])
   end
 
   test "writes the entries of a Work Item's inbox as the projection reaches them", ctx do
@@ -97,28 +97,34 @@ defmodule Matara.Work.UseCases.InboxTest do
 
     assert committed.position < returned.position
 
-    assert committed.text ==
-             "packer committed to Work Item #{ctx.child}. Its understanding:\nOK\nNothing needs acknowledging."
+    child = to_string(ctx.child)
 
-    assert returned.text =~ "Result returned by packer for Work Item #{ctx.child}."
+    assert %{
+             kind: :committed,
+             detail: %{"work_item_id" => ^child},
+             understanding_text: %{body: "OK"}
+           } = committed
 
-    assert texts(ctx.packer, ctx.child) == [
-             "Your result was rejected by lead. Reason:\nWrong box"
-           ]
+    assert %{kind: :returned, detail: %{"work_item_id" => ^child}} = returned
+
+    assert {:ok, %{entries: [%{kind: :rejected, reason_text: %{body: "Wrong box"}}]}} =
+             Work.list_unread_entries(ctx.packer, ctx.child)
+
+    assert actors(ctx.packer, ctx.child) == ["lead"]
   end
 
-  test "words an unread entry with the names its actors have when it is read", ctx do
+  test "names the actors of an unread entry as they are called when it is read", ctx do
     {:ok, _, _version} = commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
     settle(ctx)
 
     Repo.update_all(where(Station, name: "packer"), set: [name: "wrapper"])
-    assert ["wrapper committed to" <> _] = texts(ctx.supplier, ctx.root)
+    assert ["wrapper"] = actors(ctx.supplier, ctx.root)
 
     Repo.update_all(Views.WorkItemInboxEntry, set: [actor_id: Ecto.UUID.generate()])
-    assert ["[a deleted station] committed to" <> _] = texts(ctx.supplier, ctx.root)
+    assert [nil] = actors(ctx.supplier, ctx.root)
 
     Repo.update_all(Views.WorkItemInboxEntry, set: [actor_kind: :user])
-    assert ["[a deleted user] committed to" <> _] = texts(ctx.supplier, ctx.root)
+    assert [nil] = actors(ctx.supplier, ctx.root)
   end
 
   test "rebuilds the inbox from the events and keeps what was read", ctx do
@@ -165,8 +171,8 @@ defmodule Matara.Work.UseCases.InboxTest do
 
     settle(ctx)
 
-    assert [text] = texts(ctx.supplier, ctx.root)
-    assert text =~ "Packed again"
+    assert {:ok, %{entries: [entry]}} = Work.list_unread_entries(ctx.supplier, ctx.root)
+    assert entry.result_text.body == "Packed again"
 
     assert {:error, %Ecto.Changeset{}} =
              Work.mark_entries_read(ctx.supplier, ctx.root, "everything")
@@ -183,67 +189,23 @@ defmodule Matara.Work.UseCases.InboxTest do
     assert length(events) == version
   end
 
-  test "lets only the supplier of a Work Item read, mark and follow its inbox", ctx do
+  test "lets only the supplier of a Work Item read and mark its inbox", ctx do
     settle(ctx)
 
     for scope <- [ctx.member, ctx.packer] do
       assert {:error, {:forbidden, _}} = Work.list_unread_entries(scope, ctx.root)
       assert {:error, {:forbidden, _}} = Work.mark_entries_read(scope, ctx.root, 1)
-      assert {:error, {:forbidden, _}} = Work.subscribe_inbox(scope, ctx.root)
     end
 
     assert {:ok, %{entries: [], pending: 0}} =
              Work.list_unread_entries(ctx.supplier, ctx.root)
   end
 
-  test "tells a subscriber about the new entries and states of its Work Item only", ctx do
-    settle(ctx)
-    :ok = Work.subscribe_inbox(ctx.supplier, ctx.root)
-    {root, child} = {to_string(ctx.root), to_string(ctx.child)}
-
+  test "reading the inbox marks what was read", ctx do
     {:ok, _, _version} = commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
-    {:ok, _, _version} = commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
     settle(ctx)
 
-    assert_received {:work_item_inbox, ^root}
-    assert_received {:work_item_inbox, ^root}
-    refute_received {:work_item_inbox, ^child}
-    refute_received {:work_item_inbox, ^root}
-
-    assert {:ok, %{text: "1 new, oldest first:\n\n1. packer committed to " <> _}} =
-             Work.read_inbox(ctx.supplier, ctx.root)
-
-    :ok = Work.unsubscribe_inbox(ctx.root)
-    {:ok, _, _version} = return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
-    settle(ctx)
-
-    refute_received {:work_item_inbox, _id}
-  end
-
-  describe "subscribe_work_item_ended/1" do
-    test "tells the subscriber when the Work Item ends", ctx do
-      child = to_string(ctx.child)
-      :ok = Work.subscribe_work_item_ended(child)
-      item = Work.get_work_item!(ctx.packer, child)
-      refute Work.work_item_ended?(item)
-
-      {:ok, _, _version} = cancel_work_item(ctx.supplier, child, %{"reason" => "Late"})
-      settle(ctx)
-
-      assert_receive {:work_item_ended, ^child}
-      item = Work.get_work_item!(ctx.packer, child)
-      assert Work.work_item_ended?(item)
-    end
-
-    test "tells nothing while the Work Item has not ended", ctx do
-      child = to_string(ctx.child)
-      :ok = Work.subscribe_work_item_ended(child)
-
-      {:ok, _, _version} =
-        commit_work_item(ctx.packer, child, %{"understanding" => "Ok"})
-
-      settle(ctx)
-      refute_received {:work_item_ended, _}
-    end
+    assert {:ok, %{entries: [%{kind: :committed}]}} = Work.read_inbox(ctx.supplier, ctx.root)
+    assert {:ok, %{entries: []}} = Work.read_inbox(ctx.supplier, ctx.root)
   end
 end

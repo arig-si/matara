@@ -1,11 +1,10 @@
 defmodule Matara.Execution.WorkItemNeedsTest do
   use Matara.DataCase, async: true
 
-  import Matara.ExecutionFixtures, only: [work_item: 4]
+  import Matara.ExecutionFixtures, only: [raise_blocker: 1, work_item: 4]
 
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
-  alias Matara.Execution.WorkerScope
   alias Matara.Execution.WorkItemNeeds
   alias Matara.Execution.WorkItemNeeds.Need
   alias Matara.WorkFixtures
@@ -20,11 +19,10 @@ defmodule Matara.Execution.WorkItemNeedsTest do
 
   test "a Work Item with an open Blocker is not wanted" do
     id = work_item(nil, %{}, %{}, [])
-    :ok = WorkerScope.assign(id)
     WorkSubscribers.run(WorkSubscribers.all())
     assert {:ok, _candidate} = WorkItemNeeds.fetch(id)
 
-    :ok = WorkerScope.raise_blocker(id, "agent_failed", "boom")
+    raise_blocker(id)
     WorkSubscribers.run(WorkSubscribers.all())
 
     assert :unwanted = WorkItemNeeds.fetch(id)

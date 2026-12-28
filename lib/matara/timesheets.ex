@@ -1,5 +1,5 @@
 defmodule Matara.Timesheets do
-  @moduledoc "Keeps when the agent of each Work Item worked and when it waited for a Workbench."
+  @moduledoc "Keeps when the Worker of each Work Item worked and when it waited for a Workbench."
   @behaviour Bodyguard.Policy
 
   import Ecto.Query

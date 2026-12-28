@@ -131,7 +131,15 @@ defmodule Matara.WorkFixtures do
     :ok = EventStore.run_in_sandbox(Projections.Asks.projection())
   end
 
-  def worker_scope(work_item_id), do: assign(worker_scope(work_item_id, work_item_id))
+  def worker_scope(work_item_id) do
+    scope = Scope.worker(work_item_id)
+    reference = to_string(work_item_id)
+
+    {:ok, _work_order, _version} =
+      projected(Work.assign_worker(Scope.system(), work_item_id, scope.principal, reference))
+
+    scope
+  end
 
   def blocker_fixture(work_item_id, attrs \\ %{}) do
     id = to_string(Ids.new_blocker_id())
@@ -158,15 +166,6 @@ defmodule Matara.WorkFixtures do
   defp decoded_events(work_order) do
     {:ok, recorded} = EventStore.read(to_string(work_order.id))
     Enum.map(recorded, &Codec.decode/1)
-  end
-
-  defp assign(scope) do
-    {:ok, worker} = Principal.dump(scope.principal)
-
-    {:ok, _work_order, _version} =
-      projected(Work.assign_worker(%Scope{kind: :system}, scope.subject_id, worker))
-
-    scope
   end
 
   defp worker_scope(work_item_id, worker_of) do

@@ -1,17 +1,18 @@
 defmodule Matara.Execution do
-  @moduledoc "Places Work Items on Workbenches and drives their agents."
+  @moduledoc "Places Work Items on Workbenches and runs a Harness in each. It publishes what happens in the session of each Harness."
   @behaviour Bodyguard.Policy
 
   alias Matara.Access.AccessToken
   alias Matara.Access.Principal
+  alias Matara.Access.Scope
   alias Matara.Execution.Decisions
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.ExtensionTools
+  alias Matara.Execution.Harnesses
   alias Matara.Execution.Media
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.Web
   alias Matara.Execution.Workbenches
-  alias Matara.Execution.WorkerScope
   alias Matara.Execution.WorkItemEvents
 
   defdelegate authorize(action, scope, params), to: Matara.Execution.Policy
@@ -19,7 +20,20 @@ defmodule Matara.Execution do
   def authenticate_token(%AccessToken{
         id: token_id,
         principal: %Principal{kind: "worker", id: work_item_id}
-      }), do: {:ok, %{WorkerScope.scope(work_item_id) | token_id: token_id}}
+      }), do: {:ok, %{Scope.worker(work_item_id) | token_id: token_id}}
+
+  defdelegate partition_name, to: Matara.Execution.Partition, as: :name
+  defdelegate decode_event(recorded_event), to: Matara.Execution.Codec, as: :decode
+
+  def start_session(scope, harness_id, instructions) do
+    with :ok <- Bodyguard.permit(__MODULE__, :start_session, scope),
+         do: Harnesses.start_session(harness_id, instructions)
+  end
+
+  def prompt(scope, harness_id, version, text) do
+    with :ok <- Bodyguard.permit(__MODULE__, :prompt, scope),
+         do: Harnesses.prompt(harness_id, version, text)
+  end
 
   def list_workbenches(scope) do
     with :ok <- Bodyguard.permit(__MODULE__, :read_workbenches, scope),
@@ -52,7 +66,7 @@ defmodule Matara.Execution do
          do: {:ok, Web.provider_names()}
   end
 
-  @doc "The tools of their own that Extensions bring to agents now."
+  @doc "The tools of their own that Extensions bring to LLM Workers now."
   def extension_tools(scope) do
     with :ok <- Bodyguard.permit(__MODULE__, :list_extension_tools, scope),
          do: {:ok, ExtensionTools.list()}

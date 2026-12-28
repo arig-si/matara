@@ -20,6 +20,9 @@ defmodule Matara.Work.Projections.History do
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.Events.WorkItemWorkerAssigned
+  alias Matara.Work.Events.WorkItemWorkerGone
+  alias Matara.Work.Events.WorkItemWorkerStarted
   alias Matara.Work.History
   alias Matara.Work.Partition
   alias Matara.Work.Text
@@ -36,6 +39,9 @@ defmodule Matara.Work.Projections.History do
     WorkItemPaused => "paused",
     WorkItemResumed => "resumed",
     WorkItemBudgetChanged => "budget_changed",
+    WorkItemWorkerAssigned => "worker_assigned",
+    WorkItemWorkerStarted => "worker_started",
+    WorkItemWorkerGone => "worker_gone",
     AskAsked => "ask_asked",
     AskAnswered => "ask_answered",
     AskClosed => "ask_closed",
@@ -43,7 +49,7 @@ defmodule Matara.Work.Projections.History do
     BlockerCleared => "blocker_cleared"
   }
 
-  @omitted [:work_order_id, :work_item_id, :state]
+  @omitted [:work_order_id, :work_item_id, :state, :worker, :worker_reference]
   @omitted_suffixes ~w(_by_user_id _by_station_id _at)
 
   def projection do
