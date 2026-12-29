@@ -32,13 +32,13 @@ defmodule Matara.Execution.Session do
 
   def system_prompt(view), do: Prompts.system(view)
 
-  def text({:unread, count}), do: Prompts.wake(count)
-  def text({:failed, cause}), do: Prompts.continue_after(inspect(cause))
+  def prompt({:unread, count}), do: Prompts.wake(count)
+  def prompt({:failed, cause}), do: Prompts.continue_after(inspect(cause))
 
-  def opening_text(%{link: %{system_in_prompt: true}, system: system}, prompt, view),
+  def opening_prompt(%{link: %{system_in_prompt: true}, system: system}, prompt, view),
     do: system <> "\n\n" <> opening(prompt, view)
 
-  def opening_text(_session, prompt, view), do: opening(prompt, view)
+  def opening_prompt(_session, prompt, view), do: opening(prompt, view)
 
   defp opening(:opening, view), do: Prompts.first_prompt(view)
   defp opening(:restarted, _view), do: Prompts.restarted()
