@@ -11,6 +11,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
   alias Matara.WorkbenchProviders
   alias Matara.WorkbenchProviders.Command
   alias Matara.WorkbenchProviders.CommandResult
+  alias Matara.WorkbenchProviders.FileRead
   alias Matara.WorkbenchProviders.FileWrite
   alias Matara.WorkbenchProviders.Offer
   alias Matara.WorkbenchProviders.ProviderError
@@ -414,6 +415,29 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
                "workbenchId" => "wb_1",
                "path" => "images/cat.png",
                "from" => "https://files.example/cat.png?signature=abc",
+               "timeoutMs" => 1_000
+             }
+    end
+
+    test "a file read names the address, hides it from inspection and answers the bytes", ctx do
+      provider = connect(ctx)
+      ScriptedWorkbenchProvider.script(provider, "file/read", {:ok, %{"bytes" => 48_213}})
+
+      file_read = %FileRead{
+        path: "candidates/a.jpg",
+        to: "https://storage.example/a?signature=abc",
+        timeout_ms: 1_000
+      }
+
+      assert {:ok, 48_213} = call(:read_file, @owner, ctx.id, "wb_1", file_read)
+      refute inspect(file_read) =~ "signature"
+
+      assert_receive {:from_matara, "file/read", params}
+
+      assert params == %{
+               "workbenchId" => "wb_1",
+               "path" => "candidates/a.jpg",
+               "to" => "https://storage.example/a?signature=abc",
                "timeoutMs" => 1_000
              }
     end

@@ -92,6 +92,8 @@ defmodule Matara.ExecutionFixtures do
        callers: [self()],
        handlers: %{
          "workbench/exec" => ExtensionRequests,
+         "file/read" => ExtensionRequests,
+         "file/upload" => ExtensionRequests,
          "file/write" => ExtensionRequests,
          "workItem/get" => ExtensionRequests
        }}

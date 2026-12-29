@@ -3,11 +3,13 @@ defmodule Matara.Execution.ExtensionRequests do
   @behaviour Matara.Extensions.RequestHandler
 
   alias Matara.Access.Scope
+  alias Matara.Execution.FileExchange
   alias Matara.Execution.Workbenches
   alias Matara.Ids
   alias Matara.Work
   alias Matara.WorkbenchProviders
   alias Matara.WorkbenchProviders.Command
+  alias Matara.WorkbenchProviders.FileRead
   alias Matara.WorkbenchProviders.FileWrite
   alias Matara.WorkbenchProviders.ProviderError
 
@@ -20,6 +22,7 @@ defmodule Matara.Execution.ExtensionRequests do
   @unknown_work_item {:error, -32_014, "Unknown Work Item"}
   @timed_out {:error, -32_007, "Command timed out"}
   @no_answer {:error, -32_008, "Transfer failed", "the Workbench Provider did not answer"}
+  @no_object_storage {:error, -32_008, "Transfer failed", "Matara has no object storage"}
   @unavailable {:error, -32_012, "Workbench unavailable"}
   @internal_error {:error, -32_603, "Internal error"}
 
@@ -49,6 +52,30 @@ defmodule Matara.Execution.ExtensionRequests do
       |> outcome(file_write.timeout_ms, @no_answer)
     end
   end
+
+  def handle_request(_identifier, "file/read", params) do
+    with {:ok, workbench_id, path} <- parse_file_read(params),
+         {:ok, workbench} <- ready(workbench_id),
+         {:ok, %{to: to, from: from}} <- links(workbench),
+         file_read = %FileRead{path: path, to: to, timeout_ms: @default_timeout_ms},
+         {:ok, read} <-
+           Scope.system()
+           |> WorkbenchProviders.read_file(
+             workbench.provider_id,
+             to_string(workbench.id),
+             file_read
+           )
+           |> outcome(file_read.timeout_ms, @no_answer) do
+      {:ok, Map.put(read, :url, from)}
+    end
+  end
+
+  def handle_request(_identifier, "file/upload", %{"workbenchId" => workbench_id})
+      when is_binary(workbench_id) do
+    with {:ok, workbench} <- ready(workbench_id), do: links(workbench)
+  end
+
+  def handle_request(_identifier, "file/upload", _params), do: @invalid_params
 
   def handle_request(_identifier, "workItem/get", %{"workItemId" => work_item_id})
       when is_binary(work_item_id) do
@@ -84,15 +111,33 @@ defmodule Matara.Execution.ExtensionRequests do
        when is_binary(workbench_id) and is_binary(path) and path != "" and is_binary(from) do
     timeout_ms = params["timeoutMs"] || @default_timeout_ms
 
-    with true <- is_integer(timeout_ms) and timeout_ms in 1..@max_timeout_ms,
-         {:ok, %URI{scheme: "https", host: host}} when host not in [nil, ""] <- URI.new(from) do
+    if is_integer(timeout_ms) and timeout_ms in 1..@max_timeout_ms and fetchable?(from) do
       {:ok, workbench_id, %FileWrite{path: path, from: from, timeout_ms: timeout_ms}}
     else
-      _unfit -> @invalid_params
+      @invalid_params
     end
   end
 
   defp parse_file_write(_params), do: @invalid_params
+
+  defp fetchable?(from) do
+    case URI.new(from) do
+      {:ok, %URI{scheme: "https", host: host}} when host not in [nil, ""] -> true
+      {:ok, %URI{}} -> FileExchange.link?(from)
+      {:error, _part} -> false
+    end
+  end
+
+  defp parse_file_read(%{"workbenchId" => workbench_id, "path" => path})
+       when is_binary(workbench_id) and is_binary(path) and path != "",
+       do: {:ok, workbench_id, path}
+
+  defp parse_file_read(_params), do: @invalid_params
+
+  defp links(workbench) do
+    with {:error, :no_object_storage} <- FileExchange.links(to_string(workbench.id)),
+         do: @no_object_storage
+  end
 
   defp ready(workbench_id) do
     with {:ok, id} <- Ids.parse_workbench_id(workbench_id),
@@ -122,6 +167,7 @@ defmodule Matara.Execution.ExtensionRequests do
   defp outcome({:error, _not_connected}, _timeout_ms, _no_answer), do: @unavailable
 
   defp answer(:ok), do: {:ok, %{}}
+  defp answer({:ok, bytes}) when is_integer(bytes), do: {:ok, %{bytes: bytes}}
 
   defp answer({:ok, result}),
     do:

@@ -14,6 +14,7 @@ defmodule Matara.WorkbenchProviders do
   alias Matara.WorkbenchProviders.Command
   alias Matara.WorkbenchProviders.Connections
   alias Matara.WorkbenchProviders.Events
+  alias Matara.WorkbenchProviders.FileRead
   alias Matara.WorkbenchProviders.FileWrite
   alias Matara.WorkbenchProviders.Presence
   alias Matara.WorkbenchProviders.WorkbenchProvider
@@ -95,6 +96,9 @@ defmodule Matara.WorkbenchProviders do
 
   def write_file(%Scope{}, id, workbench_id, %FileWrite{} = file_write),
     do: Calls.start(id, {:write_file, workbench_id, file_write})
+
+  def read_file(%Scope{}, id, workbench_id, %FileRead{} = file_read),
+    do: Calls.start(id, {:read_file, workbench_id, file_read})
 
   def start_agent(%Scope{}, id, workbench_id, harness, inference \\ nil),
     do: Calls.start(id, {:start_agent, workbench_id, harness, inference})
