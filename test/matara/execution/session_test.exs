@@ -3,97 +3,119 @@ defmodule Matara.Execution.SessionTest do
 
   alias Matara.Execution.Session
 
-  @idle %{link: %{ready: true}, turn: :idle}
-  @session %{
-    link: %{turns: 1, generation: 0, system_in_prompt: false},
-    system: "You are a Station Worker.",
-    retries: 0
-  }
+  @facts %{ready?: true, first_prompt?: false, restarted?: false, system_in_prompt?: false}
+  @first %{@facts | first_prompt?: true}
+  @session %Session{system: "You are a Station Worker."}
   @in_work %{ended: false, state: "in_work", unread: 2}
   @view %{state: "in_work", request: "Count the ducks.", attachments: []}
 
-  test "knows when it is waiting for the agent" do
-    assert Session.idle?(@idle)
-    refute Session.idle?(%{@idle | turn: :prompting})
-    refute Session.idle?(%{@idle | link: %{ready: false}})
-    refute Session.idle?(%{@idle | link: nil})
-  end
-
-  test "ends when the Work Item has ended" do
-    assert :done = Session.next_turn(@session, %{ended: true, state: "accepted", unread: 0})
-  end
-
-  test "sends the opening prompt first" do
-    session = put_in(@session.link.turns, 0)
-
-    assert {:prompt, :opening} = Session.next_turn(session, @in_work)
-
-    assert {:prompt, :opening} =
-             Session.next_turn(session, %{@in_work | state: "in_handoff"})
-  end
-
-  test "tells a restarted agent that it was restarted" do
-    session = put_in(@session.link, %{turns: 0, generation: 1})
-
-    assert {:prompt, :restarted} = Session.next_turn(session, @in_work)
-  end
-
-  test "prompts for what is unread" do
-    assert {:prompt, {:unread, 2}} = Session.next_turn(@session, @in_work)
-  end
-
-  test "waits when nothing is unread or the Work Item is not running" do
-    assert :wait = Session.next_turn(@session, %{@in_work | unread: 0})
-    assert :wait = Session.next_turn(@session, %{@in_work | unread: nil})
-    assert :wait = Session.next_turn(@session, %{@in_work | state: "in_review"})
-
-    session = put_in(@session.link.turns, 0)
-    assert :wait = Session.next_turn(session, %{@in_work | state: "in_review"})
-  end
-
-  test "retries a failed Turn three times, then gives up" do
-    assert {:retry, 1} = Session.next_turn(@session, {:failed, :boom})
-    assert {:retry, 3} = Session.next_turn(%{@session | retries: 2}, {:failed, :boom})
-
-    assert {:give_up, {:blocker, "gave_up", detail}} =
-             Session.next_turn(%{@session | retries: 3}, {:failed, :boom})
-
-    assert detail =~ "4 Turns in a row"
-  end
-
-  test "describes the Station and its work in the system prompt" do
+  test "starts idle, with the Station and its work in the system prompt" do
     station = %{name: "Packing", title: "", job: "Pack the ducks.", prompt: ""}
 
-    assert "You are the Station Worker of the Station Packing on a Matara Floor." <> rest =
-             Session.system_prompt(%{station: station, stations: []})
+    assert %Session{
+             system:
+               "You are the Station Worker of the Station Packing on a Matara Floor." <> rest,
+             turn: :idle,
+             retries: 0
+           } = Session.new(%{station: station, stations: []})
 
     assert rest =~ "Your job: Pack the ducks."
   end
 
-  test "says what is unread and what made a Turn fail" do
-    assert Session.prompt({:unread, 2}) =~ "2 pending"
-    assert Session.prompt({:failed, :boom}) =~ "ended with an error: :boom."
+  test "knows when it is waiting for the agent" do
+    assert Session.idle?(@session, @facts)
+    refute Session.idle?(@session, %{@facts | ready?: false})
+    refute Session.idle?(Session.prompt_sent(@session), @facts)
+    refute Session.idle?(%{@session | turn: :retrying}, @facts)
   end
 
-  test "opens with the Work Item, or with the news of a restart" do
-    assert "Count the ducks." = Session.opening_prompt(@session, :opening, @view)
-    assert Session.opening_prompt(@session, :restarted, @view) =~ "Your agent was restarted"
+  test "ends when the Work Item has ended" do
+    assert :done =
+             Session.next_turn(
+               @session,
+               @facts,
+               %{ended: true, state: "accepted", unread: 0},
+               nil
+             )
+  end
+
+  test "opens with the Work Item" do
+    assert {:prompt, "Count the ducks."} =
+             Session.next_turn(@session, @first, @in_work, @view)
+
+    assert {:prompt, "Count the ducks."} =
+             Session.next_turn(@session, @first, %{@in_work | state: "in_handoff"}, @view)
+  end
+
+  test "tells a restarted agent that it was restarted" do
+    facts = %{@first | restarted?: true}
+
+    assert {:prompt, "Your agent was restarted" <> _rest} =
+             Session.next_turn(@session, facts, @in_work, @view)
   end
 
   test "puts the system text first when the Harness takes it in the prompt" do
-    session = put_in(@session.link.system_in_prompt, true)
+    facts = %{@first | system_in_prompt?: true}
 
-    assert "You are a Station Worker.\n\nCount the ducks." =
-             Session.opening_prompt(session, :opening, @view)
+    assert {:prompt, "You are a Station Worker.\n\nCount the ducks."} =
+             Session.next_turn(@session, facts, @in_work, @view)
 
-    assert "You are a Station Worker.\n\nYour agent was restarted" <> _rest =
-             Session.opening_prompt(session, :restarted, @view)
+    assert {:prompt, "You are a Station Worker.\n\nYour agent was restarted" <> _rest} =
+             Session.next_turn(@session, %{facts | restarted?: true}, @in_work, @view)
   end
 
-  test "what happens to a prompt that was refused" do
-    assert {:started, :step} = Session.prompt_result({:ok, :step})
-    assert :poll = Session.prompt_result({:error, :busy})
-    assert :poll = Session.prompt_result({:error, :opening_sent})
-    assert {:close, {:blocker, "agent_failed", _}} = Session.prompt_result({:error, :too_large})
+  test "prompts for what is unread" do
+    assert {:prompt, prompt} = Session.next_turn(@session, @facts, @in_work, nil)
+    assert prompt =~ "2 pending"
+  end
+
+  test "waits when nothing is unread or the Work Item is not running" do
+    assert :wait = Session.next_turn(@session, @facts, %{@in_work | unread: 0}, nil)
+    assert :wait = Session.next_turn(@session, @facts, %{@in_work | unread: nil}, nil)
+    assert :wait = Session.next_turn(@session, @facts, %{@in_work | state: "in_review"}, nil)
+    assert :wait = Session.next_turn(@session, @first, %{@in_work | state: "in_review"}, @view)
+  end
+
+  test "retries a failed Turn three times, then gives up" do
+    assert {:retry, %Session{turn: :retrying, retries: 1}, prompt} =
+             Session.turn_ended(@session, {:failed, :boom})
+
+    assert prompt =~ "ended with an error: :boom."
+
+    assert {:retry, %Session{retries: 3}, _prompt} =
+             Session.turn_ended(%{@session | retries: 2}, {:failed, :boom})
+
+    assert {:give_up, {:blocker, "gave_up", detail}} =
+             Session.turn_ended(%{@session | retries: 3}, {:failed, :boom})
+
+    assert detail =~ "4 Turns in a row"
+  end
+
+  test "a Turn that succeeds forgets the failed ones" do
+    session = %{@session | turn: :prompting, retries: 2}
+
+    assert %Session{turn: :idle, retries: 0} = Session.turn_ended(session, :ok)
+  end
+
+  test "is idle again when the retry is due, and still counts it" do
+    session = %{@session | turn: :retrying, retries: 2}
+
+    assert %Session{turn: :idle, retries: 2} = Session.retry_due(session)
+  end
+
+  test "takes up the Turn that is running when the agent is rejoined" do
+    session = %{@session | retries: 1}
+
+    assert %Session{turn: :prompting, retries: 1} = Session.rejoined(session, true)
+
+    assert %Session{turn: :idle, retries: 1} =
+             Session.rejoined(%{session | turn: :prompting}, false)
+  end
+
+  test "starts over when the agent is restarted, keeping the system text" do
+    session = %{@session | turn: :retrying, retries: 2}
+
+    assert %Session{system: "You are a Station Worker.", turn: :idle, retries: 0} =
+             Session.restarted(session)
   end
 end
