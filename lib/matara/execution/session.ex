@@ -7,44 +7,48 @@ defmodule Matara.Execution.Session do
   @running_states ~w(in_handoff in_work)
   @retries 3
 
-  def idle?(%{link: %{ready: ready}, turn: turn}), do: ready and turn == :idle
+  defstruct system: nil, turn: :idle, retries: 0
 
-  def idle?(%{link: nil}), do: false
+  def new(view), do: %__MODULE__{system: Prompts.system(view)}
 
-  def next_turn(%{retries: retries}, {:failed, cause}) when retries >= @retries,
+  def idle?(session, facts), do: facts.ready? and session.turn == :idle
+
+  def next_turn(_session, _facts, %{ended: true}, _view), do: :done
+
+  def next_turn(session, %{first_prompt?: true} = facts, %{state: state}, view)
+      when state in @running_states, do: {:prompt, first_prompt(session, facts, view)}
+
+  def next_turn(_session, _facts, %{state: state, unread: unread}, _view)
+      when state in @running_states and is_integer(unread) and unread > 0,
+      do: {:prompt, prompt({:unread, unread})}
+
+  def next_turn(_session, _facts, %{state: _state}, _view), do: :wait
+
+  def prompt_sent(session), do: %{session | turn: :prompting}
+
+  def turn_ended(session, :ok), do: %{session | turn: :idle, retries: 0}
+
+  def turn_ended(%{retries: retries}, {:failed, cause}) when retries >= @retries,
     do: {:give_up, Blockers.gave_up(@retries + 1, cause)}
 
-  def next_turn(%{retries: retries}, {:failed, _cause}), do: {:retry, retries + 1}
+  def turn_ended(session, {:failed, _cause} = failed),
+    do: {:retry, %{session | turn: :retrying, retries: session.retries + 1}, prompt(failed)}
 
-  def next_turn(_session, %{ended: true}), do: :done
+  def retry_due(session), do: %{session | turn: :idle}
 
-  def next_turn(%{link: %{turns: 0, generation: 0}}, %{state: state})
-      when state in @running_states, do: {:prompt, :opening}
+  def rejoined(session, true), do: %{session | turn: :prompting}
+  def rejoined(session, false), do: %{session | turn: :idle}
 
-  def next_turn(%{link: %{turns: 0}}, %{state: state}) when state in @running_states,
-    do: {:prompt, :restarted}
+  def restarted(session), do: %{session | turn: :idle, retries: 0}
 
-  def next_turn(_session, %{state: state, unread: unread})
-      when state in @running_states and is_integer(unread) and unread > 0,
-      do: {:prompt, {:unread, unread}}
+  defp prompt({:unread, count}), do: Prompts.wake(count)
+  defp prompt({:failed, cause}), do: Prompts.continue_after(inspect(cause))
 
-  def next_turn(_session, %{state: _state}), do: :wait
+  defp first_prompt(session, %{system_in_prompt?: true} = facts, view),
+    do: session.system <> "\n\n" <> first_prompt(facts, view)
 
-  def system_prompt(view), do: Prompts.system(view)
+  defp first_prompt(_session, facts, view), do: first_prompt(facts, view)
 
-  def prompt({:unread, count}), do: Prompts.wake(count)
-  def prompt({:failed, cause}), do: Prompts.continue_after(inspect(cause))
-
-  def opening_prompt(%{link: %{system_in_prompt: true}, system: system}, prompt, view),
-    do: system <> "\n\n" <> opening(prompt, view)
-
-  def opening_prompt(_session, prompt, view), do: opening(prompt, view)
-
-  defp opening(:opening, view), do: Prompts.first_prompt(view)
-  defp opening(:restarted, _view), do: Prompts.restarted()
-
-  def prompt_result({:ok, step}), do: {:started, step}
-  def prompt_result({:error, :opening_sent}), do: :poll
-  def prompt_result({:error, :busy}), do: :poll
-  def prompt_result({:error, :too_large}), do: {:close, Blockers.message_too_large()}
+  defp first_prompt(%{restarted?: false}, view), do: Prompts.first_prompt(view)
+  defp first_prompt(%{restarted?: true}, _view), do: Prompts.restarted()
 end

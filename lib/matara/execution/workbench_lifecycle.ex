@@ -56,7 +56,6 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       :access_token,
       :deadline,
       :link,
-      :system,
       :request,
       :action,
       :restart,
@@ -73,8 +72,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       dirty?: false,
       confirmed: 0,
       acks: %{sent: 0, at: nil, timer: nil},
-      turn: :idle,
-      retries: 0,
+      session: %Session{},
       tools: %{}
     ]
   end
@@ -159,8 +157,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       {:ok, step} ->
         {data, actions} = apply_step(data, step)
 
-        {:keep_state, start_turn(%{data | turn: :prompting}, step.link.turns),
-         [{:reply, from, :ok} | actions]}
+        {:keep_state, start_turn(data, step.link.turns), [{:reply, from, :ok} | actions]}
 
       {:error, reason} ->
         {:keep_state_and_data, [{:reply, from, {:error, reason}}]}
@@ -328,7 +325,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   def handle_event({:timeout, :poll}, :poll, _state, _data), do: :keep_state_and_data
 
   def handle_event({:timeout, :retry_turn}, prompt, :attached, data),
-    do: send_prompt(%{data | turn: :idle}, prompt)
+    do: send_prompt(%{data | session: Session.retry_due(data.session)}, prompt, false)
 
   def handle_event({:timeout, :retry_turn}, _prompt, _state, _data), do: :keep_state_and_data
 
@@ -643,10 +640,10 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     {:next_state, :attached, data}
   end
 
-  defp from_link(%Data{link: %{prompting: true}} = data),
-    do: start_turn_span(%{data | turn: :prompting}, data.link.turns)
-
-  defp from_link(data), do: %{data | turn: :idle}
+  defp from_link(%Data{link: %{prompting: prompting?}} = data) do
+    data = %{data | session: Session.rejoined(data.session, prompting?)}
+    if prompting?, do: start_turn_span(data, data.link.turns), else: data
+  end
 
   defp agent_started(%Data{agent_started_at: started} = data, mode) when is_integer(started) do
     Telemetry.emit(data, [:agent, :started], %{duration: Telemetry.since(started)}, %{mode: mode})
@@ -719,8 +716,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
        | link: link,
          mode: :fresh,
          attempts: 0,
-         turn: :idle,
-         retries: 0,
+         session: Session.restarted(data.session),
          dirty?: false
      }}
   end
@@ -772,11 +768,11 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     end
   end
 
-  defp ensure_system(%Data{system: system} = data) when is_binary(system), do: {:ok, data}
+  defp ensure_system(%Data{session: %{system: system}} = data) when is_binary(system),
+    do: {:ok, data}
 
   defp ensure_system(data) do
-    with {:ok, view} <- worker_view(data),
-         do: {:ok, %{data | system: Session.system_prompt(view)}}
+    with {:ok, view} <- worker_view(data), do: {:ok, %{data | session: Session.new(view)}}
   end
 
   defp worker_view(data),
@@ -845,7 +841,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp cursor(%Data{mode: :rejoin, link: link}), do: link.received
 
   defp client_message(data, seq, text) do
-    context = %{settings: data.settings, system: data.system}
+    context = %{settings: data.settings, system: data.session.system}
 
     case Acp.receive_message(data.link, seq, text, context) do
       :duplicate -> :keep_state_and_data
@@ -978,16 +974,13 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp continue({:next_state, state, data, more}, actions),
     do: {:halt, {:next_state, state, data, actions ++ more}}
 
-  defp turn_ended(data, :ok), do: decide(%{data | turn: :idle, retries: 0})
+  defp turn_ended(data, :ok), do: decide(%{data | session: Session.turn_ended(data.session, :ok)})
 
   defp turn_ended(data, {:failed, _cause} = failed) do
-    case Session.next_turn(data, failed) do
-      {:retry, attempt} ->
-        {:keep_state, %{data | turn: :retrying, retries: attempt},
-         [
-           {{:timeout, :retry_turn}, data.options.timings.turn_retry * attempt,
-            Session.prompt(failed)}
-         ]}
+    case Session.turn_ended(data.session, failed) do
+      {:retry, session, prompt} ->
+        {:keep_state, %{data | session: session},
+         [{{:timeout, :retry_turn}, data.options.timings.turn_retry * session.retries, prompt}]}
 
       {:give_up, blocker} ->
         close(data, blocker)
@@ -995,23 +988,43 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   end
 
   defp decide(data) do
-    if Session.idle?(data), do: decide_idle(data), else: {:keep_state, data, []}
+    facts = session_facts(data)
+
+    if Session.idle?(data.session, facts),
+      do: decide_idle(data, facts),
+      else: {:keep_state, data, []}
   end
 
-  defp decide_idle(data) do
+  defp session_facts(%Data{link: link}),
+    do: %{
+      ready?: link.ready,
+      first_prompt?: link.turns == 0,
+      restarted?: link.generation > 0,
+      system_in_prompt?: link.system_in_prompt
+    }
+
+  defp decide_idle(data, facts) do
     case Work.fetch_worker_wake(WorkerScope.scope(data.work_item_id), data.work_item_id) do
-      {:ok, wake} -> carry_out(read_ok(data), Session.next_turn(data, wake))
+      {:ok, wake} -> next_turn(read_ok(data), facts, wake)
       {:error, _reason} -> read_failed(data)
     end
   end
 
-  defp carry_out(data, :done), do: close(data, :done)
-  defp carry_out(data, :wait), do: {:keep_state, data, [poll_action(data)]}
+  defp next_turn(data, facts, wake) do
+    case first_prompt_view(data, facts) do
+      {:ok, view} -> carry_out(data, facts, Session.next_turn(data.session, facts, wake, view))
+      {:error, _reason} -> read_failed(data)
+    end
+  end
 
-  defp carry_out(data, {:prompt, {:unread, _count} = unread}),
-    do: send_prompt(data, Session.prompt(unread))
+  defp first_prompt_view(data, %{first_prompt?: true}), do: worker_view(data)
+  defp first_prompt_view(_data, _facts), do: {:ok, nil}
 
-  defp carry_out(data, {:prompt, opening}), do: send_opening_prompt(data, opening)
+  defp carry_out(data, _facts, :done), do: close(data, :done)
+  defp carry_out(data, _facts, :wait), do: {:keep_state, data, [poll_action(data)]}
+
+  defp carry_out(data, facts, {:prompt, prompt}),
+    do: send_prompt(data, prompt, facts.first_prompt?)
 
   defp read_ok(data), do: %{data | delay: data.options.timings.wake_retry}
 
@@ -1020,35 +1033,25 @@ defmodule Matara.Execution.WorkbenchLifecycle do
      [{{:timeout, :poll}, data.delay, :poll}]}
   end
 
-  defp send_opening_prompt(data, opening) do
-    case worker_view(data) do
-      {:ok, view} ->
-        prompt = Session.opening_prompt(data, opening, view)
-
-        data.link |> Acp.prompt(prompt, true) |> Session.prompt_result() |> prompted(data)
-
-      {:error, _reason} ->
-        read_failed(data)
-    end
-  end
-
   defp start_turn(data, turn) do
     Timekeeping.turn_started(data.timesheet)
     WorkItemEvents.publish(data.work_item_id, {:turn_started, %{turn: turn}})
-    start_turn_span(data, turn)
+    start_turn_span(%{data | session: Session.prompt_sent(data.session)}, turn)
   end
 
-  defp send_prompt(data, prompt) do
-    data.link |> Acp.prompt(prompt, false) |> Session.prompt_result() |> prompted(data)
-  end
+  defp send_prompt(data, prompt, first_prompt?) do
+    case Acp.prompt(data.link, prompt, first_prompt?) do
+      {:ok, step} ->
+        {data, actions} = apply_step(data, step)
+        {:keep_state, start_turn(data, step.link.turns), actions}
 
-  defp prompted({:started, step}, data) do
-    {data, actions} = apply_step(data, step)
-    {:keep_state, start_turn(%{data | turn: :prompting}, step.link.turns), actions}
-  end
+      {:error, reason} when reason in [:busy, :opening_sent] ->
+        {:keep_state, data, [poll_action(data)]}
 
-  defp prompted(:poll, data), do: {:keep_state, data, [poll_action(data)]}
-  defp prompted({:close, blocker}, data), do: close(data, blocker)
+      {:error, :too_large} ->
+        close(data, Blockers.message_too_large())
+    end
+  end
 
   defp poll_action(data) do
     interval =
@@ -1167,8 +1170,8 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       link: data.link,
       ready?: data.link != nil and data.link.ready,
       prompting?: data.link != nil and data.link.prompting,
-      turn: data.turn,
-      retries: data.retries,
+      turn: data.session.turn,
+      retries: data.session.retries,
       prepend?: data.link != nil and data.link.system_in_prompt,
       reported: data.link && data.link.reported_nano,
       subscribed?: data.subscribed?
