@@ -1,32 +1,19 @@
 defmodule ACP2.Background do
   @moduledoc false
-  use Ecto.Type
+  use Ecto.Schema
 
-  import Ecto.Changeset, only: [apply_action: 2]
+  import Ecto.Changeset
 
   alias ACP2.BackgroundWork
 
-  def type, do: {:array, :map}
-
-  def cast(items) when is_list(items) do
-    works = Enum.map(items, &read/1)
-    {:ok, if(Enum.all?(works), do: works)}
+  @primary_key false
+  embedded_schema do
+    embeds_many :work, BackgroundWork
   end
 
-  def cast(_unreadable), do: {:ok, nil}
-
-  def embed_as(_format), do: :dump
-
-  def load(items), do: {:ok, Enum.map(items, &Ecto.embedded_load(BackgroundWork, &1, :json))}
-
-  def dump(works), do: {:ok, Enum.map(works, &Ecto.embedded_dump(&1, :json))}
-
-  defp read(%{} = item) do
-    case %BackgroundWork{} |> BackgroundWork.changeset(item) |> apply_action(:parse) do
-      {:ok, work} -> work
-      {:error, _changeset} -> nil
-    end
+  def changeset(background, attrs) do
+    background
+    |> cast(attrs, [])
+    |> cast_embed(:work)
   end
-
-  defp read(_not_an_object), do: nil
 end

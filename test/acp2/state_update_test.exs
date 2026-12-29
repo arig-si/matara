@@ -3,6 +3,7 @@ defmodule ACP2.StateUpdateTest do
 
   import Ecto.Changeset, only: [apply_changes: 1]
 
+  alias ACP2.Background
   alias ACP2.BackgroundWork
   alias ACP2.Error
   alias ACP2.StateUpdate
@@ -39,24 +40,30 @@ defmodule ACP2.StateUpdateTest do
     ]
 
     assert %StateUpdate{
-             background: [
-               %BackgroundWork{type: :terminal, terminal_id: "3"},
-               %BackgroundWork{type: :tool_call, tool_call_id: "call_9"},
-               %BackgroundWork{type: :subagent, session_id: "sess_2"}
-             ]
+             background: %Background{
+               work: [
+                 %BackgroundWork{type: :terminal, terminal_id: "3"},
+                 %BackgroundWork{type: :tool_call, tool_call_id: "call_9"},
+                 %BackgroundWork{type: :subagent, session_id: "sess_2"}
+               ]
+             }
            } = read(%{"state" => "idle", "background" => background})
   end
 
   test "tells no background work apart from background work that is not reported" do
-    assert %StateUpdate{background: []} = read(%{"state" => "idle", "background" => []})
+    assert %StateUpdate{background: %Background{work: []}} =
+             read(%{"state" => "idle", "background" => []})
+
     assert %StateUpdate{background: nil} = read(%{"state" => "idle"})
   end
 
   test "keeps background work of a type the client doesn't know" do
     background = [%{"type" => "_watcher", "session_id" => 7}]
 
-    assert %StateUpdate{background: [%BackgroundWork{type: "_watcher", session_id: nil}]} =
+    assert %StateUpdate{background: %Background{work: [work]}} =
              read(%{"state" => "idle", "background" => background})
+
+    assert %BackgroundWork{type: "_watcher", session_id: nil} = work
   end
 
   test "counts background work it cannot read as not reported" do

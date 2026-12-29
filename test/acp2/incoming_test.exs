@@ -1,6 +1,7 @@
 defmodule ACP2.IncomingTest do
   use ExUnit.Case, async: true
 
+  alias ACP2.Background
   alias ACP2.BackgroundWork
   alias ACP2.Capabilities
   alias ACP2.Client
@@ -106,7 +107,7 @@ defmodule ACP2.IncomingTest do
         phase: :opening_session,
         session_id: @session,
         state: :running,
-        background: []
+        background: %Background{work: []}
       }
 
       error = %Error{id: 1, code: -32_603, message: "Internal error"}
@@ -256,10 +257,10 @@ defmodule ACP2.IncomingTest do
       idle = %{"session_update" => "state_update", "state" => "idle"}
       terminal = %{"type" => "terminal", "terminal_id" => "3"}
 
-      assert {%Client{background: [%BackgroundWork{terminal_id: "3"}]} = client, [], []} =
-               update(@open, Map.put(idle, "background", [terminal]))
+      assert {%Client{background: %Background{work: [%BackgroundWork{terminal_id: "3"}]}} = client,
+              [], []} = update(@open, Map.put(idle, "background", [terminal]))
 
-      assert {%Client{background: []} = client, [], []} =
+      assert {%Client{background: %Background{work: []}} = client, [], []} =
                update(client, Map.put(idle, "background", []))
 
       assert {%Client{background: nil}, [], []} = update(client, idle)
@@ -268,8 +269,10 @@ defmodule ACP2.IncomingTest do
     test "keeps the background work that comes with a change of state" do
       running = %{"session_update" => "state_update", "state" => "running", "background" => []}
 
-      assert {%Client{state: :running, background: []}, [],
-              [{:state_changed, %StateUpdate{background: []}}]} = update(@open, running)
+      assert {%Client{state: :running, background: background}, [],
+              [{:state_changed, %StateUpdate{background: background}}]} = update(@open, running)
+
+      assert %Background{work: []} = background
     end
 
     test "reports the cost when there is one" do
