@@ -17,7 +17,7 @@ A separate program, registered on a Matara instance under an identifier, that Ma
 Something Matara tells *Extensions* without waiting for an answer and in no order.
 
 **Extension Hook**:
-A point in one of Matara's lifecycles where it calls *Extensions* and waits for each answer. Extension Hooks are ordered.
+A named call that Matara makes to *Extensions*. It calls them one after another, in order, and waits for each answer before it continues.
 
 **Extension Route**:
 An HTTP route an *Extension* serves, which a User's browser reaches through Matara. The Extension declares those that need no sign-in.
