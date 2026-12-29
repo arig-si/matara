@@ -284,7 +284,7 @@
       "Matara.Execution.ExtensionFailure",
       "Matara.Execution.WorkbenchServer",
       "Matara.Execution.WorkbenchServer.Data",
-      "Matara.Execution.Harnesses",
+      "Matara.Execution.Sessions",
       "Matara.Execution.Events",
       "Matara.Execution.AcpLinks",
       "Matara.Execution.RetransmissionBuffer",
