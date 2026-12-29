@@ -9,7 +9,6 @@ defmodule Matara.Execution.Acp do
   alias ACP2.SystemPrompt
   alias ACP2.TextContent
   alias Matara.Execution.AcpLink
-  alias Matara.Execution.MessageNumbers
 
   defmodule Step do
     @moduledoc false
@@ -28,30 +27,20 @@ defmodule Matara.Execution.Acp do
     version = :matara |> Application.spec(:vsn) |> to_string()
     {client, message} = ACP2.initialize(%Implementation{name: @server, version: version})
 
-    %Step{link: link} |> send_message(client, message) |> number()
+    %Step{link: link} |> send_message(client, message) |> in_order()
   end
 
-  def receive_message(%AcpLink{} = link, seq, text, context) do
-    case MessageNumbers.accept(link, seq) do
-      :duplicate ->
-        :duplicate
+  def receive_message(%AcpLink{} = link, text, context) do
+    {client, messages, effects} = ACP2.receive_message(link.client, text)
+    step = %Step{link: %{link | client: client}}
+    step = Enum.reduce(messages, step, &queue(&2, JSONRPC.encode(&1)))
 
-      :gap ->
-        :gap
-
-      :next ->
-        {client, messages, effects} = ACP2.receive_message(link.client, text)
-        step = %Step{link: %{link | received: seq, client: client}}
-        step = Enum.reduce(messages, step, &queue(&2, JSONRPC.encode(&1)))
-
-        step =
-          Enum.reduce(effects, step, fn
-            {:state_changed, update}, step -> state_changed(step, link.client.state, update)
-            effect, step -> handle_effect(step, effect, context)
-          end)
-
-        {:ok, number(step)}
-    end
+    effects
+    |> Enum.reduce(step, fn
+      {:state_changed, update}, step -> state_changed(step, link.client.state, update)
+      effect, step -> handle_effect(step, effect, context)
+    end)
+    |> in_order()
   end
 
   def prompt(%AcpLink{} = link, prompt) do
@@ -63,7 +52,7 @@ defmodule Matara.Execution.Acp do
         {:ok, client, message} = ACP2.prompt(link.client, prompt)
         link = %{link | turns: link.turns + 1, last_turn: :running}
 
-        {:ok, %Step{link: link} |> send_message(client, message) |> number()}
+        {:ok, %Step{link: link} |> send_message(client, message) |> in_order()}
 
       true ->
         {:error, :busy}
@@ -78,7 +67,7 @@ defmodule Matara.Execution.Acp do
   def answer(%AcpLink{} = link, key, reply) do
     case List.keyfind(pending_tools(link), key, 0) do
       {_key, request} ->
-        {:ok, %Step{link: link} |> answer_tool(request.id, reply) |> number()}
+        {:ok, %Step{link: link} |> answer_tool(request.id, reply) |> in_order()}
 
       nil ->
         {:error, :unknown_request}
@@ -91,8 +80,6 @@ defmodule Matara.Execution.Acp do
       | client: nil,
         ready: false,
         last_turn: after_restart(link.last_turn),
-        sent: 0,
-        received: 0,
         stops: recent_stops(link, now) ++ [now],
         generation: link.generation + 1
     }
@@ -291,8 +278,6 @@ defmodule Matara.Execution.Acp do
   defp effect(step, effect), do: %{step | effects: [effect | step.effects]}
   defp put(step, changes), do: %{step | link: struct(step.link, changes)}
 
-  defp number(%Step{link: link, out: out, effects: effects}) do
-    {link, numbered} = MessageNumbers.number(link, Enum.reverse(out))
-    %Step{link: link, out: numbered, effects: Enum.reverse(effects)}
-  end
+  defp in_order(step),
+    do: %{step | out: Enum.reverse(step.out), effects: Enum.reverse(step.effects)}
 end

@@ -9,8 +9,8 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   alias Matara.Execution.Backoff
   alias Matara.Execution.Blockers
   alias Matara.Execution.Inference
+  alias Matara.Execution.MessageStream
   alias Matara.Execution.ProviderReplies
-  alias Matara.Execution.RetransmissionBuffer
   alias Matara.Execution.Session
   alias Matara.Execution.Setup
   alias Matara.Execution.SetupDrops
@@ -56,7 +56,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       :inference,
       :access_token,
       :deadline,
-      :link,
+      :stream,
       :request,
       :action,
       :turn_span,
@@ -68,15 +68,12 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       relist?: false,
       destroyed?: false,
       subscribed?: false,
-      dirty?: false,
-      confirmed: 0,
-      acks: %{sent: 0, at: nil, timer: nil},
       session: %Session{},
       tools: %{}
     ]
   end
 
-  @flush_ms 200
+  @save_ms 200
 
   def child_spec(args),
     do: %{id: __MODULE__, start: {__MODULE__, :start_link, [args]}, restart: :temporary}
@@ -271,7 +268,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
         :attached,
         %Data{workbench_id: id} = data
       ) do
-    {data, actions} = data |> confirm(last_received) |> mark_dirty()
+    {data, actions} = put_stream(data, MessageStream.confirm(data.stream, last_received))
     {:keep_state, data, actions}
   end
 
@@ -282,7 +279,9 @@ defmodule Matara.Execution.WorkbenchLifecycle do
         %Data{workbench_id: id}
       ), do: :keep_state_and_data
 
-  def handle_event(:info, :ack_due, :attached, data), do: {:keep_state, acknowledge(data)}
+  def handle_event(:info, :ack_due, :attached, data),
+    do: {:keep_state, %{data | stream: MessageStream.acknowledge(data.stream)}}
+
   def handle_event(:info, :ack_due, _state, _data), do: :keep_state_and_data
 
   def handle_event(:info, {:work_item_inbox, _id}, :attached, data), do: decide(data)
@@ -308,7 +307,8 @@ defmodule Matara.Execution.WorkbenchLifecycle do
 
   def handle_event({:timeout, :retry_turn}, :retry_turn, _state, _data), do: :keep_state_and_data
 
-  def handle_event({:timeout, :flush}, :flush, _state, data), do: {:keep_state, flush(data)}
+  def handle_event({:timeout, :save}, :save, _state, data),
+    do: {:keep_state, %{data | stream: MessageStream.save(data.stream)}}
 
   def handle_event(:state_timeout, :retry, _state, _data), do: {:repeat_state_and_data, []}
 
@@ -423,7 +423,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
           Scope.system(),
           data.provider_id,
           data.workbench_id,
-          data.link.received
+          data.stream.link.received
         )
       end)
 
@@ -530,7 +530,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     }
   end
 
-  defp mode(%Data{link: %{client: %{}}}), do: :rejoin
+  defp mode(%Data{stream: %{link: %{client: %{}}}}), do: :rejoin
   defp mode(_data), do: :fresh
 
   defp step_name(%Data{steps: [%{name: name} | _rest]}), do: name
@@ -564,7 +564,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp apply_decision(:replace, data), do: replace(data)
 
   defp apply_decision(:begin_handshake, data) do
-    {data, actions} = apply_step(data, Acp.begin(data.link))
+    {data, actions} = apply_step(data, Acp.begin(data.stream.link))
     {:next_state, :attached, %{data | attempts: 0}, actions}
   end
 
@@ -588,19 +588,19 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   end
 
   defp rejoined(data, theirs) do
-    RetransmissionBuffer.confirm(data.workbench_id, theirs)
+    data = %{
+      data
+      | stream: MessageStream.resend(data.stream, theirs),
+        session: Session.without_retry(data.session)
+    }
 
-    for {seq, line} <- RetransmissionBuffer.list(data.workbench_id, theirs),
-        do: send_line(data, seq, line)
-
-    data = %{data | session: Session.without_retry(data.session)}
     data = data |> fresh() |> running_turn() |> agent_started(:rejoin)
     WorkItemEvents.publish(data.work_item_id, :agent_rejoined)
     {:next_state, :attached, data, [{{:timeout, :retry_turn}, :cancel}]}
   end
 
-  defp running_turn(%Data{link: %{last_turn: :running}} = data),
-    do: start_turn_span(data, data.link.turns)
+  defp running_turn(%Data{stream: %{link: %{last_turn: :running}}} = data),
+    do: start_turn_span(data, data.stream.link.turns)
 
   defp running_turn(data), do: data
 
@@ -619,7 +619,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       data
       | turn_span: %{
           started: System.monotonic_time(),
-          reported: data.link.reported_nano,
+          reported: data.stream.link.reported_nano,
           turn: turn
         }
     }
@@ -636,7 +636,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       [:turn, :stop],
       %{
         duration: Telemetry.since(span.started),
-        cost_nano: data.link.reported_nano - span.reported
+        cost_nano: data.stream.link.reported_nano - span.reported
       },
       %{
         harness: data.harness,
@@ -654,7 +654,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     Timekeeping.turn_ended(data.timesheet)
 
     cond do
-      not Acp.restart_allowed?(data.link, System.system_time(:millisecond)) ->
+      not Acp.restart_allowed?(data.stream.link, System.system_time(:millisecond)) ->
         close(data, Blockers.from_failure(:too_many_stops))
 
       kind == :no_stop ->
@@ -666,16 +666,14 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   end
 
   defp reset(data) do
-    link = Acp.restarted(data.link, System.system_time(:millisecond))
-    link = AcpLinks.reset(data.workbench_id, link)
+    link = Acp.restarted(data.stream.link, System.system_time(:millisecond))
 
     {:next_state, :starting_agent,
      %{
        data
-       | link: link,
+       | stream: MessageStream.reset(data.stream, link),
          attempts: 0,
-         session: Session.restarted(data.session),
-         dirty?: false
+         session: Session.restarted(data.session)
      }, [{{:timeout, :retry_turn}, :cancel}]}
   end
 
@@ -749,10 +747,10 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp load_link(data) do
     case AcpLinks.fetch(data.workbench_id) do
       %{client: nil} = link ->
-        {:next_state, :starting_agent, %{data | link: link}}
+        {:next_state, :starting_agent, open_stream(data, link)}
 
       %{} = link ->
-        {:next_state, :attaching, %{data | link: link}}
+        {:next_state, :attaching, open_stream(data, link)}
 
       nil ->
         if Workbenches.setup_started?(data.workbench_id),
@@ -793,76 +791,47 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp set_up(data) do
     SetupDrops.clear(data.options.setup_drops, data.work_item_id)
     link = AcpLinks.insert(data.workbench_id, data.work_item_id)
-    {:next_state, :starting_agent, %{data | link: link}}
+    {:next_state, :starting_agent, open_stream(data, link)}
   end
 
   defp client_message(data, seq, text) do
     context = %{settings: data.settings, system: data.session.system}
 
-    case Acp.receive_message(data.link, seq, text, context) do
-      :duplicate -> :keep_state_and_data
-      :gap -> {:next_state, :attaching, data}
-      {:ok, step} -> data |> arm_ack() |> step_with_effects(step)
+    case MessageStream.accept(data.stream, seq) do
+      :duplicate ->
+        :keep_state_and_data
+
+      :gap ->
+        {:next_state, :attaching, data}
+
+      {:ok, stream} ->
+        step = Acp.receive_message(stream.link, text, context)
+        {data, actions} = apply_step(%{data | stream: stream}, step)
+        run_effects(step.effects, data, actions)
     end
   end
 
-  defp confirm(data, last_received),
-    do: %{data | confirmed: Enum.max([data.confirmed, min(last_received, data.link.sent)])}
+  defp open_stream(data, link) do
+    stream = %MessageStream{
+      provider_id: data.provider_id,
+      workbench_id: data.workbench_id,
+      link: link,
+      ack_interval: data.options.timings.ack
+    }
 
-  defp arm_ack(%Data{acks: %{timer: nil} = acks} = data) do
-    due = ack_delay(data)
-    %{data | acks: %{acks | timer: Process.send_after(self(), :ack_due, due)}}
+    %{data | stream: stream}
   end
 
-  defp arm_ack(data), do: data
+  defp apply_step(data, %Acp.Step{link: link, out: []}),
+    do: put_stream(data, MessageStream.put_link(data.stream, link))
 
-  defp ack_delay(%Data{acks: %{at: nil}}), do: 0
-  defp ack_delay(data), do: max(data.options.timings.ack - (now_ms() - data.acks.at), 0)
+  defp apply_step(data, %Acp.Step{link: link, out: lines}),
+    do: put_stream(data, MessageStream.send_messages(data.stream, link, lines))
 
-  defp acknowledge(data) do
-    data = flush(%{data | acks: %{data.acks | timer: nil}})
+  defp put_stream(%Data{stream: %{unsaved?: false}} = data, %{unsaved?: true} = stream),
+    do: {%{data | stream: stream}, [{{:timeout, :save}, @save_ms, :save}]}
 
-    if data.link.received > data.acks.sent do
-      WorkbenchProviders.send_messages_ack(
-        Scope.system(),
-        data.provider_id,
-        data.workbench_id,
-        data.link.received
-      )
-
-      %{data | acks: %{data.acks | sent: data.link.received, at: now_ms()}}
-    else
-      data
-    end
-  end
-
-  defp now_ms, do: System.monotonic_time(:millisecond)
-
-  defp apply_step(data, %Acp.Step{link: link, out: out}) do
-    data = %{data | link: link}
-
-    if out == [] do
-      mark_dirty(data)
-    else
-      saved = AcpLinks.save(link, out, data.confirmed)
-      for {seq, line} <- out, do: send_line(data, seq, line)
-      {%{data | link: saved, dirty?: false, confirmed: 0}, []}
-    end
-  end
-
-  defp step_with_effects(data, %Acp.Step{effects: effects} = step) do
-    {data, actions} = apply_step(data, step)
-    run_effects(effects, data, actions)
-  end
-
-  defp mark_dirty(%Data{dirty?: true} = data), do: {data, []}
-  defp mark_dirty(data), do: {%{data | dirty?: true}, [{{:timeout, :flush}, @flush_ms, :flush}]}
-
-  defp flush(%Data{dirty?: false} = data), do: data
-
-  defp flush(data) do
-    %{data | link: AcpLinks.save(data.link, [], data.confirmed), dirty?: false, confirmed: 0}
-  end
+  defp put_stream(data, stream), do: {%{data | stream: stream}, []}
 
   defp run_effects(effects, data, actions) do
     Enum.reduce_while(effects, {:keep_state, data, actions}, fn effect, {_kept, data, actions} ->
@@ -876,7 +845,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp perform(:agent_ready, data, actions) do
     WorkItemEvents.publish(
       data.work_item_id,
-      {:agent_started, %{restarted?: data.link.generation > 0}}
+      {:agent_started, %{restarted?: data.stream.link.generation > 0}}
     )
 
     continue(decide(agent_started(data, :fresh)), actions)
@@ -897,14 +866,20 @@ defmodule Matara.Execution.WorkbenchLifecycle do
 
   defp perform({:report_cost, cost}, data, actions) do
     reported =
-      Spend.observe(data.work_item_id, data.settings["model"], data.link.reported_nano, cost)
+      Spend.observe(
+        data.work_item_id,
+        data.settings["model"],
+        data.stream.link.reported_nano,
+        cost
+      )
 
-    if reported == data.link.reported_nano do
+    if reported == data.stream.link.reported_nano do
       {:keep_state, data, actions}
     else
-      link = AcpLinks.save(%{data.link | reported_nano: reported}, [], data.confirmed)
+      link = %{data.stream.link | reported_nano: reported}
+      stream = data.stream |> MessageStream.put_link(link) |> MessageStream.save()
       WorkItemEvents.publish(data.work_item_id, {:cost_reported, reported})
-      {:keep_state, %{data | link: link, confirmed: 0}, actions}
+      {:keep_state, %{data | stream: stream}, actions}
     end
   end
 
@@ -945,7 +920,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       else: {:keep_state, data, []}
   end
 
-  defp session_facts(%Data{link: link}),
+  defp session_facts(%Data{stream: %{link: link}}),
     do: %{
       ready?: link.ready,
       first_prompt?: link.turns == 0,
@@ -988,7 +963,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   end
 
   defp send_prompt(data, prompt) do
-    case Acp.prompt(data.link, prompt) do
+    case Acp.prompt(data.stream.link, prompt) do
       {:ok, step} ->
         {data, actions} = apply_step(data, step)
         {:keep_state, start_turn(data, step.link.turns), actions}
@@ -1004,7 +979,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp poll_action(data), do: {{:timeout, :poll}, data.options.timings.poll, :poll}
 
   defp start_pending_tools(data) do
-    Enum.reduce(Acp.pending_tools(data.link), data, fn {key, request}, data ->
+    Enum.reduce(Acp.pending_tools(data.stream.link), data, fn {key, request}, data ->
       start_tool(data, key, request)
     end)
   end
@@ -1022,7 +997,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   end
 
   defp tool_answered(data, key, reply) do
-    case Acp.answer(data.link, key, reply) do
+    case Acp.answer(data.stream.link, key, reply) do
       {:ok, step} ->
         {data, actions} = apply_step(data, step)
         {:keep_state, data, actions}
@@ -1082,31 +1057,15 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       {:keep_state, %{data | delay: Backoff.next(data.delay)},
        [{:state_timeout, data.delay, :retry}]}
 
-  defp fresh(data),
-    do: %{
-      data
-      | confirmed: 0,
-        acks: %{data.acks | sent: 0, timer: nil},
-        delay: data.options.timings.wake_retry,
-        attempts: 0,
-        silences: 0
-    }
-
-  defp send_line(data, seq, line),
-    do:
-      WorkbenchProviders.send_agent_message(
-        Scope.system(),
-        data.provider_id,
-        data.workbench_id,
-        seq,
-        line
-      )
+  defp fresh(data), do: %{data | delay: data.options.timings.wake_retry, attempts: 0, silences: 0}
 
   defp status_of(state, data) do
+    link = data.stream && data.stream.link
+
     %{
       state: state,
-      ready?: data.link != nil and data.link.ready,
-      last_turn: data.link && data.link.last_turn,
+      ready?: link != nil and link.ready,
+      last_turn: link && link.last_turn,
       retries: data.session.retries
     }
   end
