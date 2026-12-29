@@ -328,7 +328,7 @@ defmodule Matara.Execution.Dispatcher do
 
   defp place_free(state, need) do
     case recorded_workbench(state.options, need.item.id) do
-      {:ok, workbench} -> state |> forget(need.work_item_id) |> launch(need, workbench, true)
+      {:ok, workbench} -> state |> forget(need.work_item_id) |> launch(workbench, true)
       :none -> select_offer(state, need)
     end
   end
@@ -387,34 +387,26 @@ defmodule Matara.Execution.Dispatcher do
       {:ok, workbench} ->
         Timekeeping.workbench_wait_ended(need.timesheet)
         WorkItemEvents.publish(need.work_item_id, {:workbench_changed, workbench})
-        state |> drop_wait(need.work_item_id) |> launch(need, workbench, false)
+        state |> drop_wait(need.work_item_id) |> launch(workbench, false)
 
       {:error, %Ecto.Changeset{}} ->
         forget(state, need.work_item_id)
     end
   end
 
-  defp launch(state, need, workbench, resume?) do
-    args = %{
-      timesheet: need.timesheet,
-      work_item_id: need.work_item_id,
-      workbench_id: to_string(workbench.id),
-      provider_id: workbench.provider_id,
-      offer: workbench.offer,
-      inserted_at: workbench.inserted_at,
-      resume: resume?
-    }
+  defp launch(state, workbench, resume?) do
+    work_item_id = to_string(workbench.work_item_id)
 
-    case WorkbenchLifecycle.start(state.options, args) do
+    case WorkbenchLifecycle.start(state.options, %{workbench: workbench, resume: resume?}) do
       {:ok, pid} ->
-        monitor(state, need.work_item_id, pid)
+        monitor(state, work_item_id, pid)
 
       {:error, {:already_started, _pid}} ->
         state
 
       {:error, reason} ->
-        Logger.error("Could not start the worker of #{need.work_item_id}: #{inspect(reason)}")
-        back_off(state, need.work_item_id)
+        Logger.error("Could not start the worker of #{work_item_id}: #{inspect(reason)}")
+        back_off(state, work_item_id)
     end
   end
 
