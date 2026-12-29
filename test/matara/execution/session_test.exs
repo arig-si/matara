@@ -71,23 +71,23 @@ defmodule Matara.Execution.SessionTest do
   end
 
   test "says what is unread and what made a Turn fail" do
-    assert Session.text({:unread, 2}) =~ "2 pending"
-    assert Session.text({:failed, :boom}) =~ "ended with an error: :boom."
+    assert Session.prompt({:unread, 2}) =~ "2 pending"
+    assert Session.prompt({:failed, :boom}) =~ "ended with an error: :boom."
   end
 
   test "opens with the Work Item, or with the news of a restart" do
-    assert "Count the ducks." = Session.opening_text(@session, :opening, @view)
-    assert Session.opening_text(@session, :restarted, @view) =~ "Your agent was restarted"
+    assert "Count the ducks." = Session.opening_prompt(@session, :opening, @view)
+    assert Session.opening_prompt(@session, :restarted, @view) =~ "Your agent was restarted"
   end
 
   test "puts the system text first when the Harness takes it in the prompt" do
     session = put_in(@session.link.system_in_prompt, true)
 
     assert "You are a Station Worker.\n\nCount the ducks." =
-             Session.opening_text(session, :opening, @view)
+             Session.opening_prompt(session, :opening, @view)
 
     assert "You are a Station Worker.\n\nYour agent was restarted" <> _rest =
-             Session.opening_text(session, :restarted, @view)
+             Session.opening_prompt(session, :restarted, @view)
   end
 
   test "what happens to a prompt that was refused" do

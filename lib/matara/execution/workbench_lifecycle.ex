@@ -99,7 +99,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     do: GenServer.whereis(via(options, work_item_id))
 
   def status(options, work_item_id), do: call(options, work_item_id, :status)
-  def prompt(options, work_item_id, text), do: call(options, work_item_id, {:prompt, text})
+  def prompt(options, work_item_id, prompt), do: call(options, work_item_id, {:prompt, prompt})
 
   defp call(options, work_item_id, message) do
     :gen_statem.call(via(options, work_item_id), message, 60_000)
@@ -154,8 +154,8 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   def handle_event({:call, from}, :status, state, data),
     do: {:keep_state_and_data, [{:reply, from, {:ok, status_of(state, data)}}]}
 
-  def handle_event({:call, from}, {:prompt, text}, :attached, data) do
-    case Acp.prompt(data.link, text, false) do
+  def handle_event({:call, from}, {:prompt, prompt}, :attached, data) do
+    case Acp.prompt(data.link, prompt, false) do
       {:ok, step} ->
         {data, actions} = apply_step(data, step)
 
@@ -167,7 +167,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     end
   end
 
-  def handle_event({:call, from}, {:prompt, _text}, state, _data) when state != :attached,
+  def handle_event({:call, from}, {:prompt, _prompt}, state, _data) when state != :attached,
     do: {:keep_state_and_data, [{:reply, from, {:error, :not_running}}]}
 
   def handle_event(:internal, {:reply, kind, reply}, state, data),
@@ -327,10 +327,10 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   def handle_event({:timeout, :poll}, :poll, :attached, data), do: decide(data)
   def handle_event({:timeout, :poll}, :poll, _state, _data), do: :keep_state_and_data
 
-  def handle_event({:timeout, :retry_turn}, text, :attached, data),
-    do: send_prompt(%{data | turn: :idle}, text)
+  def handle_event({:timeout, :retry_turn}, prompt, :attached, data),
+    do: send_prompt(%{data | turn: :idle}, prompt)
 
-  def handle_event({:timeout, :retry_turn}, _text, _state, _data), do: :keep_state_and_data
+  def handle_event({:timeout, :retry_turn}, _prompt, _state, _data), do: :keep_state_and_data
 
   def handle_event({:timeout, :flush}, :flush, _state, data), do: {:keep_state, flush(data)}
 
@@ -986,7 +986,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
         {:keep_state, %{data | turn: :retrying, retries: attempt},
          [
            {{:timeout, :retry_turn}, data.options.timings.turn_retry * attempt,
-            Session.text(failed)}
+            Session.prompt(failed)}
          ]}
 
       {:give_up, blocker} ->
@@ -1009,7 +1009,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp carry_out(data, :wait), do: {:keep_state, data, [poll_action(data)]}
 
   defp carry_out(data, {:prompt, {:unread, _count} = unread}),
-    do: send_prompt(data, Session.text(unread))
+    do: send_prompt(data, Session.prompt(unread))
 
   defp carry_out(data, {:prompt, opening}), do: send_opening_prompt(data, opening)
 
@@ -1023,9 +1023,9 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp send_opening_prompt(data, opening) do
     case worker_view(data) do
       {:ok, view} ->
-        text = Session.opening_text(data, opening, view)
+        prompt = Session.opening_prompt(data, opening, view)
 
-        data.link |> Acp.prompt(text, true) |> Session.prompt_result() |> prompted(data)
+        data.link |> Acp.prompt(prompt, true) |> Session.prompt_result() |> prompted(data)
 
       {:error, _reason} ->
         read_failed(data)
@@ -1038,8 +1038,8 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     start_turn_span(data, turn)
   end
 
-  defp send_prompt(data, text) do
-    data.link |> Acp.prompt(text, false) |> Session.prompt_result() |> prompted(data)
+  defp send_prompt(data, prompt) do
+    data.link |> Acp.prompt(prompt, false) |> Session.prompt_result() |> prompted(data)
   end
 
   defp prompted({:started, step}, data) do

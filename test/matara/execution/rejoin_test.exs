@@ -50,8 +50,8 @@ defmodule Matara.Execution.RejoinTest do
     end
   end
 
-  defp prompt_when_idle(ctx, id, text) do
-    await(fn -> WorkbenchLifecycle.prompt(ctx.options, id, text) == :ok end)
+  defp prompt_when_idle(ctx, id, prompt) do
+    await(fn -> WorkbenchLifecycle.prompt(ctx.options, id, prompt) == :ok end)
   end
 
   test "a provider that connects again gets what it has not received", ctx do
