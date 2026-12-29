@@ -48,6 +48,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Show how long a Work Part took and what it spent (#529)
 - Let an Extension bring its own tools to agents (#518)
 - Give agents a decide tool answered by Extensions' decision models (#519)
 - Always offer agents web search and page reading (#517)

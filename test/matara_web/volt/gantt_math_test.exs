@@ -121,9 +121,9 @@ defmodule MataraWeb.Volt.GanttMathTest do
 
     test "draws each Work Part in its state, from its start to its end", ctx do
       parts = [
-        planned("p"),
+        planned("p", note: nil),
         planned("s", state: "started", startedAt: at_ms(1)),
-        planned("d", state: "done", startedAt: at_ms(1), endedAt: at_ms(2)),
+        planned("d", state: "done", startedAt: at_ms(1), endedAt: at_ms(2), note: "$0.25"),
         planned("c", state: "cancelled", startedAt: at_ms(3), endedAt: at_ms(3))
       ]
 
@@ -132,9 +132,10 @@ defmodule MataraWeb.Volt.GanttMathTest do
 
       assert %{"state" => "planned"} = planned
       refute planned["start"]
+      refute Map.has_key?(planned, "note")
       assert %{"state" => "started", "start" => "2026-12-02T10:01:00.000"} = started
       refute started["end"]
-      assert %{"state" => "done", "end" => "2026-12-02T10:02:00.000"} = done
+      assert %{"state" => "done", "end" => "2026-12-02T10:02:00.000", "note" => "$0.25"} = done
 
       assert %{
                "state" => "cancelled",
@@ -277,18 +278,20 @@ defmodule MataraWeb.Volt.GanttMathTest do
   describe "the parts in the Gantt layout" do
     test "are open while started or while work under them is open, and folded once done", ctx do
       parts = [
-        part("done", done: {0, 5}, workers: [worker("w1", [bar("1", 0, 5)])]),
-        part("left", done: {0, 5}, workers: [worker("w2", [bar("2", 0, nil)])]),
+        part("done", done: {0, 5}, note: "$1.00", workers: [worker("w1", [bar("1", 0, 5)])]),
+        part("left", done: {0, 5}, note: "$2.00", workers: [worker("w2", [bar("2", 0, nil)])]),
         part("started", started: 0, workers: [worker("w3", [bar("3", 0, 5)])])
       ]
 
       workers = [worker("root", [bar("root", 0, nil)], parts: parts)]
 
-      assert ["root", "done", "left", "w2", "started", "w3"] =
-               row_ids(layout(ctx, workers, now: 10))
+      as_drawn = layout(ctx, workers, now: 10)
+      assert ["root", "done", "left", "w2", "started", "w3"] = row_ids(as_drawn)
+      assert ["", "$2.00", ""] = part_notes(as_drawn)
 
-      assert ["root", "done", "w1", "left", "started", "w3"] =
-               row_ids(layout(ctx, workers, now: 10, toggled: %{done: true, left: false}))
+      toggled = layout(ctx, workers, now: 10, toggled: %{done: true, left: false})
+      assert ["root", "done", "w1", "left", "started", "w3"] = row_ids(toggled)
+      assert ["$1.00", "", ""] = part_notes(toggled)
     end
 
     test "stay in sight under the first Worker once everything ended", ctx do
@@ -311,10 +314,11 @@ defmodule MataraWeb.Volt.GanttMathTest do
     end
 
     test "that are cancelled are folded once their work ended, and say so", ctx do
-      parts = [part("c", cancelled: {0, 5}, workers: [worker("w", [bar("w", 0, 5)])])]
+      under = [worker("w", [bar("w", 0, 5)])]
+      parts = [part("c", cancelled: {0, 5}, note: "$1.00", workers: under)]
+      workers = [worker("root", [], parts: parts)]
 
-      assert %{"rows" => [_, cancelled]} =
-               layout(ctx, [worker("root", [], parts: parts)], now: 10)
+      assert %{"rows" => [_, cancelled]} = layout(ctx, workers, now: 10)
 
       assert %{
                "open" => false,
@@ -323,6 +327,9 @@ defmodule MataraWeb.Volt.GanttMathTest do
                "x" => 3,
                "line" => %{"width" => 94}
              } = cancelled
+
+      opened = layout(ctx, workers, now: 10, toggled: %{c: true})
+      assert ["cancelled · $1.00"] = part_notes(opened)
     end
 
     test "wait at now while planned, and say for what", ctx do
@@ -440,6 +447,9 @@ defmodule MataraWeb.Volt.GanttMathTest do
 
   defp bars(layout), do: Enum.flat_map(layout["rows"], &(&1["bars"] || []))
   defp row_ids(layout), do: Enum.map(layout["rows"], & &1["id"])
+
+  defp part_notes(layout),
+    do: for(%{"kind" => "part", "note" => note} <- layout["rows"], do: note)
 
   defp layout(ctx, workers, opts \\ []) do
     now = opts[:now] && iso(opts[:now])

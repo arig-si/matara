@@ -111,26 +111,45 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       plan(ctx, [%{"key" => "core", "title" => "Prove the core"}])
       view = open(ctx)
 
-      assert [%{"partId" => nil, "parts" => [%{"id" => part_id, "state" => "planned"}]}] =
+      assert [%{"partId" => nil, "parts" => [%{"id" => part_id, "state" => "planned"} = part]}] =
                timeline(view)["items"]
 
-      {:ok, _} =
-        CrossContext.create_child_work_item(ctx.worker, root_id, %{
-          "supplier" => "tester",
-          "title" => "Check it",
-          "request" => "Check the page.",
-          "budget_nano" => 100_000_000,
-          "work_part" => "core"
-        })
+      assert %{"note" => nil} = part
+
+      for nano <- [20_000_000, 30_000_000] do
+        {:ok, child} =
+          CrossContext.create_child_work_item(ctx.worker, root_id, %{
+            "supplier" => "tester",
+            "title" => "Check it",
+            "request" => "Check the page.",
+            "budget_nano" => 100_000_000,
+            "work_part" => "core"
+          })
+
+        settle(ctx)
+        child_id = to_string(child.id)
+        commit(worker(ctx, child_id), child_id)
+        spend(worker(ctx, child_id), child_id, nano)
+      end
 
       settle(ctx)
 
-      assert [_root, %{"partId" => ^part_id, "parts" => []}] = timeline(view)["items"]
+      assert [
+               %{"parts" => [%{"note" => "$0.05"}]},
+               %{"partId" => ^part_id, "parts" => []},
+               %{"partId" => ^part_id, "parts" => []}
+             ] = timeline(view)["items"]
 
       plan(ctx, [%{"key" => "core", "state" => "cancelled"}])
 
-      assert [%{"parts" => [%{"state" => "cancelled", "startedAt" => at, "endedAt" => at}]}, _] =
-               timeline(view)["items"]
+      assert [%{"parts" => [cancelled]}, _, _] = timeline(view)["items"]
+
+      assert %{
+               "state" => "cancelled",
+               "startedAt" => at,
+               "endedAt" => at,
+               "note" => "under a minute · $0.05"
+             } = cancelled
 
       assert is_integer(at)
     end
