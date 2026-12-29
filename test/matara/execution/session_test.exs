@@ -39,7 +39,7 @@ defmodule Matara.Execution.SessionTest do
              )
   end
 
-  test "opens with the Work Item" do
+  test "sends the Work Item as the first prompt" do
     assert {:prompt, "Count the ducks."} =
              Session.next_turn(@session, @first, @in_work, @view)
 

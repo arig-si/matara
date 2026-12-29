@@ -16,7 +16,7 @@ defmodule Matara.Execution.Session do
   def next_turn(_session, _facts, %{ended: true}, _view), do: :done
 
   def next_turn(session, %{first_prompt?: true} = facts, %{state: state}, view)
-      when state in @running_states, do: {:prompt, opening_prompt(session, facts, view)}
+      when state in @running_states, do: {:prompt, first_prompt(session, facts, view)}
 
   def next_turn(_session, _facts, %{state: state, unread: unread}, _view)
       when state in @running_states and is_integer(unread) and unread > 0,
@@ -44,11 +44,11 @@ defmodule Matara.Execution.Session do
   defp prompt({:unread, count}), do: Prompts.wake(count)
   defp prompt({:failed, cause}), do: Prompts.continue_after(inspect(cause))
 
-  defp opening_prompt(session, %{system_in_prompt?: true} = facts, view),
-    do: session.system <> "\n\n" <> opening(facts, view)
+  defp first_prompt(session, %{system_in_prompt?: true} = facts, view),
+    do: session.system <> "\n\n" <> first_prompt(facts, view)
 
-  defp opening_prompt(_session, facts, view), do: opening(facts, view)
+  defp first_prompt(_session, facts, view), do: first_prompt(facts, view)
 
-  defp opening(%{restarted?: false}, view), do: Prompts.first_prompt(view)
-  defp opening(%{restarted?: true}, _view), do: Prompts.restarted()
+  defp first_prompt(%{restarted?: false}, view), do: Prompts.first_prompt(view)
+  defp first_prompt(%{restarted?: true}, _view), do: Prompts.restarted()
 end

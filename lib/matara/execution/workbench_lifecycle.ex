@@ -1011,14 +1011,14 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   end
 
   defp next_turn(data, facts, wake) do
-    case opening_view(data, facts) do
+    case first_prompt_view(data, facts) do
       {:ok, view} -> carry_out(data, facts, Session.next_turn(data.session, facts, wake, view))
       {:error, _reason} -> read_failed(data)
     end
   end
 
-  defp opening_view(data, %{first_prompt?: true}), do: worker_view(data)
-  defp opening_view(_data, _facts), do: {:ok, nil}
+  defp first_prompt_view(data, %{first_prompt?: true}), do: worker_view(data)
+  defp first_prompt_view(_data, _facts), do: {:ok, nil}
 
   defp carry_out(data, _facts, :done), do: close(data, :done)
   defp carry_out(data, _facts, :wait), do: {:keep_state, data, [poll_action(data)]}
@@ -1039,8 +1039,8 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     start_turn_span(%{data | session: Session.prompt_sent(data.session)}, turn)
   end
 
-  defp send_prompt(data, prompt, opening?) do
-    case Acp.prompt(data.link, prompt, opening?) do
+  defp send_prompt(data, prompt, first_prompt?) do
+    case Acp.prompt(data.link, prompt, first_prompt?) do
       {:ok, step} ->
         {data, actions} = apply_step(data, step)
         {:keep_state, start_turn(data, step.link.turns), actions}
