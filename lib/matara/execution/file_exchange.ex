@@ -25,6 +25,13 @@ defmodule Matara.Execution.FileExchange do
     end
   end
 
+  def link?(url) do
+    case Storage.backend() do
+      {S3, config} -> String.starts_with?(url, "#{S3.url(@directory, config)}/")
+      _disk -> false
+    end
+  end
+
   def delete_old do
     case Storage.backend() do
       {S3, config} ->

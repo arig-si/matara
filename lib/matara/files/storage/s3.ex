@@ -128,7 +128,7 @@ defmodule Matara.Files.Storage.S3 do
     |> URI.to_string()
   end
 
-  defp url(key, config) do
+  def url(key, config) do
     endpoint = String.trim_trailing(config[:endpoint], "/")
     URI.parse(String.trim_trailing("#{endpoint}/#{config[:bucket]}/#{key}", "/"))
   end

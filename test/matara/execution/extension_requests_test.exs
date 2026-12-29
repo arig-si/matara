@@ -180,6 +180,7 @@ defmodule Matara.Execution.ExtensionRequestsTest do
       for {name, value} <- [
             {"path", ""},
             {"path", nil},
+            {"from", "http://files.example/cat.png"},
             {"from", "ftp://files.example/cat.png"},
             {"from", "/files/7"},
             {"from", "https:///cat.png"},

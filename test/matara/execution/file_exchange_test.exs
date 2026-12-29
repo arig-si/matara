@@ -90,6 +90,21 @@ defmodule Matara.Execution.FileExchangeTest do
     assert %{status: 200, body: "page"} = fetch(:get, from)
   end
 
+  test "file/write takes the from of file/upload and no other http address", ctx do
+    {_agent, provider} = start_agent(ctx, [])
+    ScriptedWorkbenchProvider.script(provider, "file/write", {:ok, %{}})
+    wb = record(ctx)
+    {:ok, %{from: from}} = ask("file/upload", %{"workbenchId" => wb})
+    write = %{"workbenchId" => wb, "path" => "web/page.md", "from" => from}
+
+    assert ask("file/write", write) == {:ok, %{}}
+    assert_receive {:from_matara, "file/write", %{"from" => ^from}}
+
+    for other <- ["http://files.example/page.md", String.replace(from, "/exchange/", "/files/")] do
+      assert {:error, -32_602, "Invalid params"} = ask("file/write", %{write | "from" => other})
+    end
+  end
+
   test "the job deletes files older than an hour and those of Workbenches that are gone", ctx do
     wb = record(ctx)
     gone = to_string(Ids.new_workbench_id())

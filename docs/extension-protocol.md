@@ -312,7 +312,7 @@ Rules:
 | | |
 | --- | --- |
 | Direction | Extension to Matara |
-| Params | `workbenchId`: string; `path`: string; `from`: string, an `http` or `https` URL; `timeoutMs`: integer, 1 to 3,600,000, optional, 120,000 when left out |
+| Params | `workbenchId`: string; `path`: string; `from`: string, an `https` URL or the `from` of [`file/upload`](#fileupload); `timeoutMs`: integer, 1 to 3,600,000, optional, 120,000 when left out |
 | Result | `{}`, once the file is written |
 | Errors | "Unknown Workbench", "Workbench unavailable", "Transfer failed", "Invalid params", "Internal error" |
 
@@ -330,6 +330,7 @@ Matara passes the request to the Workbench's provider, which fetches `from` itse
 Rules:
 
 - `from` must be reachable from the machine the provider runs on.
+- The `from` of [`file/upload`](#fileupload) is accepted whatever its scheme. Any other `from` that is not `https` gets "Invalid params".
 - The rules of [`workbench/exec`](#workbenchexec) for which Workbenches it is allowed hold here too.
 - "Transfer failed" carries a string in `data` that says why.
 

@@ -111,16 +111,22 @@ defmodule Matara.Execution.ExtensionRequests do
        when is_binary(workbench_id) and is_binary(path) and path != "" and is_binary(from) do
     timeout_ms = params["timeoutMs"] || @default_timeout_ms
 
-    with true <- is_integer(timeout_ms) and timeout_ms in 1..@max_timeout_ms,
-         {:ok, %URI{scheme: scheme, host: host}}
-         when scheme in ["http", "https"] and host not in [nil, ""] <- URI.new(from) do
+    if is_integer(timeout_ms) and timeout_ms in 1..@max_timeout_ms and fetchable?(from) do
       {:ok, workbench_id, %FileWrite{path: path, from: from, timeout_ms: timeout_ms}}
     else
-      _unfit -> @invalid_params
+      @invalid_params
     end
   end
 
   defp parse_file_write(_params), do: @invalid_params
+
+  defp fetchable?(from) do
+    case URI.new(from) do
+      {:ok, %URI{scheme: "https", host: host}} when host not in [nil, ""] -> true
+      {:ok, %URI{}} -> FileExchange.link?(from)
+      {:error, _part} -> false
+    end
+  end
 
   defp parse_file_read(%{"workbenchId" => workbench_id, "path" => path})
        when is_binary(workbench_id) and is_binary(path) and path != "",
