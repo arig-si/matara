@@ -111,38 +111,10 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       plan(ctx, [%{"key" => "core", "title" => "Prove the core"}])
       view = open(ctx)
 
-      assert [%{"partId" => nil, "parts" => [%{"id" => part_id, "state" => "planned"}]}] =
+      assert [%{"partId" => nil, "parts" => [%{"id" => part_id, "state" => "planned"} = part]}] =
                timeline(view)["items"]
 
-      {:ok, _} =
-        CrossContext.create_child_work_item(ctx.worker, root_id, %{
-          "supplier" => "tester",
-          "title" => "Check it",
-          "request" => "Check the page.",
-          "budget_nano" => 100_000_000,
-          "work_part" => "core"
-        })
-
-      settle(ctx)
-
-      assert [_root, %{"partId" => ^part_id, "parts" => []}] = timeline(view)["items"]
-
-      plan(ctx, [%{"key" => "core", "state" => "cancelled"}])
-
-      assert [%{"parts" => [%{"state" => "cancelled", "startedAt" => at, "endedAt" => at}]}, _] =
-               timeline(view)["items"]
-
-      assert is_integer(at)
-    end
-
-    test "says what a Work Part spent, and once it ended how long it took", ctx do
-      root_id = ctx.order.root_item_id
-      commit(ctx.worker, root_id)
-
-      plan(ctx, [
-        %{"key" => "core", "title" => "Prove the core"},
-        %{"key" => "docs", "title" => "Write it up"}
-      ])
+      assert %{"note" => nil} = part
 
       for nano <- [20_000_000, 30_000_000] do
         {:ok, child} =
@@ -156,20 +128,30 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
         settle(ctx)
         child_id = to_string(child.id)
-        scope = worker(ctx, child_id)
-        commit(scope, child_id)
-        spend(scope, child_id, nano)
+        commit(worker(ctx, child_id), child_id)
+        spend(worker(ctx, child_id), child_id, nano)
       end
 
-      view = open(ctx)
+      settle(ctx)
 
-      assert [%{"parts" => [%{"note" => "$0.05"}, %{"note" => nil}]}, _, _] =
-               timeline(view)["items"]
+      assert [
+               %{"parts" => [%{"note" => "$0.05"}]},
+               %{"partId" => ^part_id, "parts" => []},
+               %{"partId" => ^part_id, "parts" => []}
+             ] = timeline(view)["items"]
 
-      plan(ctx, [%{"key" => "core", "state" => "done"}])
+      plan(ctx, [%{"key" => "core", "state" => "cancelled"}])
 
-      assert [%{"parts" => [%{"note" => "under a minute · $0.05"}, _]}, _, _] =
-               timeline(view)["items"]
+      assert [%{"parts" => [cancelled]}, _, _] = timeline(view)["items"]
+
+      assert %{
+               "state" => "cancelled",
+               "startedAt" => at,
+               "endedAt" => at,
+               "note" => "under a minute · $0.05"
+             } = cancelled
+
+      assert is_integer(at)
     end
 
     test "follows the Timesheets live", ctx do
