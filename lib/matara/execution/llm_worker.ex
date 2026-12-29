@@ -9,7 +9,6 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.Backoff
   alias Matara.Execution.Blockers
   alias Matara.Execution.Inference
-  alias Matara.Execution.Prompts
   alias Matara.Execution.ProviderReplies
   alias Matara.Execution.RetransmissionBuffer
   alias Matara.Execution.Session
@@ -776,7 +775,8 @@ defmodule Matara.Execution.LlmWorker do
   defp ensure_system(%Data{system: system} = data) when is_binary(system), do: {:ok, data}
 
   defp ensure_system(data) do
-    with {:ok, view} <- worker_view(data), do: {:ok, %{data | system: Prompts.system(view)}}
+    with {:ok, view} <- worker_view(data),
+         do: {:ok, %{data | system: Session.system_prompt(view)}}
   end
 
   defp worker_view(data),

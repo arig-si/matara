@@ -61,6 +61,15 @@ defmodule Matara.Execution.SessionTest do
     assert detail =~ "4 Turns in a row"
   end
 
+  test "describes the Station and its work in the system prompt" do
+    station = %{name: "Packing", title: "", job: "Pack the ducks.", prompt: ""}
+
+    assert "You are the Station Worker of the Station Packing on a Matara Floor." <> rest =
+             Session.system_prompt(%{station: station, stations: []})
+
+    assert rest =~ "Your job: Pack the ducks."
+  end
+
   test "says what is unread and what made a Turn fail" do
     assert Session.text({:unread, 2}) =~ "2 pending"
     assert Session.text({:failed, :boom}) =~ "ended with an error: :boom."

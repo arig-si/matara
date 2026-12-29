@@ -30,6 +30,8 @@ defmodule Matara.Execution.Session do
 
   def next_turn(_session, %{state: _state}), do: :wait
 
+  def system_prompt(view), do: Prompts.system(view)
+
   def text({:unread, count}), do: Prompts.wake(count)
   def text({:failed, cause}), do: Prompts.continue_after(inspect(cause))
 
