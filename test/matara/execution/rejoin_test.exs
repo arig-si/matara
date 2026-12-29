@@ -5,16 +5,11 @@ defmodule Matara.Execution.RejoinTest do
   import Matara.ExecutionFixtures
   import MataraWeb.ScriptedWorkbenchProvider, only: [workbench: 4]
 
-  alias Matara.AcceptanceFixtures
-  alias Matara.Accounts
   alias Matara.Execution
   alias Matara.Execution.AcpLinks
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.WorkbenchLifecycle
-  alias Matara.Execution.WorkerScope
   alias Matara.Work
-  alias Matara.WorkFixtures
-  alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedAgent
   alias MataraWeb.ScriptedWorkbenchProvider
 
@@ -55,15 +50,13 @@ defmodule Matara.Execution.RejoinTest do
     end
   end
 
-  defp prompt_when_idle(ctx, id, prompt) do
-    await(fn -> WorkbenchLifecycle.prompt(ctx.options, id, prompt) == :ok end)
-  end
-
   test "a provider that connects again gets what it has not received", ctx do
     run = running_agent(ctx)
     drop(run.provider)
 
-    prompt_when_idle(ctx, run.id, "while you were away")
+    id = run.id
+    amend_committed_work_item(id)
+    assert_receive {:execution_work_item, ^id, {:turn_started, %{turn: 2}}}, 1_000
     seq = ScriptedAgent.received(run.agent) + 1
 
     connect_agent(ctx, run.agent, script: %{"workbench/list" => lists(run.wb)})
@@ -72,7 +65,7 @@ defmodule Matara.Execution.RejoinTest do
     assert seen > 0
 
     assert_receive {:from_matara, "agent/message", %{"seq" => ^seq, "message" => message}}, 1_000
-    assert message =~ "while you were away"
+    assert message =~ "1 pending"
     refute_received {:from_matara, "agent/message", %{"message" => "{\"id\":1" <> _}}
   end
 
@@ -97,8 +90,9 @@ defmodule Matara.Execution.RejoinTest do
     refute_received {:from_matara, "agent/start", _}
     refute_received {:session_new, _}
 
-    assert :ok = prompt_when_idle(ctx, run.id, "still there?")
-    assert_receive {:prompt, [%{"text" => "still there?"}]}, 1_000
+    amend_committed_work_item(run.id)
+    assert_receive {:prompt, [%{"text" => text}]}, 1_000
+    assert text =~ "1 pending"
   end
 
   test "a Matara restart in the middle of a Turn rejoins the agent and the Turn finishes", ctx do
@@ -179,17 +173,7 @@ defmodule Matara.Execution.RejoinTest do
     refute_receive {:prompt, _}, 200
     refute_received {:from_matara, "agent/stop", _}
 
-    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-    worker = WorkerScope.scope(run.id)
-    {:ok, _, _} = WorkFixtures.commit_work_item(worker, run.id, %{"understanding" => "Do it."})
-
-    {:ok, _, _} =
-      WorkFixtures.amend_work_item(member, run.id, %{
-        "request" => "Deliver two.",
-        "reply" => "Two now."
-      })
-
-    WorkSubscribers.run(WorkSubscribers.all())
+    amend_committed_work_item(run.id)
 
     assert_receive {:prompt, [%{"text" => text}]}, 2_000
     assert text =~ "1 pending"

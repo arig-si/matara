@@ -4,7 +4,16 @@ defmodule Matara.ExecutionFixtures do
   import ExUnit.Assertions
   import ExUnit.Callbacks, only: [start_supervised!: 1]
   import Matara.WorkbenchProvidersFixtures
-  import Matara.WorkFixtures, only: [floor_fixture: 0, floor_fixture: 1, submit_work_order: 2]
+
+  import Matara.WorkFixtures,
+    only: [
+      amend_work_item: 3,
+      commit_work_item: 3,
+      floor_fixture: 0,
+      floor_fixture: 1,
+      submit_work_order: 2
+    ]
+
   import MataraWeb.ScriptedWorkbenchProvider, only: [offer: 3, workbench: 4]
 
   alias Matara.AcceptanceFixtures
@@ -212,6 +221,16 @@ defmodule Matara.ExecutionFixtures do
     })
 
     wb
+  end
+
+  def amend_committed_work_item(id) do
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    {:ok, _, _} = commit_work_item(WorkerScope.scope(id), id, %{"understanding" => "Do it."})
+
+    {:ok, _, _} =
+      amend_work_item(member, id, %{"request" => "Deliver two.", "reply" => "Two now."})
+
+    WorkSubscribers.run(WorkSubscribers.all())
   end
 
   def blockers(id) do

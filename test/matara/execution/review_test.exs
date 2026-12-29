@@ -180,7 +180,7 @@ defmodule Matara.Execution.ReviewTest do
     lose(ctx, run)
 
     assert_receive {:session_resume, _}, 3_000
-    await(fn -> WorkbenchLifecycle.prompt(ctx.options, id, "go on") == :ok end)
+    amend_committed_work_item(id)
     await_cost(id, 800_000_000)
     assert spent(id) == 800_000_000
   end
@@ -244,16 +244,6 @@ defmodule Matara.Execution.ReviewTest do
     lose(ctx, run)
     assert_receive {:session_resume, _}, 3_000
     assert %{generation: 1} = AcpLinks.fetch(run.wb)
-  end
-
-  test "a message that does not fit on the wire takes no number", ctx do
-    run = running_agent(ctx)
-    before = AcpLinks.fetch(run.wb).sent
-
-    assert {:error, :too_large} =
-             WorkbenchLifecycle.prompt(ctx.options, run.id, String.duplicate("x", 8_000_000))
-
-    assert AcpLinks.fetch(run.wb).sent == before
   end
 
   test "a Workbench that fails while its agent runs is noticed", ctx do
