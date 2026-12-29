@@ -104,7 +104,7 @@ defmodule Matara.Execution.AgentTest do
     {:ok, _, _} = WorkFixtures.commit_work_item(worker, id, %{"understanding" => "Do it."})
     {:ok, _, _} = WorkFixtures.return_work_item(worker, id, %{"result" => "Done."})
     WorkSubscribers.run(WorkSubscribers.all())
-    assert {:ok, %{turn_state: :idle}} = WorkbenchLifecycle.status(ctx.options, id)
+    assert {:ok, %{turn: :idle}} = WorkbenchLifecycle.status(ctx.options, id)
 
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, _, _} = Work.reject_work_item(member, id, %{"reason" => "Not yet."})

@@ -402,9 +402,6 @@ defmodule Matara.Execution.Dispatcher do
       provider_id: workbench.provider_id,
       offer: workbench.offer,
       inserted_at: workbench.inserted_at,
-      harness: need.harness,
-      settings: need.settings,
-      inference: need.inference,
       resume: resume?
     }
 

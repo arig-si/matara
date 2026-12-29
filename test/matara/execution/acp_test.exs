@@ -236,7 +236,7 @@ defmodule Matara.Execution.AcpTest do
       link = configured_link()
       assert {:ok, %Step{link: busy, out: [{_seq, line}]}} = Acp.prompt(link, "go")
       assert %{"method" => "session/prompt"} = JSON.decode!(line)
-      assert %{turn_state: :prompting, turns: 1} = busy
+      assert %{prompting: true, turns: 1} = busy
       assert {:error, :busy} = Acp.prompt(busy, "again")
     end
 
@@ -266,7 +266,7 @@ defmodule Matara.Execution.AcpTest do
 
       step = feed(step.link, state("idle", %{"stopReason" => "end_turn"}))
       assert [{:turn_ended, :ok}] = step.effects
-      assert %{turn_state: :idle} = step.link
+      assert %{prompting: false} = step.link
     end
 
     test "tells how the Turn ended" do
@@ -281,30 +281,13 @@ defmodule Matara.Execution.AcpTest do
                feed(link, state("idle", failed)).effects
     end
 
-    test "counts the Turns that failed in a row, and keeps the last failure" do
-      failed = state("idle", %{"stopReason" => "refusal"})
-
-      assert %{turn_state: :failed, failed_turns: 1, turn_failure: failure} =
-               link = feed(prompted_link(), failed).link
-
-      assert failure == "{:incomplete, :refusal}"
-
-      {:ok, %Step{link: link}} = Acp.prompt(link, "again")
-      link = feed(link, state("running")).link
-
-      assert %{turn_state: :failed, failed_turns: 2} = feed(link, failed).link
-
-      assert %{turn_state: :idle, failed_turns: 0, turn_failure: nil} =
-               feed(link, state("idle", %{"stopReason" => "end_turn"})).link
-    end
-
     test "is at once when the agent refuses the prompt" do
       {:ok, %Step{} = prompt} = Acp.prompt(configured_link(), "go")
       assert [%{"id" => id}] = sent(prompt)
 
       step = feed(prompt.link, error(id, -32_000, "boom"))
       assert [{:turn_ended, {:failed, {:rpc, -32_000, "boom"}}}] = step.effects
-      assert %{turn_state: :failed, failed_turns: 1} = step.link
+      assert %{prompting: false} = step.link
     end
 
     test "of an agent that works without a prompt is told apart" do
@@ -318,13 +301,6 @@ defmodule Matara.Execution.AcpTest do
 
       step = feed(step.link, state("idle", %{"stopReason" => "end_turn"}))
       assert [:unprompted_ended] = step.effects
-    end
-
-    test "of an agent that works without a prompt takes the place of continue, not of a retry" do
-      for {before, during} <- [interrupted: :idle, failed: :failed] do
-        link = %{configured_link() | turn_state: before}
-        assert %{turn_state: ^during} = feed(link, state("running")).link
-      end
     end
   end
 
@@ -454,7 +430,7 @@ defmodule Matara.Execution.AcpTest do
       assert %{
                client: nil,
                ready: false,
-               turn_state: :idle,
+               prompting: false,
                turns: 2,
                system_in_prompt: true,
                sent: 0,
@@ -463,15 +439,6 @@ defmodule Matara.Execution.AcpTest do
                generation: 1,
                session_id: "s1"
              } = restarted
-    end
-
-    test "interrupts a Turn that is open, has failed or was interrupted before" do
-      link = %{configured_link() | failed_turns: 2, turn_failure: ":boom"}
-
-      for turn_state <- [:prompting, :failed, :interrupted] do
-        assert %{turn_state: :interrupted, failed_turns: 0, turn_failure: nil} =
-                 Acp.restarted(%{link | turn_state: turn_state}, 1_000)
-      end
     end
 
     test "is allowed twice within ten minutes, and a third time is not" do

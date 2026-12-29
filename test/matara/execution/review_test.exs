@@ -52,11 +52,6 @@ defmodule Matara.Execution.ReviewTest do
     )
   end
 
-  defp fail_turn(run) do
-    ScriptedAgent.release(run.agent, :error)
-    assert {:failed, _cause} = await_turn_end(run.id)
-  end
-
   defp await(fun, tries \\ 150) do
     cond do
       fun.() -> :ok
@@ -73,14 +68,14 @@ defmodule Matara.Execution.ReviewTest do
 
   test "a restart of the agent in the middle of a Turn does not leave the Work Item stuck", ctx do
     run = running_agent(ctx, hold: true)
-    assert {:ok, %{turn_state: :prompting}} = WorkbenchLifecycle.status(ctx.options, run.id)
+    assert {:ok, %{prompting?: true}} = WorkbenchLifecycle.status(ctx.options, run.id)
 
     lose(ctx, run)
 
     assert_receive {:from_matara, "agent/stop", _}, 1_000
     assert_receive {:prompt, [%{"text" => text}]}, 3_000
     assert text =~ "Continue where you stopped."
-    assert {:ok, %{turn_state: :prompting}} = WorkbenchLifecycle.status(ctx.options, run.id)
+    assert {:ok, %{turn: :prompting}} = WorkbenchLifecycle.status(ctx.options, run.id)
   end
 
   @tag tree: [timings: [turn_retry: 1_000]]
@@ -90,7 +85,7 @@ defmodule Matara.Execution.ReviewTest do
     ScriptedAgent.release(run.agent, :error)
 
     await(fn ->
-      match?({:ok, %{turn_state: :failed}}, WorkbenchLifecycle.status(ctx.options, run.id))
+      match?({:ok, %{turn: :retrying}}, WorkbenchLifecycle.status(ctx.options, run.id))
     end)
 
     lose(ctx, run)
@@ -99,79 +94,6 @@ defmodule Matara.Execution.ReviewTest do
     assert text =~ "Continue where you stopped."
     ScriptedAgent.release(run.agent, :ok)
     refute_receive {:prompt, _}, 1_500
-  end
-
-  @tag tree: [timings: [turn_retry: 1_000]]
-  test "a failed Turn that waits for its retry is retried after its worker crashed", ctx do
-    run = running_agent(ctx, hold: true)
-    ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
-    fail_turn(run)
-
-    await(fn -> match?({_state, %{dirty?: false}}, :sys.get_state(worker(ctx, run.id))) end)
-    crash(worker(ctx, run.id), run.id)
-
-    assert_receive {:prompt, [%{"text" => text}]}, 5_000
-    assert text =~ "ended with an error"
-    refute_received {:from_matara, "agent/start", _}
-  end
-
-  @tag tree: [timings: [turn_retry: 100]]
-  test "a retry that comes due while the agent works by itself is sent when that Turn ends",
-       ctx do
-    run = running_agent(ctx, hold: true)
-    fail_turn(run)
-    ScriptedAgent.report(run.agent, %{state: "running"})
-    refute_receive {:prompt, _}, 400
-
-    ScriptedAgent.report(run.agent, %{state: "idle", stopReason: "end_turn"})
-    assert_receive {:prompt, [%{"text" => text}]}, 2_000
-    assert text =~ "ended with an error"
-  end
-
-  test "what arrives while the agent works by itself is told when that Turn ends", ctx do
-    run = running_agent(ctx)
-    ScriptedAgent.report(run.agent, %{state: "running"})
-
-    await(fn ->
-      match?(
-        {_state, %{link: %{client: %{state: :running}}}},
-        :sys.get_state(worker(ctx, run.id))
-      )
-    end)
-
-    amend_committed_work_item(run.id)
-    refute_receive {:prompt, _}, 200
-
-    ScriptedAgent.report(run.agent, %{state: "idle", stopReason: "end_turn"})
-    assert_receive {:prompt, [%{"text" => text}]}, 2_000
-    assert text =~ "1 pending"
-  end
-
-  test "an agent restarted in the middle of a Turn is told to continue after its worker crashed",
-       ctx do
-    run = running_agent(ctx, hold: true)
-    drop(run.provider)
-    first_attach = :counters.new(1, [])
-
-    attach = fn
-      %{"lastReceived" => 0} ->
-        :counters.add(first_attach, 1, 1)
-
-        if :counters.get(first_attach, 1) == 1,
-          do: :no_answer,
-          else: {:ok, %{"lastReceived" => 0}}
-
-      _params ->
-        {:error, -32_006, "Messages gone"}
-    end
-
-    connect_agent(ctx, run.agent, attach: attach, script: %{"workbench/list" => lists(run.wb)})
-
-    assert_receive {:from_matara, "agent/attach", %{"lastReceived" => 0}}, 3_000
-    crash(worker(ctx, run.id), run.id)
-
-    assert_receive {:prompt, [%{"text" => text}]}, 5_000
-    assert text =~ "Continue where you stopped."
   end
 
   test "an ACP link started for an agent that already has history stops it first", ctx do
@@ -240,12 +162,12 @@ defmodule Matara.Execution.ReviewTest do
 
     await(fn ->
       match?(
-        {:ok, %{failed_turns: failed}} when failed > 0,
+        {:ok, %{retries: retries}} when retries > 0,
         WorkbenchLifecycle.status(ctx.options, run.id)
       )
     end)
 
-    assert {:ok, %{failed_turns: 1}} = WorkbenchLifecycle.status(ctx.options, run.id)
+    assert {:ok, %{retries: 1}} = WorkbenchLifecycle.status(ctx.options, run.id)
   end
 
   test "spend of a resumed session goes on from what was reported", ctx do

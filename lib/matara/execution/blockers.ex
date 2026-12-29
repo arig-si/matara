@@ -41,8 +41,8 @@ defmodule Matara.Execution.Blockers do
   def message_too_large,
     do: blocker("agent_failed", "A message to the agent was too large to send.")
 
-  def gave_up(turns, failure),
-    do: blocker("gave_up", "The agent failed #{turns} Turns in a row: #{failure}")
+  def gave_up(turns, cause),
+    do: blocker("gave_up", "The agent failed #{turns} Turns in a row: #{inspect(cause)}")
 
   def from_failure(:mcp_unsupported),
     do:
