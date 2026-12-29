@@ -54,11 +54,8 @@ defmodule Matara.Execution.Acp do
     end
   end
 
-  def prompt(%AcpLink{} = link, prompt, opening?) do
+  def prompt(%AcpLink{} = link, prompt) do
     cond do
-      opening? and link.turns > 0 ->
-        {:error, :opening_sent}
-
       byte_size(prompt) > @max_line - 1_000 ->
         {:error, :too_large}
 

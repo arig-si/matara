@@ -309,7 +309,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   def handle_event({:timeout, :poll}, :poll, _state, _data), do: :keep_state_and_data
 
   def handle_event({:timeout, :retry_turn}, prompt, :attached, data),
-    do: send_prompt(%{data | session: Session.retry_due(data.session)}, prompt, false)
+    do: send_prompt(%{data | session: Session.retry_due(data.session)}, prompt)
 
   def handle_event({:timeout, :retry_turn}, _prompt, _state, _data), do: :keep_state_and_data
 
@@ -995,7 +995,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
 
   defp next_turn(data, facts, wake) do
     case first_prompt_view(data, facts) do
-      {:ok, view} -> carry_out(data, facts, Session.next_turn(data.session, facts, wake, view))
+      {:ok, view} -> carry_out(data, Session.next_turn(data.session, facts, wake, view))
       {:error, _reason} -> read_failed(data)
     end
   end
@@ -1003,11 +1003,9 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp first_prompt_view(data, %{first_prompt?: true}), do: worker_view(data)
   defp first_prompt_view(_data, _facts), do: {:ok, nil}
 
-  defp carry_out(data, _facts, :done), do: close(data, :done)
-  defp carry_out(data, _facts, :wait), do: {:keep_state, data, [poll_action(data)]}
-
-  defp carry_out(data, facts, {:prompt, prompt}),
-    do: send_prompt(data, prompt, facts.first_prompt?)
+  defp carry_out(data, :done), do: close(data, :done)
+  defp carry_out(data, :wait), do: {:keep_state, data, [poll_action(data)]}
+  defp carry_out(data, {:prompt, prompt}), do: send_prompt(data, prompt)
 
   defp read_ok(data), do: %{data | delay: data.options.timings.wake_retry}
 
@@ -1022,13 +1020,13 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     start_turn_span(%{data | session: Session.prompt_sent(data.session)}, turn)
   end
 
-  defp send_prompt(data, prompt, first_prompt?) do
-    case Acp.prompt(data.link, prompt, first_prompt?) do
+  defp send_prompt(data, prompt) do
+    case Acp.prompt(data.link, prompt) do
       {:ok, step} ->
         {data, actions} = apply_step(data, step)
         {:keep_state, start_turn(data, step.link.turns), actions}
 
-      {:error, reason} when reason in [:busy, :opening_sent] ->
+      {:error, :busy} ->
         {:keep_state, data, [poll_action(data)]}
 
       {:error, :too_large} ->

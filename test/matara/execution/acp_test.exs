@@ -74,7 +74,7 @@ defmodule Matara.Execution.AcpTest do
   defp configured_link, do: opened(link(), [option("model", "m")]).link
 
   defp prompted_link do
-    assert {:ok, %Step{link: link}} = Acp.prompt(configured_link(), "go", false)
+    assert {:ok, %Step{link: link}} = Acp.prompt(configured_link(), "go")
     feed(link, state("running")).link
   end
 
@@ -237,38 +237,28 @@ defmodule Matara.Execution.AcpTest do
   describe "prompts" do
     test "sends a prompt when ready and idle, and not while one is in flight" do
       link = configured_link()
-      assert {:ok, %Step{link: busy, out: [{_seq, line}]}} = Acp.prompt(link, "go", false)
+      assert {:ok, %Step{link: busy, out: [{_seq, line}]}} = Acp.prompt(link, "go")
       assert %{"method" => "session/prompt"} = JSON.decode!(line)
       assert %{prompting: true, turns: 1} = busy
-      assert {:error, :busy} = Acp.prompt(busy, "again", false)
+      assert {:error, :busy} = Acp.prompt(busy, "again")
     end
 
     test "sends none before the agent is configured, or while it works by itself" do
-      assert {:error, :busy} = Acp.prompt(initialized(link()).link, "go", false)
+      assert {:error, :busy} = Acp.prompt(initialized(link()).link, "go")
 
       link = feed(configured_link(), state("running")).link
-      assert {:error, :busy} = Acp.prompt(link, "go", false)
-    end
-
-    test "accepts the opening prompt once" do
-      link = configured_link()
-      assert %{turns: 0} = link
-      assert {:ok, %Step{link: introduced}} = Acp.prompt(link, "hello", true)
-      assert %{turns: 1} = introduced
-
-      assert {:error, :opening_sent} =
-               Acp.prompt(%{introduced | prompting: false}, "hello", true)
+      assert {:error, :busy} = Acp.prompt(link, "go")
     end
 
     test "refuses a prompt that does not fit on the wire and numbers nothing" do
       link = configured_link()
-      assert {:error, :too_large} = Acp.prompt(link, String.duplicate("x", 8_000_000), false)
+      assert {:error, :too_large} = Acp.prompt(link, String.duplicate("x", 8_000_000))
     end
   end
 
   describe "the end of a Turn" do
     test "is when the agent is idle, not when the prompt is answered" do
-      {:ok, %Step{link: link} = prompt} = Acp.prompt(configured_link(), "go", false)
+      {:ok, %Step{link: link} = prompt} = Acp.prompt(configured_link(), "go")
 
       step = answer(%{prompt | link: link}, %{"messageId" => "message-1"})
       assert [] = step.effects
@@ -295,7 +285,7 @@ defmodule Matara.Execution.AcpTest do
     end
 
     test "is at once when the agent refuses the prompt" do
-      {:ok, %Step{} = prompt} = Acp.prompt(configured_link(), "go", false)
+      {:ok, %Step{} = prompt} = Acp.prompt(configured_link(), "go")
       assert [%{"id" => id}] = sent(prompt)
 
       step = feed(prompt.link, error(id, -32_000, "boom"))
