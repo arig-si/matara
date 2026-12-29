@@ -173,9 +173,6 @@ defmodule Matara.Execution.RecoveryTest do
         provider_id: idle.id,
         offer: "general",
         inserted_at: DateTime.utc_now(),
-        harness: "claude-code",
-        settings: %{},
-        inference: nil,
         resume: false
       })
 

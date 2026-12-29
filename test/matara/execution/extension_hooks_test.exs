@@ -540,6 +540,31 @@ defmodule Matara.Execution.ExtensionHooksTest do
       assert inference == %{result | "path" => "/ext/#{@alpha}/v1"}
     end
 
+    test "names an Extension that is not one of the Harness's settings", ctx do
+      socket = extension(@alpha, %{"hooks" => []})
+      healthy(ctx, 1)
+      id = work_item(ctx.provider, %{}, %{"model" => "m", "inference" => @alpha}, [])
+      {_agent, provider} = start_agent(ctx, [])
+      Execution.ensure_work_item(id, ctx.options)
+      make_ready(provider)
+      request = inference_asked_of(socket)
+
+      ScriptedExtension.push(socket, %{
+        "jsonrpc" => "2.0",
+        "id" => request["id"],
+        "result" => %{
+          "path" => "/v1",
+          "api" => "responses",
+          "key" => "k",
+          "model" => %{"id" => "m"}
+        }
+      })
+
+      assert_receive {:config_option, %{"configId" => "model", "value" => "m"}}, 3_000
+      assert_receive {:prompt, _}, 3_000
+      refute_received {:config_option, %{"configId" => "inference"}}
+    end
+
     test "that is refused is a Blocker with the Extension's words", ctx do
       socket = extension(@alpha, %{"hooks" => []})
       healthy(ctx, 1)

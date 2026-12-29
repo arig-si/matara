@@ -24,6 +24,8 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   alias Matara.Execution.WorkerScope
   alias Matara.Execution.WorkItemEvents
   alias Matara.Extensions
+  alias Matara.Revisions
+  alias Matara.Revisions.Station
   alias Matara.Work
   alias Matara.WorkbenchProviders
   alias Matara.WorkbenchProviders.Workbench
@@ -40,9 +42,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       :work_item_id,
       :workbench_id,
       :provider_id,
-      :offer,
-      :harness,
-      :settings
+      :offer
     ]
     defstruct [
       :options,
@@ -121,9 +121,6 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       workbench_id: args.workbench_id,
       provider_id: args.provider_id,
       offer: args.offer,
-      harness: args.harness,
-      settings: args.settings,
-      inference: args.inference,
       deadline: System.monotonic_time(:millisecond) + remaining(args),
       delay: args.options.timings.wake_retry
     }
@@ -358,7 +355,8 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       end)
 
   defp go(:preparing, data) do
-    with {:ok, data} <- ensure_system(data),
+    with {:ok, data} <- ensure_station(data),
+         {:ok, data} <- ensure_system(data),
          {:ok, data} <- ensure_subscribed(data) do
       case Work.fetch_worker_wake(WorkerScope.scope(data.work_item_id), data.work_item_id) do
         {:ok, %{ended: true}} -> close(data, :done)
@@ -710,6 +708,17 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       :close -> close(data, Blockers.workbench_failed(workbench.message))
       :ready -> {:next_state, :preparing, forget(data)}
       :ignore -> :keep_state_and_data
+    end
+  end
+
+  defp ensure_station(%Data{harness: harness} = data) when is_binary(harness), do: {:ok, data}
+
+  defp ensure_station(data) do
+    with {:ok, item} <- Work.fetch_work_item(data.work_item_id),
+         {:ok, station} <- Revisions.fetch_station(Scope.system(), item.station_id) do
+      {inference, settings} = station |> Station.harness_settings() |> Map.pop("inference")
+      harness = Station.harness_name(station)
+      {:ok, %{data | harness: harness, settings: settings, inference: inference}}
     end
   end
 
