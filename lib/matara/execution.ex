@@ -1,5 +1,5 @@
 defmodule Matara.Execution do
-  @moduledoc "Places Work Items on Workbenches and runs a Harness in each. It keeps where each Session stands and what it wrote, and tells when one changed."
+  @moduledoc "Places Work Items on Workbenches and runs a Harness in each. Stores the state and the texts of each Session, and publishes a message when a Session changed."
   @behaviour Bodyguard.Policy
 
   alias Matara.Access.AccessToken

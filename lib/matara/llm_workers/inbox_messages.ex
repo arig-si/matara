@@ -1,5 +1,5 @@
 defmodule Matara.LlmWorkers.InboxMessages do
-  @moduledoc "How the entries of its inbox are put to an LLM Worker."
+  @moduledoc "Formats the inbox entries of a Work Item as text for an LLM Worker."
 
   alias Matara.Money
 

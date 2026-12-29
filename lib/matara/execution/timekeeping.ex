@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Timekeeping do
-  @moduledoc "Tells Timesheets when a Work Item waits for a Workbench."
+  @moduledoc "Reports to Timesheets when a Work Item starts and stops waiting for a Workbench."
 
   alias Matara.Access.Scope
   alias Matara.Timesheets

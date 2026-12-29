@@ -1,5 +1,5 @@
 defmodule Matara.LlmWorkers.Steps do
-  @moduledoc "Takes the next step with an LLM Worker."
+  @moduledoc "Executes the next step for an LLM Worker: sends a prompt, schedules a retry or raises a Blocker."
 
   import Ecto.Query
 

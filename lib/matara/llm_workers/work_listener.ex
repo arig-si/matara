@@ -1,5 +1,5 @@
 defmodule Matara.LlmWorkers.WorkListener do
-  @moduledoc "Hears from Work that a Worker was assigned to a Work Item, and that something happened in a Work Order an LLM Worker works on."
+  @moduledoc "Handles the events of Work: starts the Session of an assigned Worker, and takes the next step for the LLM Workers of a Work Order in which something changed."
 
   import Ecto.Query
 

@@ -1,4 +1,4 @@
-defmodule Matara.LlmWorkers.WorkerLifeTest do
+defmodule Matara.LlmWorkers.WorkerLifecycleTest do
   use Matara.DataCase, async: true
 
   import ExUnit.CaptureLog
@@ -21,7 +21,8 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     setup_execution()
   end
 
-  test "a Work Item waits, gets a Worker, is worked on and gives its Workbench back", ctx do
+  test "a Work Item is assigned a Worker that starts working, and its Workbench is destroyed when it ends",
+       ctx do
     id = work_item(ctx.provider)
     Execution.ensure_work_item(id, ctx.options)
 
@@ -52,7 +53,7 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
     await(fn -> match?([%{ended_at: %DateTime{}}], llm_workers(id)) end)
-    assert [{"worker_assigned", nil}, {"worker_started", nil}] = life(id)
+    assert [{"worker_assigned", nil}, {"worker_started", nil}] = lifecycle(id)
   end
 
   test "there is no LLM Worker while there is no capacity", ctx do
@@ -64,7 +65,7 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     assert [] = llm_workers(id)
   end
 
-  test "a lost session makes the Worker gone, and a new one takes over in the same Workbench",
+  test "a lost session makes the Worker gone, and a new one is assigned in the same Workbench",
        ctx do
     id = work_item(ctx.provider)
     Execution.ensure_work_item(id, ctx.options)
@@ -101,7 +102,7 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     assert to_string(workbench.id) == wb
 
     await(fn ->
-      life(id) == [
+      lifecycle(id) == [
         {"worker_assigned", nil},
         {"worker_started", nil},
         {"worker_gone", "It stopped and could not go on where it was."},
@@ -130,10 +131,10 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     end)
 
     assert_worker(id, :waiting)
-    await(fn -> List.last(life(id)) == {"worker_gone", "Its place of work is gone."} end)
+    await(fn -> List.last(lifecycle(id)) == {"worker_gone", "Its place of work is gone."} end)
   end
 
-  test "a failed Turn is tried again, and the LLM Worker is told of the error", ctx do
+  test "a failed Turn is tried again, and the prompt contains the error", ctx do
     id = work_item(ctx.provider)
     Execution.ensure_work_item(id, ctx.options)
     {agent, provider} = start_agent(ctx, hold: true)
@@ -169,7 +170,7 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     assert_worker(id, :waiting)
   end
 
-  test "a Turn that ends while Matara restarts is kept with its Closing Message", ctx do
+  test "a Turn that ends while Matara restarts is stored with its Closing Message", ctx do
     run = in_turn(ctx)
 
     shutdown_session_listener(ctx.session_listener)
@@ -191,7 +192,7 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     refute_received {:prompt, _}
   end
 
-  test "the outcome of a Turn is unknown when the Harness went on before it was read", ctx do
+  test "the outcome of a Turn is unknown when the next Turn started before it was read", ctx do
     run = in_turn(ctx)
     shutdown_session_listener(ctx.session_listener)
 
@@ -212,7 +213,8 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     assert %{outcome: :done, closing_message: "So is the second."} = last
   end
 
-  test "a session that started and was lost unheard still makes its Worker gone", ctx do
+  test "a session that started and was lost before it was read still makes its Worker gone",
+       ctx do
     shutdown_session_listener(ctx.session_listener)
     id = work_item(ctx.provider)
     Execution.ensure_work_item(id, ctx.options)
@@ -238,7 +240,7 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     await(fn ->
       match?(
         ["worker_assigned", "worker_started", "worker_gone" | _next],
-        Enum.map(life(id), &elem(&1, 0))
+        Enum.map(lifecycle(id), &elem(&1, 0))
       )
     end)
   end
@@ -290,7 +292,7 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     )
   end
 
-  defp life(id) do
+  defp lifecycle(id) do
     {:ok, item} = Work.fetch_work_item(id)
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     kinds = %{"kind" => "worker_assigned,worker_started,worker_gone"}

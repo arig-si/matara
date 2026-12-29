@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Session do
-  @moduledoc "A conversation with a model that a Harness holds in the Workbench of one Work Item. It goes on when the Harness exits and is started again, until it cannot be resumed or the Workbench is gone. Its version goes up with everything that happens in it."
+  @moduledoc "A conversation with a model that a Harness holds in the Workbench of one Work Item. It is resumed when the Harness restarts, and is lost when it cannot be resumed or the Workbench is destroyed. Its version increases with every change."
   use Ecto.Schema
 
   import Ecto.Changeset

@@ -1,6 +1,6 @@
 # LLM Workers
 
-The context that decides what an *LLM Worker* is told and when, until its Work Item is done, and keeps what it wrote.
+The context that prompts an *LLM Worker* until its Work Item is done, and stores its *Turns* and messages.
 
 ## Language
 

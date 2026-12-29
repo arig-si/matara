@@ -1,5 +1,5 @@
 defmodule Matara.LlmWorkers.Prompts do
-  @moduledoc "What an LLM Worker is told about its Work Item."
+  @moduledoc "The prompts an LLM Worker gets about its Work Item."
 
   @tools_server "matara"
 

@@ -1,5 +1,5 @@
 defmodule Matara.LlmWorkers.Timekeeping do
-  @moduledoc "Tells Timesheets when an LLM Worker is in a Turn."
+  @moduledoc "Reports to Timesheets when a Turn of an LLM Worker starts and ends."
 
   alias Matara.Access.Scope
   alias Matara.LlmWorkers.LlmWorker

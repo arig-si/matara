@@ -1694,7 +1694,7 @@ defmodule Matara.Work.WorkOrderTest do
     end
   end
 
-  describe "the life of a Worker" do
+  describe "the Worker lifecycle" do
     setup ctx do
       %{
         first: assign_params(%{work_item_id: ctx.root, reason: "Lost"}),
@@ -1723,7 +1723,7 @@ defmodule Matara.Work.WorkOrderTest do
                item(waiting, ctx)
     end
 
-    test "tells each thing once", ctx do
+    test "emits each event once", ctx do
       assigned = act!(ctx.work_order, :assign_worker, ctx.first)
       assert {:ok, [], _} = act(assigned, :assign_worker, ctx.first)
 
@@ -1734,7 +1734,7 @@ defmodule Matara.Work.WorkOrderTest do
       assert {:ok, [], _} = gone(waiting, ctx.first)
     end
 
-    test "does not take what is told of an earlier Worker for the one that has it now", ctx do
+    test "does not apply reports about an earlier Worker to the current one", ctx do
       {:ok, _events, waiting} =
         ctx.work_order |> act!(:assign_worker, ctx.first) |> gone(ctx.first)
 

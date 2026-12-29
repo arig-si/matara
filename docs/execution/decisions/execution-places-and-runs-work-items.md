@@ -8,7 +8,7 @@
 - Execution assigns `worker:<work item id>` as the *Worker* of the *Work Item* once the *Harness* answered `initialize`, and leaves the id of the *Session* with the assignment. LLM Workers starts, prompts and reads the *Session* by that id.
 - A *Harness* that exits is started again in the same *Workbench* and its *Session* is resumed. When the *Session* cannot be resumed it is lost, and Execution starts the *Harness* there again for a new one and assigns a *Worker* again once Work says that the *Work Item* waits. The third stop within ten minutes raises a *Blocker* instead.
 - Losing the *Workbench* loses the *Session* too.
-- Execution keeps where a *Session* stands and every text it wrote, numbered. It tells that something happened, and LLM Workers reads what is new.
-- A prompt names the version of the *Session* its sender read last, and is refused when something happened since.
+- Execution stores the current state of a *Session* and every text it wrote, numbered. It publishes a message when a *Session* changed, and LLM Workers then reads the state and the new texts.
+- A prompt names the version of the *Session* its sender read last, and is refused when the *Session* changed since.
 - Not carried over from the old run path yet: *Transcripts*, *Heartbeats*, *Approval Requests*, setup scripts, Skills and Extensions.
 - Matara keeps what it sent a *Harness* until an `agent/attach` says the provider received it, because the protocol tells it what the provider received only then.

@@ -1,5 +1,5 @@
 defmodule Matara.LlmWorkers.SessionListener do
-  @moduledoc "Has the sessions of LLM Workers read when Execution tells that something happened in one, and all of them when it starts. A session it could not read it reads again a little later."
+  @moduledoc "Reads a Session when Execution publishes that it changed, and all unfinished Sessions at startup. Retries a failed read after five seconds."
   use GenServer
 
   alias Matara.Access.Scope

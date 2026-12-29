@@ -1,5 +1,5 @@
 defmodule Matara.Execution.WorkbenchServer do
-  @moduledoc "Looks after the Workbench of one Work Item and the Harness in it: one process, one state machine, from placing the Workbench to destroying it."
+  @moduledoc "Manages the Workbench of one Work Item and the Harness in it: one process, one state machine, from placing the Workbench to destroying it."
   @behaviour :gen_statem
 
   alias Matara.Access.Scope

@@ -8,21 +8,21 @@ defmodule Matara.LlmWorkers.NextStepTest do
 
   defp turn(outcome), do: %Turn{ended_at: DateTime.utc_now(), outcome: outcome}
 
-  test "an LLM Worker without a Turn is told its Work Item" do
+  test "an LLM Worker without a Turn gets the opening prompt" do
     assert {:prompt, :opening} = NextStep.next([], @wake)
     assert {:prompt, :opening} = NextStep.next([], %{@wake | state: "in_handoff", unread: 2})
   end
 
-  test "an LLM Worker is left alone during its Turn" do
+  test "an LLM Worker gets no prompt during its Turn" do
     assert :wait = NextStep.next([%Turn{ended_at: nil}], %{@wake | unread: 1})
   end
 
-  test "after a Turn it is told of what came to its inbox, and nothing otherwise" do
+  test "after a Turn it is prompted only about unread inbox entries" do
     assert :wait = NextStep.next([turn(:done)], @wake)
     assert {:prompt, {:unread, 2}} = NextStep.next([turn(:done)], %{@wake | unread: 2})
   end
 
-  test "it is told nothing while its Work Item waits for someone else or is over" do
+  test "it gets no prompt while its Work Item waits for someone else or has ended" do
     for wake <- [
           %{@wake | state: "pushed_back"},
           %{@wake | state: "in_review"},
@@ -34,7 +34,7 @@ defmodule Matara.LlmWorkers.NextStepTest do
         do: assert(:wait = NextStep.next(turns, %{wake | unread: 1}))
   end
 
-  test "an interrupted Turn is gone on with" do
+  test "an interrupted Turn is followed by a prompt to continue" do
     assert {:prompt, :resumed} = NextStep.next([turn(:interrupted), turn(:done)], @wake)
   end
 

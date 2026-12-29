@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Events do
-  @moduledoc "Tells that a Session changed, as `{:updated, session}`. The Session comes without its messages."
+  @moduledoc "Publishes `{:updated, session}` when a Session changed. The Session comes without its messages."
 
   alias Matara.Execution.Session
 

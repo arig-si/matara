@@ -1,6 +1,6 @@
 # Execution
 
-Execution gets a Workbench for each Work Item that waits for a Worker, runs a Harness in it and assigns the Worker. LLM Workers decides what is said in the session. This folder holds what the code does not say by itself: the problems left open and the decisions made while building it.
+Execution gets a Workbench for each Work Item that waits for a Worker, runs a Harness in it and assigns the Worker. LLM Workers decides which prompts are sent and when. This folder holds what the code does not say by itself: the problems left open and the decisions made while building it.
 
 - [Workbench Provider protocol](../workbench-provider-protocol.md): the whole protocol, including `initialize`.
 - [Execution glossary](../../lib/matara/execution/GLOSSARY.md): the language of Execution.

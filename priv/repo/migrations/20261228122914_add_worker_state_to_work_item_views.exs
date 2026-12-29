@@ -1,4 +1,4 @@
-defmodule Matara.Repo.Migrations.AddWorkerLifeToWorkItemViews do
+defmodule Matara.Repo.Migrations.AddWorkerStateToWorkItemViews do
   use Ecto.Migration
 
   def change do

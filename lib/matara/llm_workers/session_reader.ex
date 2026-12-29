@@ -1,5 +1,5 @@
 defmodule Matara.LlmWorkers.SessionReader do
-  @moduledoc "Reads from Execution where the session of an LLM Worker stands and what it wrote since the last read, keeps its Turns and tells Work when the Worker started and when it is gone."
+  @moduledoc "Reads the state and the new texts of a Session from Execution, stores the Turns of its LLM Worker, and reports to Work when the Worker started and when it is gone."
 
   import Ecto.Query
 

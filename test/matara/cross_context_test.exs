@@ -677,7 +677,7 @@ defmodule Matara.CrossContextTest do
       refute Map.has_key?(committed.detail, "understanding_text_id")
     end
 
-    test "tells the life of the Workers of a Work Item in the words of Work", ctx do
+    test "shows the Worker lifecycle of a Work Item", ctx do
       {:ok, _, _version} = Work.report_worker_started(Scope.system(), ctx.child, ctx.child)
 
       {:ok, _, _version} =

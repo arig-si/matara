@@ -26,7 +26,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Tell the life of a Worker on a Work Item in Work (#523)
+- Add the LLM Workers context and the Worker lifecycle on a Work Item (#523)
 - Name Extensions and their Media Models by a handle (#520)
 - Speak ACP version 2 to every agent (#513)
 - Accept clearing a Blocker that is already cleared (#509)

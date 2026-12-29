@@ -6,9 +6,9 @@ Problems in Execution and LLM Workers that were left open on purpose. Read this 
 
 Matara records a tool call when the agent asks for it and drops the record when it answers. If Matara performed a call and went down before recording its answer, the call is replayed, or a resumed agent decides to call it again. Work refuses most repeats by its own rules, but the tools that create or change something without a rule against a repeat can do it twice: `create_work_item` creates a second child, `ask` sends a second *Ask*, and `add_budget` moves the budget again. A replayed `inbox` returns nothing, because the first call marked its entries read, so the agent never sees them. The user left this open on 2026-12-21; closing it needs a record of what each call did, or tools that are safe to repeat.
 
-## A Turn in flight is lost when Matara cannot rejoin the Harness
+## A Turn in flight is interrupted when Matara cannot rejoin the Harness
 
-When Matara cannot rejoin a running *Harness*, it stops it, starts it again and resumes its session. The *Turn* in flight is interrupted, and the *LLM Worker* is told so.
+When Matara cannot rejoin a running *Harness*, it stops the *Harness*, starts it again and resumes its *Session*. The *Turn* in flight is stored as interrupted, and the next prompt asks the *LLM Worker* to continue.
 
 ## Stopping an agent mid-Turn and resuming is tried only with Claude Code
 
@@ -32,27 +32,27 @@ It never gives up by itself, which was decided. Execution can say why it waits, 
 
 ## An LLM Worker that ends its Turn early is not prompted again
 
-When an *LLM Worker* ends a *Turn* while its *Work Item* still needs work and nothing new is in its inbox, Matara waits for something to arrive and never prompts it again. Its *Closing Message* is kept and shown to nobody. Closing it takes a decision on when to prompt an *LLM Worker* that has stopped on its own.
+When an *LLM Worker* ends a *Turn* while its *Work Item* still needs work and its inbox has no unread entries, Matara sends no prompt until a new entry arrives. Closing it takes a decision on when to prompt an *LLM Worker* that stopped on its own.
 
-## An event of Work a listener cannot handle is skipped after ten tries
+## An event of Work is skipped after ten failed attempts
 
-LLM Workers hears the events of Work one at a time, so an event that keeps failing would hold up every *LLM Worker*. After ten tries it is set aside and the ones behind it go on. The *LLM Worker* it was about can stay where it was until something else happens in its *Work Order*.
+LLM Workers handles the events of Work in order, so an event that keeps failing would block all later ones. It is skipped after ten failed attempts. The *LLM Worker* it concerned may then get no prompt until another event arrives in its *Work Order*.
 
-## What happened between two reads of a session is not all kept
+## The outcome of a Turn can be unknown
 
-Execution keeps where a session stands now, and every text it wrote. When a *Harness* starts to work again by itself before LLM Workers has read how it stopped, the outcome and the error of the earlier *Turn* are gone. Its texts are kept, and its end is taken from the start of the next one. A prompt cannot cause this, because it is refused until its sender has read the last change.
+Execution stores the current state of a *Session* and every text it wrote, but not each state change. When a *Harness* starts to work again on its own before LLM Workers has read the end of the previous *Turn*, the outcome and the error of that *Turn* are lost. Its texts are kept, and its end time is set to the start of the next *Turn*. A prompt cannot cause this, because Execution refuses a prompt whose sender has not read the last change.
 
-## A session waits when the message about it is lost while Matara runs
+## A Session change can stay unread while Matara runs
 
-LLM Workers reads a session when Execution tells that it changed, and every session when it starts. When the process that saved a change dies before it told, LLM Workers reads that change only with the next one or after a restart. Closing it takes a read on a timer.
+LLM Workers reads a *Session* when Execution publishes that it changed, and reads all unfinished *Sessions* when it starts. If the process that stored a change stops before it published the message, LLM Workers reads that change only after the next one or after a restart. Closing it takes a periodic read.
 
-## What an LLM Worker wrote is kept twice and never removed
+## The texts of an LLM Worker are stored twice and never deleted
 
-Execution keeps every text of a session so that LLM Workers can read it later, and LLM Workers keeps the same text as an *In-Turn Message* or a *Closing Message*. Nothing removes either, also not when the *Work Item* has ended. Closing it takes a decision on how long Execution keeps the texts LLM Workers has read.
+Execution stores every text of a *Session* so that LLM Workers can read it later, and LLM Workers stores the same text as an *In-Turn Message* or a *Closing Message*. Neither copy is deleted, also not after the *Work Item* ended. Closing it takes a decision on how long Execution keeps texts that LLM Workers has read.
 
-## The token of a gone Worker still works
+## Work cannot distinguish the calls of successive Workers
 
-Every *Worker* of a *Work Item* acts as the same principal, `worker:<work item id>`, so Work cannot tell a call of a *Worker* that is gone from a call of the next one. Execution keeps them apart by stopping the *Harness* before it assigns again. Closing it takes a principal for each assignment.
+Every *Worker* of a *Work Item* acts as the same principal, `worker:<work item id>`, so Work accepts a call from a former *Worker* as a call from the current one. Execution prevents this by stopping the *Harness* before it assigns the next *Worker*. Closing it takes a principal for each assignment.
 
 ## The Dispatcher retries and resyncs on a timer
 
@@ -76,7 +76,7 @@ The old run path had a `remote-acp` *Harness*: the runner dialed an agent over a
 
 ## Not carried over from the old run path
 
-The *Transcript*, *Heartbeats*, *Approval Requests* and Skills. The *In-Turn Messages* and *Closing Messages* are kept, and shown nowhere.
+The *Transcript*, *Heartbeats*, *Approval Requests* and Skills. *In-Turn Messages* and *Closing Messages* are stored, but neither the UI nor the API shows them.
 
 ## A Setup cut off by a restart or a lost connection starts over
 

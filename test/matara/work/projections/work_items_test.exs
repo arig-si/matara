@@ -182,7 +182,7 @@ defmodule Matara.Work.Projections.WorkItemsTest do
     end
   end
 
-  test "follows the life of its Workers", %{work_order_id: wo, id: id} do
+  test "stores the state of the Worker lifecycle", %{work_order_id: wo, id: id} do
     ids = %{work_order_id: wo, work_item_id: id}
     at = DateTime.utc_now()
 

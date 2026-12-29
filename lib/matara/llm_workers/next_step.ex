@@ -1,5 +1,5 @@
 defmodule Matara.LlmWorkers.NextStep do
-  @moduledoc "What to do next with an LLM Worker, given its latest Turns, newest first, and what its Work Item needs."
+  @moduledoc "Decides the next step for an LLM Worker from its latest Turns, newest first, and the state of its Work Item."
 
   alias Matara.LlmWorkers.Turn
 

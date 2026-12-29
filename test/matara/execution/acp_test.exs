@@ -453,7 +453,7 @@ defmodule Matara.Execution.AcpTest do
       effects
     end
 
-    test "before a tool call is told when the call starts, and the rest when it stops" do
+    test "before a tool call is reported when the call starts, and the rest when it stops" do
       assert [{:text, "Let me look."}, {:idle, :ok, "All done."}] =
                effects([
                  chunk("m1", "Let me "),
@@ -485,7 +485,7 @@ defmodule Matara.Execution.AcpTest do
                ])
     end
 
-    test "in thoughts or in anything but text is not told" do
+    test "in thoughts or in anything but text is not reported" do
       image = %{type: "image", data: "aGk=", mimeType: "image/png"}
 
       assert [{:idle, :ok, nil}] =

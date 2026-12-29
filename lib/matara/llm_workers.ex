@@ -1,5 +1,5 @@
 defmodule Matara.LlmWorkers do
-  @moduledoc "Decides what an LLM Worker is told and when, and keeps what it wrote. It hears from Work and from Execution, and calls both."
+  @moduledoc "Prompts the LLM Worker of each Work Item and stores its Turns and messages. Subscribes to the events of Work and to the Session changes of Execution."
 
   alias Matara.LlmWorkers.InboxMessages
   alias Matara.Work

@@ -5,7 +5,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.WorkItem do
   alias MataraWeb.Work.WorkOrderLive.Data.Blocked
   alias MataraWeb.Work.WorkOrderLive.Data.Pause
 
-  @worker_life %{
+  @worker_lifecycle %{
     "worker_assigned" => :worker_assigned,
     "worker_started" => :worker_started,
     "worker_gone" => :worker_gone
@@ -89,15 +89,15 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.WorkItem do
           }
 
     Enum.sort_by(
-      worker_life(item, source) ++ asks ++ send_backs ++ workbench_waits,
+      worker_lifecycle(item, source) ++ asks ++ send_backs ++ workbench_waits,
       &DateTime.to_unix(&1.at, :microsecond)
     )
   end
 
-  defp worker_life(item, source) do
+  defp worker_lifecycle(item, source) do
     for %{work_item_id: id, kind: kind} = event <- source.events,
         id == item.id,
-        happening = @worker_life[kind],
+        happening = @worker_lifecycle[kind],
         do: %{kind: happening, at: event.at, text: event.detail["reason"]}
   end
 
