@@ -11,29 +11,35 @@ defmodule Matara.Execution.Turns do
 
   def idle?(%{link: nil}), do: false
 
-  def next(run, {:ok, wake}), do: after_wake(run, wake)
-
-  def next(_run, {:error, _reason}), do: :read_failed
-
-  defp after_wake(_run, %{ended: true}), do: :done
-
-  defp after_wake(run, %{state: state, unread: unread}) when state in @running_states do
-    cond do
-      run.link.turns == 0 -> :opening_prompt
-      is_integer(unread) and unread > 0 -> {:prompt, Prompts.wake(unread)}
-      true -> :idle
-    end
-  end
-
-  defp after_wake(_run, %{state: _state}), do: :idle
-
-  def after_turn(_retries, :ok), do: {:continue, 0}
-
-  def after_turn(retries, {:failed, cause}) when retries >= @retries,
+  def next(%{retries: retries}, {:failed, cause}) when retries >= @retries,
     do: {:give_up, Blockers.gave_up(@retries + 1, cause)}
 
-  def after_turn(retries, {:failed, cause}),
-    do: {:retry, retries + 1, Prompts.continue_after(inspect(cause)), retries + 1}
+  def next(%{retries: retries}, {:failed, _cause}), do: {:retry, retries + 1}
+
+  def next(_conversation, %{ended: true}), do: :done
+
+  def next(%{link: %{turns: 0, generation: 0}}, %{state: state}) when state in @running_states,
+    do: {:prompt, :opening}
+
+  def next(%{link: %{turns: 0}}, %{state: state}) when state in @running_states,
+    do: {:prompt, :restarted}
+
+  def next(_conversation, %{state: state, unread: unread})
+      when state in @running_states and is_integer(unread) and unread > 0,
+      do: {:prompt, {:unread, unread}}
+
+  def next(_conversation, %{state: _state}), do: :wait
+
+  def text({:unread, count}), do: Prompts.wake(count)
+  def text({:failed, cause}), do: Prompts.continue_after(inspect(cause))
+
+  def opening_text(%{link: %{system_in_prompt: true}, system: system}, prompt, view),
+    do: system <> "\n\n" <> opening(prompt, view)
+
+  def opening_text(_conversation, prompt, view), do: opening(prompt, view)
+
+  defp opening(:opening, view), do: Prompts.first_prompt(view)
+  defp opening(:restarted, _view), do: Prompts.restarted()
 
   def prompt_result({:ok, step}), do: {:started, step}
   def prompt_result({:error, :opening_sent}), do: :poll
