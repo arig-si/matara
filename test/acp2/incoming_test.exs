@@ -1,6 +1,8 @@
 defmodule ACP2.IncomingTest do
   use ExUnit.Case, async: true
 
+  alias ACP2.Background
+  alias ACP2.BackgroundWork
   alias ACP2.Capabilities
   alias ACP2.Client
   alias ACP2.ConfigOption
@@ -101,10 +103,16 @@ defmodule ACP2.IncomingTest do
     end
 
     test "that is an error lets the caller try again" do
-      client = %Client{phase: :opening_session, session_id: @session, state: :running}
+      client = %Client{
+        phase: :opening_session,
+        session_id: @session,
+        state: :running,
+        background: %Background{work: []}
+      }
+
       error = %Error{id: 1, code: -32_603, message: "Internal error"}
 
-      assert {%Client{phase: :initialized, session_id: nil, state: :idle}, [],
+      assert {%Client{phase: :initialized, session_id: nil, state: :idle, background: nil}, [],
               [{:request_failed, :resume_session, ^error}]} =
                client |> waiting(:resume_session) |> Incoming.handle(error)
     end
@@ -243,6 +251,28 @@ defmodule ACP2.IncomingTest do
                state_update(@open, "running")
 
       assert {^client, [], []} = state_update(client, "running")
+    end
+
+    test "keeps the latest background work, also when the state stays" do
+      idle = %{"session_update" => "state_update", "state" => "idle"}
+      terminal = %{"type" => "terminal", "terminal_id" => "3"}
+
+      assert {%Client{background: %Background{work: [%BackgroundWork{terminal_id: "3"}]}} = client,
+              [], []} = update(@open, Map.put(idle, "background", [terminal]))
+
+      assert {%Client{background: %Background{work: []}} = client, [], []} =
+               update(client, Map.put(idle, "background", []))
+
+      assert {%Client{background: nil}, [], []} = update(client, idle)
+    end
+
+    test "keeps the background work that comes with a change of state" do
+      running = %{"session_update" => "state_update", "state" => "running", "background" => []}
+
+      assert {%Client{state: :running, background: background}, [],
+              [{:state_changed, %StateUpdate{background: background}}]} = update(@open, running)
+
+      assert %Background{work: []} = background
     end
 
     test "reports the cost when there is one" do
