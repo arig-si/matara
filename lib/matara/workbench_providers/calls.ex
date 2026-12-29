@@ -12,6 +12,21 @@ defmodule Matara.WorkbenchProviders.Calls do
     end
   end
 
+  def await(ref, timeout) do
+    receive do
+      {^ref, reply} ->
+        Process.demonitor(ref, [:flush])
+        reply
+
+      {:DOWN, ^ref, _, _, _} ->
+        {:error, :not_connected}
+    after
+      timeout ->
+        Process.demonitor(ref, [:flush])
+        {:error, :no_answer}
+    end
+  end
+
   def notify(id, command) do
     case Connections.whereis(id) do
       nil ->

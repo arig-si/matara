@@ -74,7 +74,7 @@ defmodule Matara.Execution.AcpTest do
   defp configured_link, do: opened(link(), [option("model", "m")]).link
 
   defp prompted_link do
-    assert {:ok, %Step{link: link}} = Acp.prompt(configured_link(), "go", false)
+    assert {:ok, %Step{link: link}} = Acp.prompt(configured_link(), "go")
     feed(link, state("running")).link
   end
 
@@ -141,11 +141,8 @@ defmodule Matara.Execution.AcpTest do
       assert %{system_in_prompt: false} = step.link
     end
 
-    test "sets the settings one by one, the model first, and keeps inference to itself" do
-      context = %{
-        @context
-        | settings: %{"effort" => "m", "model" => "m", "inference" => "com.example.models"}
-      }
+    test "sets the settings one by one, the model first" do
+      context = %{@context | settings: %{"effort" => "m", "model" => "m"}}
 
       options = [option("effort", "default"), option("model", "default")]
       step = opened(link(), options, context)
@@ -237,38 +234,28 @@ defmodule Matara.Execution.AcpTest do
   describe "prompts" do
     test "sends a prompt when ready and idle, and not while one is in flight" do
       link = configured_link()
-      assert {:ok, %Step{link: busy, out: [{_seq, line}]}} = Acp.prompt(link, "go", false)
+      assert {:ok, %Step{link: busy, out: [{_seq, line}]}} = Acp.prompt(link, "go")
       assert %{"method" => "session/prompt"} = JSON.decode!(line)
       assert %{prompting: true, turns: 1} = busy
-      assert {:error, :busy} = Acp.prompt(busy, "again", false)
+      assert {:error, :busy} = Acp.prompt(busy, "again")
     end
 
     test "sends none before the agent is configured, or while it works by itself" do
-      assert {:error, :busy} = Acp.prompt(initialized(link()).link, "go", false)
+      assert {:error, :busy} = Acp.prompt(initialized(link()).link, "go")
 
       link = feed(configured_link(), state("running")).link
-      assert {:error, :busy} = Acp.prompt(link, "go", false)
-    end
-
-    test "accepts the opening prompt once" do
-      link = configured_link()
-      assert %{turns: 0} = link
-      assert {:ok, %Step{link: introduced}} = Acp.prompt(link, "hello", true)
-      assert %{turns: 1} = introduced
-
-      assert {:error, :opening_sent} =
-               Acp.prompt(%{introduced | prompting: false}, "hello", true)
+      assert {:error, :busy} = Acp.prompt(link, "go")
     end
 
     test "refuses a prompt that does not fit on the wire and numbers nothing" do
       link = configured_link()
-      assert {:error, :too_large} = Acp.prompt(link, String.duplicate("x", 8_000_000), false)
+      assert {:error, :too_large} = Acp.prompt(link, String.duplicate("x", 8_000_000))
     end
   end
 
   describe "the end of a Turn" do
     test "is when the agent is idle, not when the prompt is answered" do
-      {:ok, %Step{link: link} = prompt} = Acp.prompt(configured_link(), "go", false)
+      {:ok, %Step{link: link} = prompt} = Acp.prompt(configured_link(), "go")
 
       step = answer(%{prompt | link: link}, %{"messageId" => "message-1"})
       assert [] = step.effects
@@ -295,7 +282,7 @@ defmodule Matara.Execution.AcpTest do
     end
 
     test "is at once when the agent refuses the prompt" do
-      {:ok, %Step{} = prompt} = Acp.prompt(configured_link(), "go", false)
+      {:ok, %Step{} = prompt} = Acp.prompt(configured_link(), "go")
       assert [%{"id" => id}] = sent(prompt)
 
       step = feed(prompt.link, error(id, -32_000, "boom"))
@@ -347,7 +334,7 @@ defmodule Matara.Execution.AcpTest do
     end
 
     test "has none after a restart" do
-      link = Acp.restarted(tool_request(configured_link(), 7).link, [])
+      link = Acp.restarted(tool_request(configured_link(), 7).link, 1_000)
       assert Acp.pending_tools(link) == []
       assert {:error, :unknown_request} = Acp.answer(link, "0:7", {:result, %{}})
     end
@@ -428,8 +415,17 @@ defmodule Matara.Execution.AcpTest do
 
   describe "a restart" do
     test "starts the numbering again, keeps what belongs to the session and bumps the generation" do
-      link = %{configured_link() | turns: 2, system_in_prompt: true}
-      restarted = Acp.restarted(link, [1, 2])
+      now = 1_000_000_000
+      recent = now - 1_000
+
+      link = %{
+        configured_link()
+        | turns: 2,
+          system_in_prompt: true,
+          stops: [now - 700_000, recent]
+      }
+
+      restarted = Acp.restarted(link, now)
 
       assert %{
                client: nil,
@@ -439,7 +435,7 @@ defmodule Matara.Execution.AcpTest do
                system_in_prompt: true,
                sent: 0,
                received: 0,
-               stops: [1, 2],
+               stops: [^recent, ^now],
                generation: 1,
                session_id: "s1"
              } = restarted
@@ -447,14 +443,10 @@ defmodule Matara.Execution.AcpTest do
 
     test "is allowed twice within ten minutes, and a third time is not" do
       now = 1_000_000_000
-      assert {:ok, []} = Acp.restart_allowed(link(), now)
-      assert {:ok, [_one]} = Acp.restart_allowed(link(stops: [now - 1_000]), now)
-
-      assert {:error, :too_many_stops} =
-               Acp.restart_allowed(link(stops: [now - 1_000, now - 2_000]), now)
-
-      assert {:ok, [_recent]} =
-               Acp.restart_allowed(link(stops: [now - 700_000, now - 2_000]), now)
+      assert Acp.restart_allowed?(link(), now)
+      assert Acp.restart_allowed?(link(stops: [now - 1_000]), now)
+      refute Acp.restart_allowed?(link(stops: [now - 1_000, now - 2_000]), now)
+      assert Acp.restart_allowed?(link(stops: [now - 700_000, now - 2_000]), now)
     end
   end
 end

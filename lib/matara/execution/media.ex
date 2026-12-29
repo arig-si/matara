@@ -14,7 +14,13 @@ defmodule Matara.Execution.Media do
   def list_models(request) do
     with {:ok, positions} <- positions(request[:cursor]) do
       params = Map.take(request, [:kind, :query])
-      {pages, failures} = positions |> Enum.map(&page(&1, params)) |> Enum.split_with(&is_map/1)
+
+      {pages, failures} =
+        positions
+        |> Task.async_stream(&page(&1, params), timeout: :infinity)
+        |> Enum.map(fn {:ok, page} -> page end)
+        |> Enum.split_with(&is_map/1)
+
       {models, positions} = take_in_turn(pages)
 
       answer =

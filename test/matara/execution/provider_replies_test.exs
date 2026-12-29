@@ -153,7 +153,7 @@ defmodule Matara.Execution.ProviderRepliesTest do
 
     test "on anything else is asked again, never blocked on" do
       for kind <- [:list, :start_agent, :attach, :stop_agent] do
-        assert {:ask_again, []} = ProviderReplies.silence(kind, %{@ctx | silences: 50})
+        assert :ask_again = ProviderReplies.silence(kind, %{@ctx | silences: 50})
       end
     end
   end

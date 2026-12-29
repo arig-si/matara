@@ -18,6 +18,16 @@ defmodule Matara.Execution.WorkItemNeedsTest do
              WorkItemNeeds.fetch(id)
   end
 
+  test "the Extension that gives inference is not one of the Harness's settings" do
+    id = work_item(nil, %{}, %{"model" => "m", "inference" => "com.example.models"}, [])
+
+    assert {:ok, %Need{inference: "com.example.models", settings: settings}} =
+             WorkItemNeeds.fetch(id)
+
+    assert settings["model"] == "m"
+    refute is_map_key(settings, "inference")
+  end
+
   test "a Work Item with an open Blocker is not wanted" do
     id = work_item(nil, %{}, %{}, [])
     :ok = WorkerScope.assign(id)

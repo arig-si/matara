@@ -54,11 +54,8 @@ defmodule Matara.Execution.Acp do
     end
   end
 
-  def prompt(%AcpLink{} = link, prompt, opening?) do
+  def prompt(%AcpLink{} = link, prompt) do
     cond do
-      opening? and link.turns > 0 ->
-        {:error, :opening_sent}
-
       byte_size(prompt) > @max_line - 1_000 ->
         {:error, :too_large}
 
@@ -88,7 +85,7 @@ defmodule Matara.Execution.Acp do
     end
   end
 
-  def restarted(%AcpLink{} = link, stops) do
+  def restarted(%AcpLink{} = link, now) do
     %{
       link
       | client: nil,
@@ -96,15 +93,14 @@ defmodule Matara.Execution.Acp do
         prompting: false,
         sent: 0,
         received: 0,
-        stops: stops,
+        stops: recent_stops(link, now) ++ [now],
         generation: link.generation + 1
     }
   end
 
-  def restart_allowed(%AcpLink{} = link, now) do
-    stops = Enum.filter(link.stops, &(now - &1 < @stop_window))
-    if length(stops) >= @max_stops, do: {:error, :too_many_stops}, else: {:ok, stops}
-  end
+  def restart_allowed?(%AcpLink{} = link, now), do: length(recent_stops(link, now)) < @max_stops
+
+  defp recent_stops(link, now), do: Enum.filter(link.stops, &(now - &1 < @stop_window))
 
   defp free?(%{ready: true, prompting: false, client: %Client{state: :idle}}), do: true
   defp free?(_link), do: false
@@ -233,7 +229,6 @@ defmodule Matara.Execution.Acp do
 
   defp settings(%{settings: settings}) do
     settings
-    |> Map.delete("inference")
     |> Enum.reject(&match?({_name, nil}, &1))
     |> Enum.sort_by(fn {name, _value} -> {name != "model", name} end)
   end

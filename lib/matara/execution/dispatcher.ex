@@ -19,7 +19,6 @@ defmodule Matara.Execution.Dispatcher do
   require Logger
 
   @max_prepares 16
-  @max_attempts 240
   @max_backoff to_timeout(minute: 1)
   @calm to_timeout(minute: 2)
   @projection_lag_ms to_timeout(second: 5)
@@ -38,7 +37,6 @@ defmodule Matara.Execution.Dispatcher do
       monitors: %{},
       failures: %{},
       timers: %{},
-      attempts: %{},
       cleaning_up: %{},
       again: MapSet.new(),
       releasing: %{},
@@ -93,8 +91,8 @@ defmodule Matara.Execution.Dispatcher do
     do: {:noreply, %{state | settlers: [from | state.settlers]} |> start_resync() |> release()}
 
   def handle_call({:hold, work_item_id}, {pid, _tag}, state) do
-    if Registry.lookup(state.options.registry, work_item_id) == [] and
-         not is_map_key(state.releasing, work_item_id) and cleaning_up?(state, pid) do
+    if not running?(state, work_item_id) and not is_map_key(state.releasing, work_item_id) and
+         cleaning_up?(state, pid) do
       {:reply, :ok, %{state | releasing: Map.put(state.releasing, work_item_id, pid)}}
     else
       {:reply, :busy, state}
@@ -147,15 +145,6 @@ defmodule Matara.Execution.Dispatcher do
     end
   end
 
-  def handle_info({:workbench_provider, _id, {:client_message, _wb, _seq, _text}}, state),
-    do: {:noreply, state}
-
-  def handle_info({:workbench_provider, _id, {:messages_ack, _wb, _last_received}}, state),
-    do: {:noreply, state}
-
-  def handle_info({:workbench_provider, _id, {:agent_exited, _wb, _code}}, state),
-    do: {:noreply, state}
-
   def handle_info({:retry, work_item_id}, state),
     do:
       {:noreply,
@@ -176,13 +165,10 @@ defmodule Matara.Execution.Dispatcher do
     state = %{state | preparing: preparing}
 
     state =
-      case DispatcherDecisions.read_finished(MapSet.member?(state.again, work_item_id), result) do
-        :read_again ->
-          state |> Map.update!(:again, &MapSet.delete(&1, work_item_id)) |> prepare(work_item_id)
-
-        {:use, result} ->
-          prepared(state, work_item_id, result)
-      end
+      if MapSet.member?(state.again, work_item_id),
+        do:
+          state |> Map.update!(:again, &MapSet.delete(&1, work_item_id)) |> prepare(work_item_id),
+        else: prepared(state, work_item_id, result)
 
     {:noreply, state |> next_pending() |> release()}
   end
@@ -286,26 +272,8 @@ defmodule Matara.Execution.Dispatcher do
 
   defp drop_wait(state, work_item_id), do: %{state | waits: Map.delete(state.waits, work_item_id)}
 
-  defp drop_need(state, work_item_id) do
-    %{
-      state
-      | needs_offer: Map.delete(state.needs_offer, work_item_id),
-        attempts: Map.delete(state.attempts, work_item_id)
-    }
-  end
-
-  defp later(state, %{work_item_id: work_item_id} = need, reason) do
-    attempts = Map.get(state.attempts, work_item_id, 0) + 1
-
-    if attempts > @max_attempts do
-      forget(state, work_item_id)
-    else
-      state
-      |> explain(need, reason)
-      |> schedule(work_item_id, state.options.timings.wake_retry)
-      |> Map.update!(:attempts, &Map.put(&1, work_item_id, attempts))
-    end
-  end
+  defp drop_need(state, work_item_id),
+    do: %{state | needs_offer: Map.delete(state.needs_offer, work_item_id)}
 
   defp explain(state, %{work_item_id: work_item_id} = need, reason) do
     if match?({_timesheet, ^reason}, state.waits[work_item_id]) do
@@ -344,16 +312,19 @@ defmodule Matara.Execution.Dispatcher do
     work_item_id = need.work_item_id
 
     cond do
-      Registry.lookup(state.options.registry, work_item_id) != [] ->
+      running?(state, work_item_id) ->
         forget(state, work_item_id)
 
       is_map_key(state.releasing, work_item_id) ->
-        later(state, need, "its Workbench is being released")
+        explain(state, need, "its Workbench is being released")
 
       true ->
         place_free(state, need)
     end
   end
+
+  defp running?(state, work_item_id),
+    do: WorkbenchLifecycle.whereis(state.options, work_item_id) != nil
 
   defp place_free(state, need) do
     case recorded_workbench(state.options, need.item.id) do
@@ -433,6 +404,7 @@ defmodule Matara.Execution.Dispatcher do
       inserted_at: workbench.inserted_at,
       harness: need.harness,
       settings: need.settings,
+      inference: need.inference,
       resume: resume?
     }
 
@@ -445,8 +417,6 @@ defmodule Matara.Execution.Dispatcher do
 
       {:error, reason} ->
         Logger.error("Could not start the worker of #{need.work_item_id}: #{inspect(reason)}")
-
-        :back_off = DispatcherDecisions.launch_failed(reason)
         back_off(state, need.work_item_id)
     end
   end
@@ -516,12 +486,7 @@ defmodule Matara.Execution.Dispatcher do
       |> Enum.reduce(%{state | closed: closed}, &forget(&2, &1))
 
     ids
-    |> DispatcherDecisions.to_prepare(
-      closed,
-      now,
-      @projection_lag_ms,
-      &(Registry.lookup(state.options.registry, &1) != [])
-    )
+    |> DispatcherDecisions.to_prepare(closed, &running?(state, &1))
     |> Enum.reduce(state, &prepare(&2, &1))
   end
 

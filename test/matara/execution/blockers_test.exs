@@ -12,16 +12,16 @@ defmodule Matara.Execution.BlockersTest do
 
     assert {:blocker, "agent_restarted_too_often", _} = Blockers.from_failure(:too_many_stops)
 
-    assert {:blocker, "agent_exited", "The agent exited with code 3."} =
-             Blockers.from_failure({:agent_exited, 3})
-
     assert {:blocker, "agent_start_failed", _} = Blockers.from_failure({:agent_start_failed, :x})
 
     assert {:blocker, "agent_failed", "The agent session failed: :boom"} =
              Blockers.from_failure(:boom)
   end
 
-  test "an agent that exited without a code" do
+  test "an agent that exited, with a code and without" do
+    assert {:blocker, "agent_exited", "The agent exited with code 3."} =
+             Blockers.agent_exited(3)
+
     assert {:blocker, "agent_exited", "The agent exited."} = Blockers.agent_exited(nil)
   end
 
