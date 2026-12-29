@@ -6,7 +6,6 @@ defmodule Matara.Execution.Workbenches do
   alias Matara.Access
   alias Matara.Access.AccessToken
   alias Matara.Access.Scope
-  alias Matara.Execution.Telemetry
   alias Matara.Execution.Timekeeping
   alias Matara.Execution.Workbench
   alias Matara.Execution.WorkerScope
@@ -68,32 +67,16 @@ defmodule Matara.Execution.Workbenches do
       {:ok, workbench} ->
         end_turn(workbench)
         tell_destroyed(workbench, connection_manager)
+
+        WorkItemEvents.publish(
+          workbench.work_item_id,
+          {:workbench_destroyed, to_string(workbench.id)}
+        )
+
         {:ok, workbench}
 
       {:error, :not_found} ->
         :none
-    end
-  end
-
-  def record_destroyed(workbench_id, connection_manager, by) do
-    with {:ok, workbench} <- delete(workbench_id, connection_manager) do
-      Telemetry.emit(
-        %{
-          work_item_id: workbench.work_item_id,
-          workbench_id: workbench.id,
-          provider_id: workbench.provider_id
-        },
-        [:workbench, :destroyed],
-        %{lifetime: Telemetry.since_recorded(workbench.inserted_at)},
-        %{by: by}
-      )
-
-      WorkItemEvents.publish(
-        workbench.work_item_id,
-        {:workbench_destroyed, to_string(workbench.id)}
-      )
-
-      {:ok, workbench}
     end
   end
 

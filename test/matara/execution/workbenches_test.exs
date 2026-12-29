@@ -176,6 +176,25 @@ defmodule Matara.Execution.WorkbenchesTest do
     assert AcpLinks.fetch(to_string(wb)) == nil
   end
 
+  test "deleting a Workbench record publishes that the Workbench is destroyed", ctx do
+    id = work_item(ctx.provider)
+    wb = Matara.Ids.new_workbench_id()
+
+    {:ok, _} =
+      Workbenches.insert(
+        id: wb,
+        work_item_id: TypeID.from_string!(id),
+        provider_id: ctx.provider.id,
+        offer: "general",
+        state: :ready
+      )
+
+    Workbenches.delete(wb, ctx.options.extensions)
+
+    wb = to_string(wb)
+    assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}
+  end
+
   test "a record holds the longest offer and reference the wire allows", ctx do
     id = work_item(ctx.provider)
 
