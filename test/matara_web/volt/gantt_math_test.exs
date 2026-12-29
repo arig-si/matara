@@ -143,13 +143,13 @@ defmodule MataraWeb.Volt.GanttMathTest do
              } = cancelled
     end
 
-    test "gives a Work Part the detail it is sent, if any", ctx do
-      parts = [planned("a", detail: "$0.25"), planned("b", detail: nil)]
+    test "gives a Work Part the note it is sent, if any", ctx do
+      parts = [planned("a", note: "$0.25"), planned("b", note: nil)]
 
-      assert [%{"parts" => [%{"detail" => "$0.25"}, without]}] =
+      assert [%{"parts" => [%{"note" => "$0.25"}, without]}] =
                chart(ctx, [item("root", parts: parts)], 5)["workers"]
 
-      refute Map.has_key?(without, "detail")
+      refute Map.has_key?(without, "note")
     end
 
     test "folds a stretch of 10 minutes without a Turn and no shorter one", ctx do
@@ -334,16 +334,16 @@ defmodule MataraWeb.Volt.GanttMathTest do
              } = cancelled
     end
 
-    test "say their detail only while open, after what they already say", ctx do
+    test "say their note only while open, after what they already say", ctx do
       parts = [
         part("done",
           done: {0, 5},
-          detail: "5 min · $1.00",
+          note: "5 min · $1.00",
           workers: [worker("w1", [bar("1", 0, 5)])]
         ),
         part("cancelled",
           cancelled: {0, 5},
-          detail: "5 min · $2.00",
+          note: "5 min · $2.00",
           workers: [worker("w2", [bar("2", 0, 5)])]
         )
       ]

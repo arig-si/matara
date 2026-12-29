@@ -163,12 +163,12 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
       view = open(ctx)
 
-      assert [%{"parts" => [%{"detail" => "$0.05"}, %{"detail" => nil}]}, _, _] =
+      assert [%{"parts" => [%{"note" => "$0.05"}, %{"note" => nil}]}, _, _] =
                timeline(view)["items"]
 
       plan(ctx, [%{"key" => "core", "state" => "done"}])
 
-      assert [%{"parts" => [%{"detail" => "under a minute · $0.05"}, _]}, _, _] =
+      assert [%{"parts" => [%{"note" => "under a minute · $0.05"}, _]}, _, _] =
                timeline(view)["items"]
     end
 

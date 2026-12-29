@@ -56,14 +56,14 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Gantt do
           dependsOn: part.depends_on,
           startedAt: unix_ms(part.started_at),
           endedAt: unix_ms(part.ended_at),
-          detail: detail(part, spent_by_part[part.id])
+          note: note(part, spent_by_part[part.id])
         }
   end
 
-  defp detail(_part, nil), do: nil
-  defp detail(%{ended_at: nil}, spent), do: total(spent)
+  defp note(_part, nil), do: nil
+  defp note(%{ended_at: nil}, spent), do: total(spent)
 
-  defp detail(part, spent) do
+  defp note(part, spent) do
     took = part.ended_at |> DateTime.diff(part.started_at) |> Format.duration()
     "#{took} · #{total(spent)}"
   end
