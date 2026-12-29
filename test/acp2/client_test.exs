@@ -1,6 +1,8 @@
 defmodule ACP2.ClientTest do
   use ExUnit.Case, async: true
 
+  alias ACP2.Background
+  alias ACP2.BackgroundWork
   alias ACP2.Capabilities
   alias ACP2.Client
   alias ACP2.ConfigOption
@@ -39,6 +41,12 @@ defmodule ACP2.ClientTest do
       session_id: "s",
       state: "_paused",
       mcp_server_ids: ["tools"],
+      background: %Background{
+        work: [
+          %BackgroundWork{type: :terminal, terminal_id: "3"},
+          %BackgroundWork{type: "_watcher"}
+        ]
+      },
       capabilities: %Capabilities{
         session: %SessionCapabilities{mcp: %McpCapabilities{acp: %{}}, system_prompt: %{}}
       },
@@ -61,8 +69,11 @@ defmodule ACP2.ClientTest do
       ]
     }
 
-    stored = client |> Ecto.embedded_dump(:json) |> JSON.encode!() |> JSON.decode!()
+    for background <- [client.background, %Background{work: []}, nil] do
+      client = %{client | background: background}
+      stored = client |> Ecto.embedded_dump(:json) |> JSON.encode!() |> JSON.decode!()
 
-    assert Ecto.embedded_load(Client, stored, :json) == client
+      assert Ecto.embedded_load(Client, stored, :json) == client
+    end
   end
 end

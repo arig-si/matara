@@ -29,6 +29,7 @@ defmodule ACP2.Client do
 
     field :mcp_server_ids, {:array, :string}, default: []
 
+    embeds_one :background, ACP2.Background
     embeds_one :capabilities, ACP2.Capabilities
     embeds_many :config_options, ACP2.ConfigOption
     embeds_many :pending_requests, PendingRequest
