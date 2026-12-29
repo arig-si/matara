@@ -236,7 +236,7 @@ defmodule Matara.Execution.AcpTest do
       link = configured_link()
       assert {:ok, %Step{link: busy, out: [{_seq, line}]}} = Acp.prompt(link, "go")
       assert %{"method" => "session/prompt"} = JSON.decode!(line)
-      assert %{prompting: true, turns: 1} = busy
+      assert %{last_turn: :running, turns: 1} = busy
       assert {:error, :busy} = Acp.prompt(busy, "again")
     end
 
@@ -266,7 +266,7 @@ defmodule Matara.Execution.AcpTest do
 
       step = feed(step.link, state("idle", %{"stopReason" => "end_turn"}))
       assert [{:turn_ended, :ok}] = step.effects
-      assert %{prompting: false} = step.link
+      assert %{last_turn: :finished} = step.link
     end
 
     test "tells how the Turn ended" do
@@ -287,7 +287,18 @@ defmodule Matara.Execution.AcpTest do
 
       step = feed(prompt.link, error(id, -32_000, "boom"))
       assert [{:turn_ended, {:failed, {:rpc, -32_000, "boom"}}}] = step.effects
-      assert %{prompting: false} = step.link
+      assert %{last_turn: :unfinished} = step.link
+    end
+
+    test "leaves the work unfinished when it fails, until a Turn ends well" do
+      link = feed(prompted_link(), state("idle", %{"stopReason" => "refusal"})).link
+      assert %{last_turn: :unfinished} = link
+
+      link = feed(link, state("running")).link
+      assert %{last_turn: :unfinished} = link
+
+      link = feed(link, state("idle", %{"stopReason" => "end_turn"})).link
+      assert %{last_turn: :finished} = link
     end
 
     test "of an agent that works without a prompt is told apart" do
@@ -421,6 +432,7 @@ defmodule Matara.Execution.AcpTest do
       link = %{
         configured_link()
         | turns: 2,
+          last_turn: :finished,
           system_in_prompt: true,
           stops: [now - 700_000, recent]
       }
@@ -430,7 +442,7 @@ defmodule Matara.Execution.AcpTest do
       assert %{
                client: nil,
                ready: false,
-               prompting: false,
+               last_turn: :finished,
                turns: 2,
                system_in_prompt: true,
                sent: 0,
@@ -439,6 +451,12 @@ defmodule Matara.Execution.AcpTest do
                generation: 1,
                session_id: "s1"
              } = restarted
+    end
+
+    test "keeps that the Turn is unfinished" do
+      link = Acp.restarted(prompted_link(), 1_000)
+      assert %{last_turn: :unfinished} = link
+      assert %{last_turn: :unfinished} = Acp.restarted(link, 2_000)
     end
 
     test "is allowed twice within ten minutes, and a third time is not" do

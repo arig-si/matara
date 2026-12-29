@@ -105,7 +105,7 @@ defmodule Matara.Execution.RejoinTest do
     drain(run.id)
 
     assert worker(ctx, run.id) == nil
-    assert %{prompting: true} = AcpLinks.fetch(run.wb)
+    assert %{last_turn: :running} = AcpLinks.fetch(run.wb)
 
     watch([:turn, :start], %{work_item_id: run.id})
     Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
@@ -114,7 +114,7 @@ defmodule Matara.Execution.RejoinTest do
     await_rejoined(run.id)
     assert_receive {:telemetry, [:turn, :start], _, %{turn: 1}}
 
-    assert {:ok, %{prompting?: true, ready?: true}} =
+    assert {:ok, %{last_turn: :running, ready?: true}} =
              WorkbenchLifecycle.status(ctx.options, run.id)
 
     refute_received {:session_new, _}
@@ -122,7 +122,7 @@ defmodule Matara.Execution.RejoinTest do
     ScriptedAgent.release(run.agent, :ok)
 
     await(fn ->
-      match?({:ok, %{prompting?: false}}, WorkbenchLifecycle.status(ctx.options, run.id))
+      match?({:ok, %{last_turn: :finished}}, WorkbenchLifecycle.status(ctx.options, run.id))
     end)
   end
 
@@ -189,7 +189,7 @@ defmodule Matara.Execution.RejoinTest do
 
       await(fn ->
         match?(
-          {:ok, %{ready?: true, prompting?: false}},
+          {:ok, %{ready?: true, last_turn: :finished}},
           WorkbenchLifecycle.status(ctx.options, run.id)
         )
       end)

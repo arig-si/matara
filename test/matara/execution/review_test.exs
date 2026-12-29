@@ -68,14 +68,14 @@ defmodule Matara.Execution.ReviewTest do
 
   test "a restart of the agent in the middle of a Turn does not leave the Work Item stuck", ctx do
     run = running_agent(ctx, hold: true)
-    assert {:ok, %{prompting?: true}} = WorkbenchLifecycle.status(ctx.options, run.id)
+    assert {:ok, %{last_turn: :running}} = WorkbenchLifecycle.status(ctx.options, run.id)
 
     lose(ctx, run)
 
     assert_receive {:from_matara, "agent/stop", _}, 1_000
     assert_receive {:prompt, [%{"text" => text}]}, 3_000
     assert text =~ "Continue where you stopped."
-    assert {:ok, %{turn: :prompting}} = WorkbenchLifecycle.status(ctx.options, run.id)
+    assert {:ok, %{last_turn: :running}} = WorkbenchLifecycle.status(ctx.options, run.id)
   end
 
   @tag tree: [timings: [turn_retry: 1_000]]
@@ -85,10 +85,67 @@ defmodule Matara.Execution.ReviewTest do
     ScriptedAgent.release(run.agent, :error)
 
     await(fn ->
-      match?({:ok, %{turn: :retrying}}, WorkbenchLifecycle.status(ctx.options, run.id))
+      match?({:ok, %{last_turn: :unfinished}}, WorkbenchLifecycle.status(ctx.options, run.id))
     end)
 
     lose(ctx, run)
+
+    assert_receive {:prompt, [%{"text" => text}]}, 3_000
+    assert text =~ "Continue where you stopped."
+    ScriptedAgent.release(run.agent, :ok)
+    refute_receive {:prompt, _}, 1_500
+  end
+
+  @tag tree: [timings: [turn_retry: 60_000]]
+  test "an agent whose Turn failed is told to continue after its worker crashed", ctx do
+    run = running_agent(ctx, hold: true)
+    ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
+    ScriptedAgent.release(run.agent, :error)
+    assert {:failed, _cause} = await_turn_end(run.id)
+
+    await(fn -> match?({_state, %{dirty?: false}}, :sys.get_state(worker(ctx, run.id))) end)
+    crash(worker(ctx, run.id), run.id)
+
+    assert_receive {:prompt, [%{"text" => text}]}, 5_000
+    assert text =~ "Continue where you stopped."
+    refute_received {:from_matara, "agent/start", _}
+  end
+
+  test "an agent restarted in the middle of a Turn is told to continue after its worker crashed",
+       ctx do
+    run = running_agent(ctx, hold: true)
+    drop(run.provider)
+    first_attach = :counters.new(1, [])
+
+    attach = fn
+      %{"lastReceived" => 0} ->
+        :counters.add(first_attach, 1, 1)
+
+        if :counters.get(first_attach, 1) == 1,
+          do: :no_answer,
+          else: {:ok, %{"lastReceived" => 0}}
+
+      _params ->
+        {:error, -32_006, "Messages gone"}
+    end
+
+    connect_agent(ctx, run.agent, attach: attach, script: %{"workbench/list" => lists(run.wb)})
+
+    assert_receive {:from_matara, "agent/attach", %{"lastReceived" => 0}}, 3_000
+    crash(worker(ctx, run.id), run.id)
+
+    assert_receive {:prompt, [%{"text" => text}]}, 5_000
+    assert text =~ "Continue where you stopped."
+  end
+
+  @tag tree: [timings: [turn_retry: 1_000]]
+  test "a lost connection while a failed Turn waits for its retry prompts once", ctx do
+    run = running_agent(ctx, hold: true)
+    ScriptedAgent.release(run.agent, :error)
+    assert {:failed, _cause} = await_turn_end(run.id)
+
+    drop(run.provider)
+    connect_agent(ctx, run.agent, script: %{"workbench/list" => lists(run.wb)})
 
     assert_receive {:prompt, [%{"text" => text}]}, 3_000
     assert text =~ "Continue where you stopped."
