@@ -141,11 +141,8 @@ defmodule Matara.Execution.AcpTest do
       assert %{system_in_prompt: false} = step.link
     end
 
-    test "sets the settings one by one, the model first, and keeps inference to itself" do
-      context = %{
-        @context
-        | settings: %{"effort" => "m", "model" => "m", "inference" => "com.example.models"}
-      }
+    test "sets the settings one by one, the model first" do
+      context = %{@context | settings: %{"effort" => "m", "model" => "m"}}
 
       options = [option("effort", "default"), option("model", "default")]
       step = opened(link(), options, context)
@@ -337,7 +334,7 @@ defmodule Matara.Execution.AcpTest do
     end
 
     test "has none after a restart" do
-      link = Acp.restarted(tool_request(configured_link(), 7).link, [])
+      link = Acp.restarted(tool_request(configured_link(), 7).link, 1_000)
       assert Acp.pending_tools(link) == []
       assert {:error, :unknown_request} = Acp.answer(link, "0:7", {:result, %{}})
     end
@@ -418,8 +415,17 @@ defmodule Matara.Execution.AcpTest do
 
   describe "a restart" do
     test "starts the numbering again, keeps what belongs to the session and bumps the generation" do
-      link = %{configured_link() | turns: 2, system_in_prompt: true}
-      restarted = Acp.restarted(link, [1, 2])
+      now = 1_000_000_000
+      recent = now - 1_000
+
+      link = %{
+        configured_link()
+        | turns: 2,
+          system_in_prompt: true,
+          stops: [now - 700_000, recent]
+      }
+
+      restarted = Acp.restarted(link, now)
 
       assert %{
                client: nil,
@@ -429,7 +435,7 @@ defmodule Matara.Execution.AcpTest do
                system_in_prompt: true,
                sent: 0,
                received: 0,
-               stops: [1, 2],
+               stops: [^recent, ^now],
                generation: 1,
                session_id: "s1"
              } = restarted
@@ -437,14 +443,10 @@ defmodule Matara.Execution.AcpTest do
 
     test "is allowed twice within ten minutes, and a third time is not" do
       now = 1_000_000_000
-      assert {:ok, []} = Acp.restart_allowed(link(), now)
-      assert {:ok, [_one]} = Acp.restart_allowed(link(stops: [now - 1_000]), now)
-
-      assert {:error, :too_many_stops} =
-               Acp.restart_allowed(link(stops: [now - 1_000, now - 2_000]), now)
-
-      assert {:ok, [_recent]} =
-               Acp.restart_allowed(link(stops: [now - 700_000, now - 2_000]), now)
+      assert Acp.restart_allowed?(link(), now)
+      assert Acp.restart_allowed?(link(stops: [now - 1_000]), now)
+      refute Acp.restart_allowed?(link(stops: [now - 1_000, now - 2_000]), now)
+      assert Acp.restart_allowed?(link(stops: [now - 700_000, now - 2_000]), now)
     end
   end
 end

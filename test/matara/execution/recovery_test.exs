@@ -175,6 +175,7 @@ defmodule Matara.Execution.RecoveryTest do
         inserted_at: DateTime.utc_now(),
         harness: "claude-code",
         settings: %{},
+        inference: nil,
         resume: false
       })
 

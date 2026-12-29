@@ -149,17 +149,10 @@ defmodule Matara.Execution.ExtensionRequests do
   end
 
   defp outcome({:ok, ref}, timeout_ms, no_answer) do
-    receive do
-      {^ref, reply} ->
-        Process.demonitor(ref, [:flush])
-        answer(reply)
-
-      {:DOWN, ^ref, _, _, _} ->
-        @unavailable
-    after
-      timeout_ms + @answer_grace_ms ->
-        Process.demonitor(ref, [:flush])
-        no_answer
+    case WorkbenchProviders.await(ref, timeout_ms + @answer_grace_ms) do
+      {:error, :no_answer} -> no_answer
+      {:error, :not_connected} -> @unavailable
+      reply -> answer(reply)
     end
   end
 

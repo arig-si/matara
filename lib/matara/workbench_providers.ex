@@ -83,6 +83,8 @@ defmodule Matara.WorkbenchProviders do
     )
   end
 
+  defdelegate await(ref, timeout), to: Calls
+
   def create_workbench(%Scope{}, id, workbench_id, offer, %AccessToken{} = access_token),
     do: Calls.start(id, {:create_workbench, workbench_id, offer, access_token})
 

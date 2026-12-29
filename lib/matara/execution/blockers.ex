@@ -60,8 +60,6 @@ defmodule Matara.Execution.Blockers do
         "The agent had to be stopped and started again three times within ten minutes."
       )
 
-  def from_failure({:agent_exited, code}), do: agent_exited(code)
-
   def from_failure({:agent_start_failed, reason}),
     do: blocker("agent_start_failed", "The agent could not be started: #{inspect(reason)}")
 

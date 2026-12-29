@@ -9,6 +9,5 @@ defmodule Matara.Execution.AgentEffects do
   def command({:tool_request, key, request}), do: {:start_tool, key, request}
   def command({:cost, cost}), do: {:report_cost, cost}
   def command({:turn_ended, outcome}), do: {:end_turn, outcome}
-  def command({:failed, :workbench_gone}), do: :replace
   def command({:failed, reason}), do: {:close, Blockers.from_failure(reason)}
 end

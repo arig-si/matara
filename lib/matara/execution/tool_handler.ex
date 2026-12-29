@@ -25,23 +25,16 @@ defmodule Matara.Execution.ToolHandler do
         })
 
       %McpRequest{server_id: @server, method: "tools/list"} = request ->
-        case mcp_server.handle_request(scope, mcp(request)) do
-          {:ok, result} -> reply(Map.merge(%{ttlMs: 0, cacheScope: "private"}, result))
-          {:error, code, message} -> {:error, code, message}
-        end
+        with {:ok, result} <- mcp_server.handle_request(scope, mcp(request)),
+             do: reply(Map.merge(%{ttlMs: 0, cacheScope: "private"}, result))
 
       %McpRequest{server_id: @server, method: "tools/call", params: %{"name" => name} = call} =
           request
       when is_binary(name) ->
-        case Map.get(call, "arguments") do
-          arguments when is_map(arguments) or is_nil(arguments) ->
-            case mcp_server.handle_request(scope, mcp(request)) do
-              {:ok, result} -> reply(result)
-              {:error, code, message} -> {:error, code, message}
-            end
-
-          _other ->
-            {:error, -32_602, "arguments must be an object"}
+        if is_map(call["arguments"]) or is_nil(call["arguments"]) do
+          with {:ok, result} <- mcp_server.handle_request(scope, mcp(request)), do: reply(result)
+        else
+          {:error, -32_602, "arguments must be an object"}
         end
 
       %McpRequest{} ->

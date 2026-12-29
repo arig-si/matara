@@ -13,10 +13,11 @@ defmodule Matara.Execution.ProviderReplies do
   @type decision ::
           {:next, atom(), changes()}
           | {:retry, changes()}
-          | {:ask_again, changes()}
+          | :ask_again
           | {:start_agent, struct()}
           | :step_done
           | :start_over
+          | :extension_dropped
           | {:retry_destroy, term()}
           | {:close, {:blocker, String.t(), String.t()}}
           | {:restart, :stop | :no_stop}
@@ -67,8 +68,7 @@ defmodule Matara.Execution.ProviderReplies do
   def reply(:starting_agent, :inference, {:error, reason}, _ctx),
     do: {:close, Blockers.no_inference(extension_reason(reason))}
 
-  def reply(:starting_agent, :start_agent, :ok, _ctx),
-    do: {:next, :attaching, mode: :fresh, attempts: 0}
+  def reply(:starting_agent, :start_agent, :ok, _ctx), do: {:next, :attaching, attempts: 0}
 
   def reply(:starting_agent, :start_agent, {:error, reason}, ctx), do: problem(reason, ctx)
 
@@ -110,7 +110,7 @@ defmodule Matara.Execution.ProviderReplies do
     do: {:close, Blockers.create_unanswered()}
 
   def silence(:create, %{silences: silences}), do: {:retry, silences: silences + 1, relist?: true}
-  def silence(_kind, _ctx), do: {:ask_again, []}
+  def silence(_kind, _ctx), do: :ask_again
 
   defp exit_reason(code, stderr) do
     case stderr |> without_nul() |> String.trim_trailing() do

@@ -6,7 +6,6 @@ defmodule Matara.Execution.WorkbenchCleanup do
   alias Matara.Execution.Telemetry
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.Workbenches
-  alias Matara.Execution.WorkItemEvents
   alias Matara.Execution.WorkItemNeeds
   alias Matara.WorkbenchProviders
 
@@ -46,38 +45,16 @@ defmodule Matara.Execution.WorkbenchCleanup do
     if Dispatcher.hold(options, work_item_id) == :ok do
       try do
         WorkItemNeeds.fetch(work_item_id) == :unwanted and
-          destroy(provider_id, to_string(row.id)) == :ok and destroyed(options, row)
+          destroy(provider_id, to_string(row.id)) == :ok and
+          match?(
+            {:ok, _workbench},
+            Workbenches.record_destroyed(row.id, options.extensions, :workbench_cleanup)
+          )
       after
         Dispatcher.release(options, work_item_id)
       end
     else
       false
-    end
-  end
-
-  defp destroyed(options, row) do
-    case Workbenches.delete(row.id, options.extensions) do
-      {:ok, deleted} ->
-        Telemetry.emit(
-          %{
-            work_item_id: deleted.work_item_id,
-            workbench_id: deleted.id,
-            provider_id: deleted.provider_id
-          },
-          [:workbench, :destroyed],
-          %{lifetime: Telemetry.since_recorded(deleted.inserted_at)},
-          %{by: :workbench_cleanup}
-        )
-
-        WorkItemEvents.publish(
-          deleted.work_item_id,
-          {:workbench_destroyed, to_string(deleted.id)}
-        )
-
-        true
-
-      :none ->
-        false
     end
   end
 
@@ -91,20 +68,6 @@ defmodule Matara.Execution.WorkbenchCleanup do
         @destroy_ms
       )
 
-  defp wait({:ok, ref}, timeout) do
-    receive do
-      {^ref, reply} ->
-        Process.demonitor(ref, [:flush])
-        reply
-
-      {:DOWN, ^ref, _, _, _} ->
-        {:error, :not_connected}
-    after
-      timeout ->
-        Process.demonitor(ref, [:flush])
-        {:error, :no_answer}
-    end
-  end
-
+  defp wait({:ok, ref}, timeout), do: WorkbenchProviders.await(ref, timeout)
   defp wait({:error, _reason} = error, _timeout), do: error
 end

@@ -23,7 +23,7 @@ defmodule Matara.Execution.Session do
 
   def next_turn(_session, _facts, %{state: state, unread: unread}, _view)
       when state in @running_states and is_integer(unread) and unread > 0,
-      do: {:prompt, prompt({:unread, unread})}
+      do: {:prompt, Prompts.wake(unread)}
 
   def next_turn(_session, _facts, %{state: _state}, _view), do: :wait
 
@@ -34,8 +34,10 @@ defmodule Matara.Execution.Session do
   def turn_ended(%{retries: retries}, {:failed, cause}) when retries >= @retries,
     do: {:give_up, Blockers.gave_up(@retries + 1, cause)}
 
-  def turn_ended(session, {:failed, _cause} = failed),
-    do: {:retry, %{session | turn: :retrying, retries: session.retries + 1}, prompt(failed)}
+  def turn_ended(session, {:failed, cause}),
+    do:
+      {:retry, %{session | turn: :retrying, retries: session.retries + 1},
+       Prompts.continue_after(inspect(cause))}
 
   def retry_due(session), do: %{session | turn: :idle}
 
@@ -51,9 +53,6 @@ defmodule Matara.Execution.Session do
 
   def unprompted_turn_started(%{turn: :interrupted} = session), do: %{session | turn: :idle}
   def unprompted_turn_started(session), do: session
-
-  defp prompt({:unread, count}), do: Prompts.wake(count)
-  defp prompt({:failed, cause}), do: Prompts.continue_after(inspect(cause))
 
   defp first_prompt(session, %{system_in_prompt?: true}, view),
     do: session.system <> "\n\n" <> Prompts.first_prompt(view)
