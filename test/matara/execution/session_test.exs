@@ -91,7 +91,7 @@ defmodule Matara.Execution.SessionTest do
              Session.unprompted_turn_started(%{@session | turn: :retrying})
   end
 
-  test "puts the system text first when the Harness takes it in the prompt" do
+  test "puts the system prompt first when the Harness takes it in the prompt" do
     facts = %{@first | system_in_prompt?: true}
 
     assert {:prompt, "You are a Station Worker.\n\nCount the ducks."} =
@@ -149,7 +149,7 @@ defmodule Matara.Execution.SessionTest do
              Session.rejoined(%{session | turn: :interrupted}, false)
   end
 
-  test "starts over when the agent is restarted between Turns, keeping the system text" do
+  test "starts over when the agent is restarted between Turns, keeping the system prompt" do
     session = %{@session | retries: 2}
 
     assert %Session{system: "You are a Station Worker.", turn: :idle, retries: 0} =
