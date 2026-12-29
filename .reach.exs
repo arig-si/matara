@@ -244,7 +244,7 @@
     ],
     execution_domain: [
       "Matara.Execution.Workbench",
-      "Matara.Execution.Harness",
+      "Matara.Execution.Session",
       "Matara.Execution.SessionMessage",
       "Matara.Execution.AcpLink",
       "Matara.Execution.RetransmissionBuffer.Message",
@@ -572,7 +572,7 @@
          "Matara.WorkbenchProviders.Inference",
          "Matara.WorkbenchProviders.Policy",
          "Matara.Execution.Workbench",
-         "Matara.Execution.Harness",
+         "Matara.Execution.Session",
          "Matara.Execution.SessionMessage",
          "Matara.Execution.AcpLink",
          "Matara.Execution.RetransmissionBuffer.Message",

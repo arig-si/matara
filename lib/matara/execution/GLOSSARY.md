@@ -11,7 +11,7 @@ The software an LLM Worker runs in, such as Ducktory, Claude Code or Codex, runn
 What an *Extension* gives the *Harness* of one *Work Item* to use a model with: the model, where to reach it and the key.
 
 **Session**:
-What runs in a *Harness*: one conversation with a model, which remembers what was said in it. It is lost when its *Harness* cannot resume it.
+One conversation with a model that a *Harness* holds, which remembers what was said in it. It goes on when the *Harness* exits and is started again, and it is lost when the *Harness* cannot resume it or the *Workbench* is gone.
 
 **Setup**:
 What happens to a new *Workbench* between its *Workbench Provider* reporting it ready and its *Harness* starting.

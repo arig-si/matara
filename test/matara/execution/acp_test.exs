@@ -13,7 +13,7 @@ defmodule Matara.Execution.AcpTest do
       %AcpLink{
         workbench_id: TypeID.new("wb"),
         work_item_id: TypeID.new("wi"),
-        harness_id: TypeID.new("hrn")
+        session_id: TypeID.new("ses")
       },
       changes
     )
@@ -119,7 +119,7 @@ defmodule Matara.Execution.AcpTest do
                }
              ] = sent(step)
 
-      assert %{ready: false, session_id: "s1"} = step.link
+      assert %{ready: false, acp_session_id: "s1"} = step.link
 
       step = answer(step, %{"configOptions" => [option("model", "m")]})
 
@@ -213,7 +213,7 @@ defmodule Matara.Execution.AcpTest do
     test "resumes the stored session of a restarted agent" do
       step =
         initialized(
-          link(session_id: "s1", session_started: true, generation: 1, reported_nano: 5)
+          link(acp_session_id: "s1", session_started: true, generation: 1, reported_nano: 5)
         )
 
       assert [%{"method" => "session/resume", "params" => %{"sessionId" => "s1"}}] = sent(step)
@@ -514,7 +514,7 @@ defmodule Matara.Execution.AcpTest do
                received: 0,
                stops: [1, 2],
                generation: 1,
-               session_id: "s1"
+               acp_session_id: "s1"
              } = restarted
     end
 

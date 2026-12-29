@@ -10,7 +10,7 @@ defmodule Matara.Execution.ServerEvents do
   def workbench_changed(state, :ready) when state in @creating, do: :ready
   def workbench_changed(_state, _provider_state), do: :ignore
 
-  def harness_exited(state, %{session_id: id}) when state in @exit_states and is_binary(id),
+  def harness_exited(state, %{acp_session_id: id}) when state in @exit_states and is_binary(id),
     do: :restart
 
   def harness_exited(state, _link) when state in @exit_states, do: :close

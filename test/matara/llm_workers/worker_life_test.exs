@@ -11,7 +11,7 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
   alias Matara.Accounts
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.Harness
+  alias Matara.Execution.Session
   alias Matara.LlmWorkers.LlmWorker
   alias Matara.LlmWorkers.RetryTurn
   alias Matara.Work
@@ -81,7 +81,7 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
       assert_receive {:session_resume, _}, 3_000
 
       assert_receive {:execution_work_item, ^id,
-                      {:harness_changed, %Harness{state: :lost, lost_because: :not_resumed}}},
+                      {:session_changed, %Session{state: :lost, lost_because: :not_resumed}}},
                      3_000
 
       assert_receive {:session_new, _}, 3_000
@@ -98,7 +98,7 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     assert [gone, next] = llm_workers(id)
     assert %{ended_at: %DateTime{}, turns: [%{outcome: :interrupted}]} = gone
     assert %{ended_at: nil} = next
-    assert gone.harness_id != next.harness_id
+    assert gone.session_id != next.session_id
     {:ok, [workbench]} = Execution.list_workbenches(%Scope{kind: :user, role: :owner})
     assert to_string(workbench.id) == wb
 
@@ -223,12 +223,12 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     {agent, provider} = start_agent(ctx, refuses_resume: true)
     make_ready(provider)
 
-    assert_receive {:execution_work_item, ^id, {:harness_changed, %Harness{state: :idle}}}, 3_000
+    assert_receive {:execution_work_item, ^id, {:session_changed, %Session{state: :idle}}}, 3_000
 
     capture_log(fn ->
       ScriptedAgent.exit(agent, 1)
 
-      assert_receive {:execution_work_item, ^id, {:harness_changed, %Harness{state: :lost}}},
+      assert_receive {:execution_work_item, ^id, {:session_changed, %Session{state: :lost}}},
                      3_000
 
       assert [] = llm_workers(id)

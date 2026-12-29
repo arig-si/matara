@@ -8,7 +8,7 @@ defmodule Matara.Execution.EventsTest do
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.Execution
-  alias Matara.Execution.Harness
+  alias Matara.Execution.Session
   alias Matara.Execution.Workbench
   alias Matara.WorkFixtures
 
@@ -38,15 +38,15 @@ defmodule Matara.Execution.EventsTest do
     assert_receive {:execution_work_item, ^id, {:workbench_changed, %Workbench{state: :ready}}}
 
     assert_receive {:execution_work_item, ^id,
-                    {:harness_changed, %Harness{state: :idle, runs: 0, outcome: nil}}}
+                    {:session_changed, %Session{state: :idle, runs: 0, outcome: nil}}}
 
     assert_receive {:execution_work_item, ^id,
-                    {:harness_changed, %Harness{state: :running, runs: 1}}}
+                    {:session_changed, %Session{state: :running, runs: 1}}}
 
     assert_receive {:execution_work_item, ^id, {:cost_reported, 500_000_000}}
 
     assert_receive {:execution_work_item, ^id,
-                    {:harness_changed, %Harness{state: :idle, runs: 1, outcome: :done}}}
+                    {:session_changed, %Session{state: :idle, runs: 1, outcome: :done}}}
 
     assert_receive {:telemetry, [:workbench, :ready], %{duration: ready}, %{workbench_id: ^wb}}
     assert ready >= 0

@@ -1,5 +1,5 @@
-defmodule Matara.Execution.Harness do
-  @moduledoc "A Harness started in a Workbench for one Work Item, with the one session that runs in it. It lasts until that session is lost. Its version goes up with everything that happens in the session."
+defmodule Matara.Execution.Session do
+  @moduledoc "A conversation with a model that a Harness holds in the Workbench of one Work Item. It goes on when the Harness exits and is started again, until it cannot be resumed or the Workbench is gone. Its version goes up with everything that happens in it."
   use Ecto.Schema
 
   import Ecto.Changeset
@@ -7,8 +7,8 @@ defmodule Matara.Execution.Harness do
   alias Matara.Execution.SessionMessage
   alias Matara.Ids
 
-  @primary_key {:id, TypeID, prefix: Ids.harness_prefix(), type: :uuid, autogenerate: false}
-  schema "execution_harnesses" do
+  @primary_key {:id, TypeID, prefix: Ids.session_prefix(), type: :uuid, autogenerate: false}
+  schema "execution_sessions" do
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
     field :workbench_id, TypeID, prefix: Ids.workbench_prefix(), type: :uuid
     field :instructions, :string
@@ -19,7 +19,7 @@ defmodule Matara.Execution.Harness do
     field :outcome, Ecto.Enum, values: [:done, :failed, :interrupted]
     field :error, :string
     field :lost_because, Ecto.Enum, values: [:not_resumed, :workbench_gone]
-    field :session_started_at, :utc_datetime_usec
+    field :started_at, :utc_datetime_usec
     field :running_at, :utc_datetime_usec
     field :idle_at, :utc_datetime_usec
     field :lost_at, :utc_datetime_usec
@@ -28,8 +28,8 @@ defmodule Matara.Execution.Harness do
     timestamps(type: :utc_datetime_usec)
   end
 
-  def changeset(harness, attrs) do
-    harness
+  def changeset(session, attrs) do
+    session
     |> cast(attrs, [:id, :work_item_id, :workbench_id])
     |> validate_required([:id, :work_item_id, :workbench_id])
     |> unique_constraint(:work_item_id)
@@ -40,16 +40,16 @@ defmodule Matara.Execution.Harness do
 
   def runs(happenings), do: Enum.count(happenings, &(&1 == :running))
 
-  def messages(%__MODULE__{} = harness, happenings, now) do
+  def messages(%__MODULE__{} = session, happenings, now) do
     {messages, _run} =
       happenings
-      |> Enum.with_index(harness.version - length(happenings) + 1)
-      |> Enum.flat_map_reduce(harness.runs - runs(happenings), fn
+      |> Enum.with_index(session.version - length(happenings) + 1)
+      |> Enum.flat_map_reduce(session.runs - runs(happenings), fn
         {:running, _number}, run ->
           {[], run + 1}
 
         {{:wrote, text, final}, number}, run ->
-          {[message(harness, number, run, text, final, now)], run}
+          {[message(session, number, run, text, final, now)], run}
 
         _other, run ->
           {[], run}
@@ -58,9 +58,9 @@ defmodule Matara.Execution.Harness do
     messages
   end
 
-  defp message(harness, number, run, text, final, now) do
+  defp message(session, number, run, text, final, now) do
     %{
-      harness_id: harness.id,
+      session_id: session.id,
       number: number,
       run: run,
       final: final,
@@ -69,7 +69,7 @@ defmodule Matara.Execution.Harness do
     }
   end
 
-  defp set(:started, now), do: %{state: :idle, session_started_at: now}
+  defp set(:started, now), do: %{state: :idle, started_at: now}
   defp set(:resumed, _now), do: %{state: :idle}
   defp set(:running, now), do: %{state: :running, running_at: now, outcome: nil, error: nil}
   defp set({:wrote, _text, _final}, _now), do: %{}

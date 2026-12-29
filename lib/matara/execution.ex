@@ -9,8 +9,8 @@ defmodule Matara.Execution do
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.Events
   alias Matara.Execution.ExtensionTools
-  alias Matara.Execution.Harnesses
   alias Matara.Execution.Media
+  alias Matara.Execution.Sessions
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.Web
   alias Matara.Execution.Workbenches
@@ -23,23 +23,23 @@ defmodule Matara.Execution do
         principal: %Principal{kind: "worker", id: work_item_id}
       }), do: {:ok, %{Scope.worker(work_item_id) | token_id: token_id}}
 
-  def subscribe_harnesses(scope) do
-    with :ok <- Bodyguard.permit(__MODULE__, :read_harnesses, scope), do: Events.subscribe()
+  def subscribe_sessions(scope) do
+    with :ok <- Bodyguard.permit(__MODULE__, :read_sessions, scope), do: Events.subscribe()
   end
 
-  def fetch_harness(scope, harness_id, heard) do
-    with :ok <- Bodyguard.permit(__MODULE__, :read_harnesses, scope),
-         do: Harnesses.fetch(harness_id, heard)
+  def fetch_session(scope, session_id, heard) do
+    with :ok <- Bodyguard.permit(__MODULE__, :read_sessions, scope),
+         do: Sessions.fetch(session_id, heard)
   end
 
-  def start_session(scope, harness_id, instructions) do
+  def start_session(scope, session_id, instructions) do
     with :ok <- Bodyguard.permit(__MODULE__, :start_session, scope),
-         do: Harnesses.start_session(harness_id, instructions)
+         do: Sessions.start_session(session_id, instructions)
   end
 
-  def prompt(scope, harness_id, version, text) do
+  def prompt(scope, session_id, version, text) do
     with :ok <- Bodyguard.permit(__MODULE__, :prompt, scope),
-         do: Harnesses.prompt(harness_id, version, text)
+         do: Sessions.prompt(session_id, version, text)
   end
 
   def list_workbenches(scope) do

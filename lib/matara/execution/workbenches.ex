@@ -7,7 +7,7 @@ defmodule Matara.Execution.Workbenches do
   alias Matara.Access.AccessToken
   alias Matara.Access.Scope
   alias Matara.Execution.AcpLinks
-  alias Matara.Execution.Harnesses
+  alias Matara.Execution.Sessions
   alias Matara.Execution.Workbench
   alias Matara.Extensions
   alias Matara.Repo
@@ -61,7 +61,7 @@ defmodule Matara.Execution.Workbenches do
         case Repo.delete_all(query) do
           {1, [workbench]} ->
             revoke_token(workbench)
-            {:ok, {workbench, if(link, do: Harnesses.lose(link, :workbench_gone))}}
+            {:ok, {workbench, if(link, do: Sessions.lose(link, :workbench_gone))}}
 
           {0, []} ->
             {:error, :not_found}
@@ -69,8 +69,8 @@ defmodule Matara.Execution.Workbenches do
       end)
 
     case deleted do
-      {:ok, {workbench, harness}} ->
-        Harnesses.publish(harness)
+      {:ok, {workbench, session}} ->
+        Sessions.publish(session)
         tell_destroyed(workbench, connection_manager)
         {:ok, workbench}
 

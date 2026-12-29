@@ -15,7 +15,7 @@ defmodule Matara.ExecutionFixtures do
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.ExtensionRequests
-  alias Matara.Execution.Harness
+  alias Matara.Execution.Session
   alias Matara.Execution.TreeConfig
   alias Matara.LlmWorkers.SessionListener
   alias Matara.Repo
@@ -238,15 +238,15 @@ defmodule Matara.ExecutionFixtures do
     {:ok, _work_order, _version} = Work.raise_blocker(scope, id, attrs)
   end
 
-  def harness(id),
+  def session(id),
     do:
       Repo.one!(
-        from harness in Harness, where: harness.work_item_id == ^id and is_nil(harness.lost_at)
+        from session in Session, where: session.work_item_id == ^id and is_nil(session.lost_at)
       )
 
   def prompt(id, text) do
-    harness = harness(id)
-    Execution.prompt(Scope.system(), harness.id, harness.version, text)
+    session = session(id)
+    Execution.prompt(Scope.system(), session.id, session.version, text)
   end
 
   def blockers(id) do

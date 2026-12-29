@@ -88,8 +88,8 @@ defmodule Matara.LlmWorkers.Steps do
     )
   end
 
-  defp tell(%{harness_id: harness_id, heard: heard} = llm_worker, text) do
-    with {:error, :too_large} <- Execution.prompt(Scope.system(), harness_id, heard, text),
+  defp tell(%{session_id: session_id, heard: heard} = llm_worker, text) do
+    with {:error, :too_large} <- Execution.prompt(Scope.system(), session_id, heard, text),
          do: raise_blocker(llm_worker, "prompt_too_large", "A prompt was too large to send.")
   end
 
@@ -97,7 +97,7 @@ defmodule Matara.LlmWorkers.Steps do
     scope = %{Scope.system() | principal: Scope.worker(work_item_id).principal}
 
     attrs = %{
-      id: to_string(Ids.blocker_id_of_harness(llm_worker.harness_id)),
+      id: to_string(Ids.blocker_id_of_session(llm_worker.session_id)),
       reason: reason,
       detail: String.slice(detail, 0, @max_detail)
     }

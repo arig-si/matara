@@ -20,7 +20,7 @@
 
 - **Work → Execution**: Execution hears from Work which *Work Items* wait for a *Worker*, assigns one once its *Harness* is ready, and gives the *Workbench* back when the *Work Item* ends
 - **Work → LLM Workers**: LLM Workers hears from Work that a *Worker* was assigned, and tells Work when it started working and when it is gone
-- **Execution → LLM Workers**: LLM Workers starts and prompts sessions through Execution, reaching a *Harness* by the reference Execution left with the assignment, and reads from Execution what happened in them
+- **Execution → LLM Workers**: LLM Workers starts, prompts and reads a *Session* through Execution, by the reference Execution left with the assignment
 - **Execution → Timesheets**: Execution tells Timesheets when a wait for a *Workbench* starts and ends, and keeps none of it
 - **LLM Workers → Timesheets**: LLM Workers tells Timesheets when a *Turn* starts and ends
 - **Work → Planning**: Planning asks Work who the *Worker* and the *Customer* of a *Work Item* are and which state it is in, and a *Work Item* with a planned or started *Work Part* cannot be returned; when a *Work Item* is cancelled, those *Work Parts* are cancelled

@@ -6,7 +6,7 @@ defmodule Matara.Execution.Policy do
 
   @impl true
   def authorize(action, %Scope{kind: :system}, _params)
-      when action in [:start_session, :prompt, :read_harnesses], do: true
+      when action in [:start_session, :prompt, :read_sessions], do: true
 
   def authorize(:read_workbenches, %Scope{kind: :user}, _params), do: true
   def authorize(:read_media_models, %Scope{kind: :worker}, _params), do: true

@@ -24,11 +24,11 @@ defmodule Matara.Execution.ServerEventsTest do
   test "a Harness that exited matters only while attaching or attached" do
     for state <- [:attaching, :attached] do
       assert :close = ServerEvents.harness_exited(state, %AcpLink{})
-      assert :restart = ServerEvents.harness_exited(state, %AcpLink{session_id: "s1"})
+      assert :restart = ServerEvents.harness_exited(state, %AcpLink{acp_session_id: "s1"})
     end
 
     for state <- @states -- [:attaching, :attached],
-        do: assert(:ignore = ServerEvents.harness_exited(state, %AcpLink{session_id: "s1"}))
+        do: assert(:ignore = ServerEvents.harness_exited(state, %AcpLink{acp_session_id: "s1"}))
   end
 
   test "a connection that came back is acted on only where nothing is outstanding" do

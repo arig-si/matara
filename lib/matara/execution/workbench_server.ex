@@ -7,11 +7,11 @@ defmodule Matara.Execution.WorkbenchServer do
   alias Matara.Execution.AcpLinks
   alias Matara.Execution.Backoff
   alias Matara.Execution.Blockers
-  alias Matara.Execution.Harnesses
   alias Matara.Execution.Inference
   alias Matara.Execution.ProviderReplies
   alias Matara.Execution.RetransmissionBuffer
   alias Matara.Execution.ServerEvents
+  alias Matara.Execution.Sessions
   alias Matara.Execution.Setup
   alias Matara.Execution.SetupDrops
   alias Matara.Execution.Spend
@@ -107,7 +107,7 @@ defmodule Matara.Execution.WorkbenchServer do
     WorkbenchProviders.subscribe_to_agent(args.provider_id, args.workbench_id)
     Extensions.subscribe_to_faults(args.options.extensions)
     Work.subscribe_work_item(args.work_item_id)
-    Harnesses.subscribe(args.work_item_id)
+    Sessions.subscribe(args.work_item_id)
 
     data = %Data{
       options: args.options,
@@ -288,13 +288,13 @@ defmodule Matara.Execution.WorkbenchServer do
   def handle_event(:info, {:work_item_changed, _id}, state, data), do: look(state, data)
   def handle_event({:timeout, :look}, :look, state, data), do: look(state, data)
 
-  def handle_event(:info, {:harness_changed, id}, :attached, data) do
-    if id == to_string(data.link.harness_id),
-      do: harness_changed(data),
+  def handle_event(:info, {:session_changed, id}, :attached, data) do
+    if id == to_string(data.link.session_id),
+      do: session_changed(data),
       else: :keep_state_and_data
   end
 
-  def handle_event(:info, {:harness_changed, _id}, _state, _data), do: :keep_state_and_data
+  def handle_event(:info, {:session_changed, _id}, _state, _data), do: :keep_state_and_data
 
   def handle_event({:timeout, :flush}, :flush, _state, data), do: {:keep_state, flush(data)}
 
@@ -416,7 +416,7 @@ defmodule Matara.Execution.WorkbenchServer do
   defp go(:attached, data) do
     data = start_pending_tools(data)
 
-    with {:keep_state, data, actions} <- harness_changed(data),
+    with {:keep_state, data, actions} <- session_changed(data),
          {:keep_state, data, more} <- look(:attached, data),
          do: {:keep_state, data, actions ++ more}
   end
@@ -670,7 +670,7 @@ defmodule Matara.Execution.WorkbenchServer do
      %{data | link: link, mode: :fresh, attempts: 0, prompt_span: nil, dirty?: false}}
   end
 
-  defp replace_harness(data) do
+  defp replace_session(data) do
     restart(%{data | link: AcpLinks.replace(data.link), instructions: nil}, :stop)
   end
 
@@ -852,7 +852,7 @@ defmodule Matara.Execution.WorkbenchServer do
   defp run_effects([{:failed, reason} | _rest], data, actions),
     do: close(data, Blockers.from_failure(reason), actions)
 
-  defp run_effects([:resume_refused | _rest], data, _actions), do: replace_harness(data)
+  defp run_effects([:resume_refused | _rest], data, _actions), do: replace_session(data)
 
   defp run_effects([effect | rest], data, actions) do
     with {:keep_state, data, more} <- perform(effect, data),
@@ -867,7 +867,7 @@ defmodule Matara.Execution.WorkbenchServer do
     do: {:keep_state, start_tool(data, key, request), []}
 
   defp perform({:idle, outcome, _text}, data),
-    do: data |> stop_prompt_span(outcome) |> harness_changed()
+    do: data |> stop_prompt_span(outcome) |> session_changed()
 
   defp perform({:cost, cost}, data) do
     reported =
@@ -884,11 +884,11 @@ defmodule Matara.Execution.WorkbenchServer do
 
   defp perform(_recorded, data), do: {:keep_state, data, []}
 
-  defp harness_changed(data) do
-    {:ok, harness} = Harnesses.fetch(data.link.harness_id)
-    data = %{data | instructions: harness.instructions}
+  defp session_changed(data) do
+    {:ok, session} = Sessions.fetch(data.link.session_id)
+    data = %{data | instructions: session.instructions}
 
-    case asked(harness, data) do
+    case asked(session, data) do
       {:ok, step} ->
         {data, actions} = apply_step(data, step, prompt: nil)
         data = if data.link.prompting, do: start_prompt_span(data), else: data
@@ -903,7 +903,7 @@ defmodule Matara.Execution.WorkbenchServer do
 
   defp asked(%{prompt: nil}, data), do: Acp.start_session(data.link, context(data))
 
-  defp asked(harness, data), do: Acp.prompt(data.link, harness.prompt, harness.instructions)
+  defp asked(session, data), do: Acp.prompt(data.link, session.prompt, session.instructions)
 
   defp look(:closing, _data), do: :keep_state_and_data
 
@@ -937,7 +937,7 @@ defmodule Matara.Execution.WorkbenchServer do
 
   defp assign_worker(data) do
     worker = Scope.worker(data.work_item_id)
-    reference = to_string(data.link.harness_id)
+    reference = to_string(data.link.session_id)
 
     case Work.assign_worker(Scope.system(), data.work_item_id, worker.principal, reference) do
       {:ok, _work_order, _version} ->

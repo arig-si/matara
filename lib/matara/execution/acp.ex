@@ -102,7 +102,7 @@ defmodule Matara.Execution.Acp do
   def initialized?(%AcpLink{client: %Client{phase: :initialized}}), do: true
   def initialized?(_link), do: false
 
-  def session?(%AcpLink{session_id: id}), do: is_binary(id)
+  def session?(%AcpLink{acp_session_id: id}), do: is_binary(id)
 
   def pending_tools(%AcpLink{client: nil}), do: []
 
@@ -134,11 +134,11 @@ defmodule Matara.Execution.Acp do
     }
   end
 
-  def replaced(%AcpLink{} = link, harness_id) do
+  def replaced(%AcpLink{} = link, session_id) do
     %{
       restarted(link, link.stops)
-      | harness_id: harness_id,
-        session_id: nil,
+      | session_id: session_id,
+        acp_session_id: nil,
         session_started: false,
         system_in_prompt: false,
         turns: 0,
@@ -216,7 +216,7 @@ defmodule Matara.Execution.Acp do
     do: open_session(step, context)
 
   defp handle_effect(step, {:session_ready, session_id, _options}, context),
-    do: step |> put(session_id: session_id) |> configure(settings(context))
+    do: step |> put(acp_session_id: session_id) |> configure(settings(context))
 
   defp handle_effect(step, {:config_option_set, name, options}, context) do
     [{^name, value} | rest] = Enum.drop_while(settings(context), &(elem(&1, 0) != name))
@@ -301,7 +301,7 @@ defmodule Matara.Execution.Acp do
     if option, do: {:selected, option.option_id}, else: :cancelled
   end
 
-  defp open_session(%{link: %{generation: generation, session_id: id}} = step, _context)
+  defp open_session(%{link: %{generation: generation, acp_session_id: id}} = step, _context)
        when generation > 0 and is_binary(id) do
     params = %ResumeSessionRequest{session_id: id, cwd: @cwd, mcp_servers: [mcp_server()]}
 

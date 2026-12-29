@@ -40,11 +40,11 @@ defmodule Matara.LlmWorkers.WorkListener do
     with :ok <- Work.await_worker_wake(event.work_order_id, version), do: follow(event)
   end
 
-  defp follow(%WorkItemWorkerAssigned{work_item_id: work_item_id, worker_reference: harness_id}) do
+  defp follow(%WorkItemWorkerAssigned{work_item_id: work_item_id, worker_reference: session_id}) do
     with {:ok, view} <- Work.fetch_worker_view(Scope.worker(work_item_id), work_item_id) do
       with {:error, :lost} <-
-             Execution.start_session(Scope.system(), harness_id, Prompts.system(view)),
-           do: report_gone(work_item_id, harness_id)
+             Execution.start_session(Scope.system(), session_id, Prompts.system(view)),
+           do: report_gone(work_item_id, session_id)
     end
   end
 
@@ -57,11 +57,11 @@ defmodule Matara.LlmWorkers.WorkListener do
     |> Enum.find(:ok, &(&1 != :ok))
   end
 
-  defp report_gone(work_item_id, harness_id) do
+  defp report_gone(work_item_id, session_id) do
     reason = "It was gone before it started."
 
     with {:ok, _work_order, _version} <-
-           Work.report_worker_gone(Scope.system(), work_item_id, harness_id, reason),
+           Work.report_worker_gone(Scope.system(), work_item_id, session_id, reason),
          do: :ok
   end
 end

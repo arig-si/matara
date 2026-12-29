@@ -9,7 +9,7 @@ defmodule Matara.Execution.ReviewTest do
   alias Matara.Execution
   alias Matara.Execution.AcpLink
   alias Matara.Execution.AcpLinks
-  alias Matara.Execution.Harness
+  alias Matara.Execution.Session
   alias Matara.Execution.WorkbenchServer
   alias Matara.Repo
   alias MataraWeb.ScriptedAgent
@@ -138,7 +138,7 @@ defmodule Matara.Execution.ReviewTest do
                    3_000
 
     assert :failed = await_idle(run.id)
-    refute_received {:execution_work_item, _id, {:harness_changed, %Harness{}}}
+    refute_received {:execution_work_item, _id, {:session_changed, %Session{}}}
   end
 
   test "spend of a resumed session goes on from what was reported", ctx do

@@ -8,7 +8,7 @@ defmodule Matara.LlmWorkers.LlmWorker do
   schema "llm_workers" do
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
-    field :harness_id, TypeID, prefix: Ids.harness_prefix(), type: :uuid
+    field :session_id, TypeID, prefix: Ids.session_prefix(), type: :uuid
     field :heard, :integer
     field :started_at, :utc_datetime_usec
     field :ended_at, :utc_datetime_usec
