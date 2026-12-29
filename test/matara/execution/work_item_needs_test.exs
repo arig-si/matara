@@ -14,18 +14,8 @@ defmodule Matara.Execution.WorkItemNeedsTest do
   test "a running Work Item with no Worker yet is a need" do
     id = work_item(nil, %{"gpu" => "nvidia"}, %{"model" => "m"}, [])
 
-    assert {:ok, %Need{work_item_id: ^id, requires: %{"gpu" => "nvidia"}, harness: "claude-code"}} =
+    assert {:ok, %Need{work_item_id: ^id, requires: %{"gpu" => "nvidia"}}} =
              WorkItemNeeds.fetch(id)
-  end
-
-  test "the Extension that gives inference is not one of the Harness's settings" do
-    id = work_item(nil, %{}, %{"model" => "m", "inference" => "com.example.models"}, [])
-
-    assert {:ok, %Need{inference: "com.example.models", settings: settings}} =
-             WorkItemNeeds.fetch(id)
-
-    assert settings["model"] == "m"
-    refute is_map_key(settings, "inference")
   end
 
   test "a Work Item with an open Blocker is not wanted" do

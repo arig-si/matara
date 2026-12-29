@@ -16,10 +16,7 @@ defmodule Matara.Execution.WorkItemNeeds do
       :timesheet,
       :requires,
       :floor_id,
-      :granted,
-      :harness,
-      :settings,
-      :inference
+      :granted
     ]
     defstruct @enforce_keys
   end
@@ -30,7 +27,6 @@ defmodule Matara.Execution.WorkItemNeeds do
          :ok <- unblocked(item),
          {:ok, station} <- Revisions.fetch_station(Scope.system(), item.station_id),
          {:ok, timesheet} <- Timekeeping.fetch_or_create_timesheet(item) do
-      {inference, settings} = station |> Station.harness_settings() |> Map.pop("inference")
       floor_id = Revisions.station_launch_details([item.station_id])[item.station_id].floor_id
 
       {:ok,
@@ -40,11 +36,7 @@ defmodule Matara.Execution.WorkItemNeeds do
          timesheet: timesheet,
          requires: Station.required_labels(station),
          floor_id: floor_id,
-         granted:
-           WorkbenchProviders.list_granted_workbench_provider_ids(Scope.system(), floor_id),
-         harness: Station.harness_name(station),
-         settings: settings,
-         inference: inference
+         granted: WorkbenchProviders.list_granted_workbench_provider_ids(Scope.system(), floor_id)
        }}
     else
       {:error, :not_found} -> :unwanted
