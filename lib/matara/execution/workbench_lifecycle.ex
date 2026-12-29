@@ -718,7 +718,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
          attempts: 0,
          session: Session.restarted(data.session, data.link.prompting),
          dirty?: false
-     }}
+     }, [{{:timeout, :retry_turn}, :cancel}]}
   end
 
   defp drop_client_messages(workbench_id) do

@@ -57,10 +57,29 @@ defmodule Matara.Execution.SessionTest do
              Session.next_turn(session, @facts, %{@in_work | unread: 0}, nil)
   end
 
-  test "waits to say continue while the Work Item is not running" do
+  test "still says continue after a second restart before it was said" do
     session = Session.restarted(Session.prompt_sent(@session), true)
 
-    assert :wait = Session.next_turn(session, @facts, %{@in_work | state: "in_review"}, nil)
+    assert %Session{turn: :interrupted} = Session.restarted(session, false)
+  end
+
+  test "keeps continue until the Work Item is running" do
+    session = Session.restarted(Session.prompt_sent(@session), true)
+
+    for state <- ~w(in_review paused) do
+      assert :wait = Session.next_turn(session, @facts, %{@in_work | state: state}, nil)
+    end
+
+    for state <- ~w(in_handoff in_work) do
+      assert {:prompt, "Your agent was restarted" <> _rest} =
+               Session.next_turn(session, @facts, %{@in_work | state: state}, nil)
+    end
+  end
+
+  test "takes a failed Turn that waits for its retry as interrupted by a restart" do
+    session = %{@session | turn: :retrying, retries: 2}
+
+    assert %Session{turn: :interrupted, retries: 0} = Session.restarted(session, false)
   end
 
   test "does not say continue to an agent that has started a Turn by itself" do
@@ -130,8 +149,8 @@ defmodule Matara.Execution.SessionTest do
              Session.rejoined(%{session | turn: :interrupted}, false)
   end
 
-  test "starts over when the agent is restarted, keeping the system text" do
-    session = %{@session | turn: :retrying, retries: 2}
+  test "starts over when the agent is restarted between Turns, keeping the system text" do
+    session = %{@session | retries: 2}
 
     assert %Session{system: "You are a Station Worker.", turn: :idle, retries: 0} =
              Session.restarted(session, false)

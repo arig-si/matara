@@ -43,7 +43,10 @@ defmodule Matara.Execution.Session do
   def rejoined(%{turn: :interrupted} = session, false), do: session
   def rejoined(session, false), do: %{session | turn: :idle}
 
-  def restarted(session, true), do: %{session | turn: :interrupted, retries: 0}
+  def restarted(%{turn: turn} = session, interrupted?)
+      when interrupted? or turn in [:interrupted, :retrying],
+      do: %{session | turn: :interrupted, retries: 0}
+
   def restarted(session, false), do: %{session | turn: :idle, retries: 0}
 
   def unprompted_turn_started(%{turn: :interrupted} = session), do: %{session | turn: :idle}

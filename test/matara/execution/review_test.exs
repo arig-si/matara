@@ -14,8 +14,8 @@ defmodule Matara.Execution.ReviewTest do
   alias MataraWeb.ScriptedAgent
   alias MataraWeb.ScriptedWorkbenchProvider
 
-  setup do
-    setup_execution()
+  setup ctx do
+    setup_execution(Map.get(ctx, :tree, []))
   end
 
   defp worker(ctx, id), do: WorkbenchLifecycle.whereis(ctx.options, id)
@@ -76,6 +76,24 @@ defmodule Matara.Execution.ReviewTest do
     assert_receive {:prompt, [%{"text" => text}]}, 3_000
     assert text =~ "Continue where you stopped."
     assert {:ok, %{turn: :prompting}} = WorkbenchLifecycle.status(ctx.options, run.id)
+  end
+
+  @tag tree: [timings: [turn_retry: 1_000]]
+  test "a restart while a failed Turn waits for its retry says continue, not the old retry",
+       ctx do
+    run = running_agent(ctx, hold: true)
+    ScriptedAgent.release(run.agent, :error)
+
+    await(fn ->
+      match?({:ok, %{turn: :retrying}}, WorkbenchLifecycle.status(ctx.options, run.id))
+    end)
+
+    lose(ctx, run)
+
+    assert_receive {:prompt, [%{"text" => text}]}, 3_000
+    assert text =~ "Continue where you stopped."
+    ScriptedAgent.release(run.agent, :ok)
+    refute_receive {:prompt, _}, 1_500
   end
 
   test "an ACP link started for an agent that already has history stops it first", ctx do
