@@ -1,5 +1,5 @@
-defmodule Matara.Execution.Turns do
-  @moduledoc "When the agent of a Work Item is prompted again, as pure functions."
+defmodule Matara.Execution.Session do
+  @moduledoc "The functional representation of a session with the agent of a Work Item."
 
   alias Matara.Execution.Blockers
   alias Matara.Execution.Prompts
@@ -11,24 +11,24 @@ defmodule Matara.Execution.Turns do
 
   def idle?(%{link: nil}), do: false
 
-  def next(%{retries: retries}, {:failed, cause}) when retries >= @retries,
+  def next_turn(%{retries: retries}, {:failed, cause}) when retries >= @retries,
     do: {:give_up, Blockers.gave_up(@retries + 1, cause)}
 
-  def next(%{retries: retries}, {:failed, _cause}), do: {:retry, retries + 1}
+  def next_turn(%{retries: retries}, {:failed, _cause}), do: {:retry, retries + 1}
 
-  def next(_conversation, %{ended: true}), do: :done
+  def next_turn(_conversation, %{ended: true}), do: :done
 
-  def next(%{link: %{turns: 0, generation: 0}}, %{state: state}) when state in @running_states,
-    do: {:prompt, :opening}
+  def next_turn(%{link: %{turns: 0, generation: 0}}, %{state: state})
+      when state in @running_states, do: {:prompt, :opening}
 
-  def next(%{link: %{turns: 0}}, %{state: state}) when state in @running_states,
+  def next_turn(%{link: %{turns: 0}}, %{state: state}) when state in @running_states,
     do: {:prompt, :restarted}
 
-  def next(_conversation, %{state: state, unread: unread})
+  def next_turn(_conversation, %{state: state, unread: unread})
       when state in @running_states and is_integer(unread) and unread > 0,
       do: {:prompt, {:unread, unread}}
 
-  def next(_conversation, %{state: _state}), do: :wait
+  def next_turn(_conversation, %{state: _state}), do: :wait
 
   def text({:unread, count}), do: Prompts.wake(count)
   def text({:failed, cause}), do: Prompts.continue_after(inspect(cause))

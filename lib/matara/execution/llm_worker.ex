@@ -12,6 +12,7 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.Prompts
   alias Matara.Execution.ProviderReplies
   alias Matara.Execution.RetransmissionBuffer
+  alias Matara.Execution.Session
   alias Matara.Execution.Setup
   alias Matara.Execution.SetupDrops
   alias Matara.Execution.Spend
@@ -19,7 +20,6 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.Timekeeping
   alias Matara.Execution.ToolHandler
   alias Matara.Execution.TreeConfig
-  alias Matara.Execution.Turns
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkerEvents
   alias Matara.Execution.WorkerScope
@@ -981,12 +981,12 @@ defmodule Matara.Execution.LlmWorker do
   defp turn_ended(data, :ok), do: decide(%{data | turn: :idle, retries: 0})
 
   defp turn_ended(data, {:failed, _cause} = failed) do
-    case Turns.next(data, failed) do
+    case Session.next_turn(data, failed) do
       {:retry, attempt} ->
         {:keep_state, %{data | turn: :retrying, retries: attempt},
          [
            {{:timeout, :retry_turn}, data.options.timings.turn_retry * attempt,
-            Turns.text(failed)}
+            Session.text(failed)}
          ]}
 
       {:give_up, blocker} ->
@@ -995,12 +995,12 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp decide(data) do
-    if Turns.idle?(data), do: decide_idle(data), else: {:keep_state, data, []}
+    if Session.idle?(data), do: decide_idle(data), else: {:keep_state, data, []}
   end
 
   defp decide_idle(data) do
     case Work.fetch_worker_wake(WorkerScope.scope(data.work_item_id), data.work_item_id) do
-      {:ok, wake} -> carry_out(read_ok(data), Turns.next(data, wake))
+      {:ok, wake} -> carry_out(read_ok(data), Session.next_turn(data, wake))
       {:error, _reason} -> read_failed(data)
     end
   end
@@ -1009,7 +1009,7 @@ defmodule Matara.Execution.LlmWorker do
   defp carry_out(data, :wait), do: {:keep_state, data, [poll_action(data)]}
 
   defp carry_out(data, {:prompt, {:unread, _count} = unread}),
-    do: send_prompt(data, Turns.text(unread))
+    do: send_prompt(data, Session.text(unread))
 
   defp carry_out(data, {:prompt, opening}), do: send_opening_prompt(data, opening)
 
@@ -1023,9 +1023,9 @@ defmodule Matara.Execution.LlmWorker do
   defp send_opening_prompt(data, opening) do
     case worker_view(data) do
       {:ok, view} ->
-        text = Turns.opening_text(data, opening, view)
+        text = Session.opening_text(data, opening, view)
 
-        data.link |> Acp.prompt(text, true) |> Turns.prompt_result() |> prompted(data)
+        data.link |> Acp.prompt(text, true) |> Session.prompt_result() |> prompted(data)
 
       {:error, _reason} ->
         read_failed(data)
@@ -1039,7 +1039,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp send_prompt(data, text) do
-    data.link |> Acp.prompt(text, false) |> Turns.prompt_result() |> prompted(data)
+    data.link |> Acp.prompt(text, false) |> Session.prompt_result() |> prompted(data)
   end
 
   defp prompted({:started, step}, data) do
