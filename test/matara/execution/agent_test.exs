@@ -15,6 +15,7 @@ defmodule Matara.Execution.AgentTest do
   alias Matara.ExecutionEvents
   alias Matara.Work
   alias Matara.Work.Projections
+  alias Matara.Work.Views.WorkItemInbox
   alias Matara.WorkFixtures
   alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedWorkbenchProvider
@@ -113,6 +114,39 @@ defmodule Matara.Execution.AgentTest do
 
     assert_receive {:prompt, [%{"text" => text}]}, 1_000
     assert text =~ "1 pending"
+  end
+
+  test "a wake that cannot be read is read again after a growing delay", ctx do
+    id = work_item(ctx.provider)
+    {_agent, provider} = start_agent(ctx, [])
+    WorkSubscribers.run(WorkSubscribers.all())
+    inbox = Repo.get!(WorkItemInbox, id)
+    Repo.delete!(inbox)
+
+    Execution.ensure_work_item(id, ctx.options)
+    make_ready(provider)
+
+    await_wake_delay(LlmWorker.whereis(ctx.options, id), 4 * ctx.options.timings.wake_retry)
+    refute_received {:prompt, _}
+
+    Repo.insert!(Ecto.put_meta(inbox, state: :built))
+
+    assert_receive {:prompt, [%{"text" => text}]}, 1_000
+    assert text =~ "Request:\nDeliver"
+  end
+
+  defp await_wake_delay(worker, delay, tries \\ 100) do
+    case :sys.get_state(worker) do
+      {:attached, %{delay: current}} when current >= delay ->
+        :ok
+
+      _state when tries > 0 ->
+        Process.sleep(20)
+        await_wake_delay(worker, delay, tries - 1)
+
+      state ->
+        flunk("the delay did not grow to #{delay}: #{inspect(state)}")
+    end
   end
 
   test "a Harness that does not declare MCP over ACP raises a Blocker", ctx do
