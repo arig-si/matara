@@ -1,6 +1,5 @@
 defmodule Matara.LlmWorkers.WorkerLifeTest do
   use Matara.DataCase, async: true
-  use Oban.Testing, repo: Matara.Repo
 
   import ExUnit.CaptureLog
   import Matara.ExecutionEvents
@@ -13,7 +12,6 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.Session
   alias Matara.LlmWorkers.LlmWorker
-  alias Matara.LlmWorkers.RetryTurn
   alias Matara.Work
   alias Matara.WorkFixtures
   alias MataraWeb.ScriptedAgent
@@ -102,13 +100,15 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     {:ok, [workbench]} = Execution.list_workbenches(%Scope{kind: :user, role: :owner})
     assert to_string(workbench.id) == wb
 
-    assert [
-             {"worker_assigned", nil},
-             {"worker_started", nil},
-             {"worker_gone", "It stopped and could not go on where it was."},
-             {"worker_assigned", nil},
-             {"worker_started", nil}
-           ] = life(id)
+    await(fn ->
+      life(id) == [
+        {"worker_assigned", nil},
+        {"worker_started", nil},
+        {"worker_gone", "It stopped and could not go on where it was."},
+        {"worker_assigned", nil},
+        {"worker_started", nil}
+      ]
+    end)
 
     assert [] = blockers(id)
   end
@@ -142,8 +142,7 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
 
     ScriptedAgent.release(agent, :error)
     assert :failed = await_idle(id)
-    await(fn -> match?([_ | _], all_enqueued(worker: RetryTurn)) end)
-    Oban.drain_queue(queue: :default, with_scheduled: true)
+    run_retry(id, 1)
 
     assert_receive {:prompt, [%{"text" => text}]}, 3_000
     assert text =~ "Your last turn ended with an error"
@@ -161,10 +160,7 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
       ScriptedAgent.release(agent, :error)
       assert :failed = await_idle(id)
 
-      if round < 4 do
-        await(fn -> match?([_ | _], all_enqueued(worker: RetryTurn)) end)
-        Oban.drain_queue(queue: :default, with_scheduled: true)
-      end
+      if round < 4, do: run_retry(id, round)
     end
 
     await(fn -> match?([%{reason: "gave_up"}], blockers(id)) end)
@@ -239,8 +235,12 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
 
     assert [%{ended_at: %DateTime{}, turns: []}, %{ended_at: nil}] = llm_workers(id)
 
-    assert ["worker_assigned", "worker_started", "worker_gone" | _next] =
-             Enum.map(life(id), &elem(&1, 0))
+    await(fn ->
+      match?(
+        ["worker_assigned", "worker_started", "worker_gone" | _next],
+        Enum.map(life(id), &elem(&1, 0))
+      )
+    end)
   end
 
   defp in_turn(ctx) do
@@ -259,6 +259,14 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     )
 
     %{id: id, agent: agent}
+  end
+
+  defp run_retry(id, failed_turns) do
+    await(fn ->
+      Oban.drain_queue(queue: :default, with_scheduled: true)
+      [%{turns: turns}] = llm_workers(id)
+      length(turns) > failed_turns
+    end)
   end
 
   defp assert_worker(id, state) do

@@ -85,7 +85,7 @@ defmodule MataraWeb.ScriptedAgent do
   end
 
   def handle_call({:attach_reply, last_received}, _from, state) do
-    Process.send_after(self(), {:replay, last_received}, 30)
+    Process.send_after(self(), {:replay, last_received, state.exited}, 30)
     {:reply, state.received, state}
   end
 
@@ -120,8 +120,8 @@ defmodule MataraWeb.ScriptedAgent do
     {:noreply, %{state | workbench_id: id}}
   end
 
-  def handle_info({:replay, last_received}, state) do
-    if state.exited, do: notify_exit(state, state.exited)
+  def handle_info({:replay, last_received, exited}, state) do
+    if exited, do: notify_exit(state, exited)
 
     for {seq, message} <- Enum.reverse(state.history), seq > last_received do
       notify(state, seq, message)
