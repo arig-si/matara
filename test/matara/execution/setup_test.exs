@@ -216,7 +216,7 @@ defmodule Matara.Execution.SetupTest do
       offer: "general",
       harness: "claude-code",
       settings: %{},
-      session: %Matara.Execution.Session{system: "prompt"},
+      system: "prompt",
       subscribed?: true,
       delay: 1
     }

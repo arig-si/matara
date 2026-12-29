@@ -14,10 +14,6 @@ An acceptance run stopped Claude Code during a command and resumed its session: 
 
 If the agent is lost right after Matara sent the first prompt and before it took the prompt in, Matara still counts the prompt as sent. After the resume the model is told to continue without having seen the request. It can still read its *Work Item* with the `work_item` tool. The user left this open on 2026-12-29; closing it needs Matara to know that a prompt was taken in.
 
-## A Matara restart can lose the prompt to continue
-
-That the restart of an agent interrupted its *Turn* is kept in memory only. If Matara restarts between the restart of the agent and the prompt to continue, the prompt is not sent, and the *Work Item* waits until its inbox has something. The user left this open on 2026-12-29; closing it needs that fact to be stored.
-
 ## An idle Work Item holds its Workbench
 
 A *Workbench* is held from the moment its *Work Item* is placed until the *Work Item* is accepted or cancelled, including while it waits in review, is pushed back, is paused, or waits for its children. This is the simple version, kept on purpose. Every held *Workbench* counts against its offer's capacity, so an offer can fill with waiting parents whose children then cannot be placed; with a capacity of 1, one parent and its child deadlock. It is left open to investigate. The answer is expected to depend on the provider and how it runs its workloads, so releasing an idle *Workbench* is not something to build into Matara alone.

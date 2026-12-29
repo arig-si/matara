@@ -42,6 +42,6 @@ defmodule Matara.Execution.BlockersTest do
 
   test "the Turns an agent failed in a row" do
     assert {:blocker, "gave_up", "The agent failed 4 Turns in a row: :boom"} =
-             Blockers.gave_up(4, :boom)
+             Blockers.gave_up(4, ":boom")
   end
 end

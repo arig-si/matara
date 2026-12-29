@@ -1,61 +1,36 @@
 defmodule Matara.Execution.Session do
-  @moduledoc "The functional representation of a session with the agent of a Work Item."
+  @moduledoc "Decides the next Turn of a session with the agent of a Work Item, from its ACP link."
 
+  alias Matara.Execution.Acp
   alias Matara.Execution.Blockers
   alias Matara.Execution.Prompts
 
   @running_states ~w(in_handoff in_work)
   @retries 3
 
-  defstruct system: nil, turn: :idle, retries: 0
+  def idle?(link), do: link.turn_state in [:idle, :interrupted] and Acp.free?(link)
 
-  def new(view), do: %__MODULE__{system: Prompts.system(view)}
+  def next_turn(_link, _system, %{ended: true}, _view), do: :done
 
-  def idle?(session, facts), do: facts.ready? and session.turn in [:idle, :interrupted]
+  def next_turn(%{turns: 0} = link, system, %{state: state}, view) when state in @running_states,
+    do: {:prompt, first_prompt(link, system, view)}
 
-  def next_turn(_session, _facts, %{ended: true}, _view), do: :done
-
-  def next_turn(session, %{first_prompt?: true} = facts, %{state: state}, view)
-      when state in @running_states, do: {:prompt, first_prompt(session, facts, view)}
-
-  def next_turn(%{turn: :interrupted}, _facts, %{state: state}, _view)
+  def next_turn(%{turn_state: :interrupted}, _system, %{state: state}, _view)
       when state in @running_states, do: {:prompt, Prompts.continue()}
 
-  def next_turn(_session, _facts, %{state: state, unread: unread}, _view)
+  def next_turn(_link, _system, %{state: state, unread: unread}, _view)
       when state in @running_states and is_integer(unread) and unread > 0,
       do: {:prompt, Prompts.wake(unread)}
 
-  def next_turn(_session, _facts, %{state: _state}, _view), do: :wait
+  def next_turn(_link, _system, %{state: _state}, _view), do: :wait
 
-  def prompt_sent(session), do: %{session | turn: :prompting}
+  def after_failure(%{failed_turns: failed, turn_failure: failure}) when failed > @retries,
+    do: {:give_up, Blockers.gave_up(failed, failure)}
 
-  def turn_ended(session, :ok), do: %{session | turn: :idle, retries: 0}
+  def after_failure(%{turn_failure: failure}), do: {:retry, Prompts.continue_after(failure)}
 
-  def turn_ended(%{retries: retries}, {:failed, cause}) when retries >= @retries,
-    do: {:give_up, Blockers.gave_up(@retries + 1, cause)}
+  defp first_prompt(%{system_in_prompt: true}, system, view),
+    do: system <> "\n\n" <> Prompts.first_prompt(view)
 
-  def turn_ended(session, {:failed, cause}),
-    do:
-      {:retry, %{session | turn: :retrying, retries: session.retries + 1},
-       Prompts.continue_after(inspect(cause))}
-
-  def retry_due(session), do: %{session | turn: :idle}
-
-  def rejoined(session, true), do: %{session | turn: :prompting}
-  def rejoined(%{turn: :interrupted} = session, false), do: session
-  def rejoined(session, false), do: %{session | turn: :idle}
-
-  def restarted(%{turn: turn} = session, interrupted?)
-      when interrupted? or turn in [:interrupted, :retrying],
-      do: %{session | turn: :interrupted, retries: 0}
-
-  def restarted(session, false), do: %{session | turn: :idle, retries: 0}
-
-  def unprompted_turn_started(%{turn: :interrupted} = session), do: %{session | turn: :idle}
-  def unprompted_turn_started(session), do: session
-
-  defp first_prompt(session, %{system_in_prompt?: true}, view),
-    do: session.system <> "\n\n" <> Prompts.first_prompt(view)
-
-  defp first_prompt(_session, _facts, view), do: Prompts.first_prompt(view)
+  defp first_prompt(_link, _system, view), do: Prompts.first_prompt(view)
 end
