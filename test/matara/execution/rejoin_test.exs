@@ -5,11 +5,16 @@ defmodule Matara.Execution.RejoinTest do
   import Matara.ExecutionFixtures
   import MataraWeb.ScriptedWorkbenchProvider, only: [workbench: 4]
 
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
   alias Matara.Execution
   alias Matara.Execution.AcpLinks
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.WorkbenchLifecycle
+  alias Matara.Execution.WorkerScope
   alias Matara.Work
+  alias Matara.WorkFixtures
+  alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedAgent
   alias MataraWeb.ScriptedWorkbenchProvider
 
@@ -127,9 +132,9 @@ defmodule Matara.Execution.RejoinTest do
     end)
   end
 
-  test "when the provider's messages are gone, the agent is stopped, resumed and prompted again",
+  test "when the provider's messages are gone, the agent is stopped, resumed and told to continue",
        ctx do
-    run = running_agent(ctx)
+    run = running_agent(ctx, hold: true)
     drop(run.provider)
 
     connect_agent(ctx, run.agent,
@@ -144,12 +149,12 @@ defmodule Matara.Execution.RejoinTest do
     assert_receive {:session_resume, %{"sessionId" => "s1", "cwd" => "/workspace"}}, 2_000
     assert_receive {:config_option, %{"value" => "m"}}, 1_000
     assert_receive {:prompt, [%{"text" => text}]}, 2_000
-    assert text =~ "restarted"
-    assert text =~ "work_item"
+    assert text =~ "Continue where you stopped."
     refute_received {:session_new, _}
   end
 
-  test "an agent that no longer exists is started again without being stopped", ctx do
+  test "an agent that no longer exists is started again without being stopped, and told nothing until its inbox has something",
+       ctx do
     run = running_agent(ctx)
     drop(run.provider)
 
@@ -165,9 +170,29 @@ defmodule Matara.Execution.RejoinTest do
     connect_agent(ctx, run.agent, attach: unknown, script: %{"workbench/list" => lists(run.wb)})
 
     assert_receive {:from_matara, "agent/start", _}, 1_000
-    assert_receive {:prompt, [%{"text" => text}]}, 2_000
-    assert text =~ "restarted"
+    assert_receive {:session_resume, _}, 2_000
+
+    await(fn ->
+      match?({:ok, %{ready?: true}}, WorkbenchLifecycle.status(ctx.options, run.id))
+    end)
+
+    refute_receive {:prompt, _}, 200
     refute_received {:from_matara, "agent/stop", _}
+
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    worker = WorkerScope.scope(run.id)
+    {:ok, _, _} = WorkFixtures.commit_work_item(worker, run.id, %{"understanding" => "Do it."})
+
+    {:ok, _, _} =
+      WorkFixtures.amend_work_item(member, run.id, %{
+        "request" => "Deliver two.",
+        "reply" => "Two now."
+      })
+
+    WorkSubscribers.run(WorkSubscribers.all())
+
+    assert_receive {:prompt, [%{"text" => text}]}, 2_000
+    assert text =~ "1 pending"
   end
 
   test "a third stop of one agent within ten minutes raises a Blocker instead", ctx do
@@ -176,7 +201,7 @@ defmodule Matara.Execution.RejoinTest do
     for _round <- 1..2 do
       provider = lose(ctx, run)
       assert_receive {:from_matara, "agent/stop", _}, 1_000
-      assert_receive {:prompt, _}, 3_000
+      assert_receive {:session_resume, _}, 3_000
 
       await(fn ->
         match?(
@@ -185,7 +210,7 @@ defmodule Matara.Execution.RejoinTest do
         )
       end)
 
-      await(fn -> ScriptedAgent.received(run.agent) >= 4 end)
+      await(fn -> ScriptedAgent.received(run.agent) >= 3 end)
       flush()
       Process.put(:provider, provider)
     end

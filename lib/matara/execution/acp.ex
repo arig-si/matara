@@ -94,11 +94,9 @@ defmodule Matara.Execution.Acp do
       | client: nil,
         ready: false,
         prompting: false,
-        turns: 0,
         sent: 0,
         received: 0,
         stops: stops,
-        system_in_prompt: false,
         generation: link.generation + 1
     }
   end

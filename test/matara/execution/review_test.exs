@@ -74,7 +74,7 @@ defmodule Matara.Execution.ReviewTest do
 
     assert_receive {:from_matara, "agent/stop", _}, 1_000
     assert_receive {:prompt, [%{"text" => text}]}, 3_000
-    assert text =~ "restarted"
+    assert text =~ "Continue where you stopped."
     assert {:ok, %{turn: :prompting}} = WorkbenchLifecycle.status(ctx.options, run.id)
   end
 
@@ -88,8 +88,13 @@ defmodule Matara.Execution.ReviewTest do
     crash(worker(ctx, run.id), run.id)
 
     assert_receive {:from_matara, "agent/stop", _}, 3_000
-    assert_receive {:prompt, [%{"text" => text}]}, 3_000
-    assert text =~ "restarted"
+    assert_receive {:session_resume, _}, 3_000
+
+    await(fn ->
+      match?({:ok, %{ready?: true}}, WorkbenchLifecycle.status(ctx.options, run.id))
+    end)
+
+    refute_receive {:prompt, _}, 200
   end
 
   test "an agent that dies right after it is started does not make a hot loop", ctx do
@@ -156,8 +161,8 @@ defmodule Matara.Execution.ReviewTest do
     ScriptedAgent.set_cost(run.agent, %{"amount" => 0.8, "currency" => "USD"})
     lose(ctx, run)
 
-    assert_receive {:prompt, [%{"text" => text}]}, 3_000
-    assert text =~ "restarted"
+    assert_receive {:session_resume, _}, 3_000
+    await(fn -> WorkbenchLifecycle.prompt(ctx.options, id, "go on") == :ok end)
     await_cost(id, 800_000_000)
     assert spent(id) == 800_000_000
   end
@@ -219,7 +224,7 @@ defmodule Matara.Execution.ReviewTest do
     assert %{generation: 0} = AcpLinks.fetch(run.wb)
 
     lose(ctx, run)
-    assert_receive {:prompt, _}, 3_000
+    assert_receive {:session_resume, _}, 3_000
     assert %{generation: 1} = AcpLinks.fetch(run.wb)
   end
 
