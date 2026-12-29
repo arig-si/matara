@@ -9,8 +9,8 @@ defmodule Matara.Execution.AgentTest do
   alias Matara.EventStore
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.LlmWorker
   alias Matara.Execution.RetransmissionBuffer
+  alias Matara.Execution.WorkbenchLifecycle
   alias Matara.Execution.WorkerScope
   alias Matara.ExecutionEvents
   alias Matara.Work
@@ -104,12 +104,12 @@ defmodule Matara.Execution.AgentTest do
     {:ok, _, _} = WorkFixtures.commit_work_item(worker, id, %{"understanding" => "Do it."})
     {:ok, _, _} = WorkFixtures.return_work_item(worker, id, %{"result" => "Done."})
     WorkSubscribers.run(WorkSubscribers.all())
-    assert {:ok, %{turn: :idle}} = LlmWorker.status(ctx.options, id)
+    assert {:ok, %{turn: :idle}} = WorkbenchLifecycle.status(ctx.options, id)
 
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, _, _} = Work.reject_work_item(member, id, %{"reason" => "Not yet."})
     :ok = EventStore.run_in_sandbox(Projections.Inbox.projection())
-    assert {:ok, _status} = LlmWorker.status(ctx.options, id)
+    assert {:ok, _status} = WorkbenchLifecycle.status(ctx.options, id)
     :ok = EventStore.run_in_sandbox(Projections.WorkItems.projection())
 
     assert_receive {:prompt, [%{"text" => text}]}, 1_000
@@ -126,7 +126,11 @@ defmodule Matara.Execution.AgentTest do
     Execution.ensure_work_item(id, ctx.options)
     make_ready(provider)
 
-    await_wake_delay(LlmWorker.whereis(ctx.options, id), 4 * ctx.options.timings.wake_retry)
+    await_wake_delay(
+      WorkbenchLifecycle.whereis(ctx.options, id),
+      4 * ctx.options.timings.wake_retry
+    )
+
     refute_received {:prompt, _}
 
     Repo.insert!(Ecto.put_meta(inbox, state: :built))

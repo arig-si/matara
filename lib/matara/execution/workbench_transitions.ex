@@ -1,5 +1,5 @@
-defmodule Matara.Execution.WorkerEvents do
-  @moduledoc "What an event that is not the answer to a request means for an LLM Worker in each state."
+defmodule Matara.Execution.WorkbenchTransitions do
+  @moduledoc "What an event that is not the answer to a request means for the lifecycle of a Workbench in each state."
 
   @creating [:creating, :listing, :awaiting_ready]
   @exit_states [:attaching, :attached]
