@@ -61,7 +61,7 @@ defmodule Matara.Execution.Acp do
 
       free?(link) ->
         {:ok, client, message} = ACP2.prompt(link.client, prompt)
-        link = %{link | turns: link.turns + 1, prompting: true}
+        link = %{link | turns: link.turns + 1, last_turn: :running}
 
         {:ok, %Step{link: link} |> send_message(client, message) |> number()}
 
@@ -90,7 +90,7 @@ defmodule Matara.Execution.Acp do
       link
       | client: nil,
         ready: false,
-        prompting: false,
+        last_turn: after_restart(link.last_turn),
         sent: 0,
         received: 0,
         stops: recent_stops(link, now) ++ [now],
@@ -98,21 +98,31 @@ defmodule Matara.Execution.Acp do
     }
   end
 
+  defp after_restart(:running), do: :unfinished
+  defp after_restart(last_turn), do: last_turn
+
   def restart_allowed?(%AcpLink{} = link, now), do: length(recent_stops(link, now)) < @max_stops
 
   defp recent_stops(link, now), do: Enum.filter(link.stops, &(now - &1 < @stop_window))
 
-  defp free?(%{ready: true, prompting: false, client: %Client{state: :idle}}), do: true
+  defp free?(%{ready: true, last_turn: last_turn, client: %Client{state: :idle}}),
+    do: last_turn != :running
+
   defp free?(_link), do: false
 
-  defp state_changed(%{link: %{prompting: true}} = step, _previous, %{state: :idle} = update),
+  defp state_changed(%{link: %{last_turn: :running}} = step, _previous, %{state: :idle} = update),
     do: turn_ended(step, outcome(update))
 
-  defp state_changed(%{link: %{prompting: false}} = step, :idle, _update),
-    do: effect(step, :unprompted_started)
+  defp state_changed(%{link: %{last_turn: :running}} = step, _previous, _update), do: step
 
-  defp state_changed(%{link: %{prompting: false}} = step, _previous, %{state: :idle}),
-    do: effect(step, :unprompted_ended)
+  defp state_changed(step, :idle, _update), do: effect(step, :unprompted_started)
+
+  defp state_changed(step, _previous, %{state: :idle} = update) do
+    case outcome(update) do
+      :ok -> step |> put(last_turn: :finished) |> effect(:unprompted_ended)
+      {:failed, _cause} -> effect(step, :unprompted_ended)
+    end
+  end
 
   defp state_changed(step, _previous, _update), do: step
 
@@ -123,7 +133,10 @@ defmodule Matara.Execution.Acp do
   defp outcome(%{stop_reason: reason}), do: {:failed, {:incomplete, reason}}
 
   defp turn_ended(step, outcome),
-    do: step |> put(prompting: false) |> effect({:turn_ended, outcome})
+    do: step |> put(last_turn: ended_as(outcome)) |> effect({:turn_ended, outcome})
+
+  defp ended_as(:ok), do: :finished
+  defp ended_as({:failed, _cause}), do: :unfinished
 
   defp handle_effect(step, {:initialized, _capabilities}, context),
     do: open_session(step, context)

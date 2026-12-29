@@ -14,11 +14,11 @@ defmodule Matara.Execution.AcpLink do
 
     embeds_one :client, Client, on_replace: :delete
     field :ready, :boolean, default: false
-    field :prompting, :boolean, default: false
     field :session_id, :string
     field :received, :integer, default: 0
     field :sent, :integer, default: 0
     field :turns, :integer, default: 0
+    field :last_turn, Ecto.Enum, values: [:running, :finished, :unfinished]
     field :reported_nano, :integer, default: 0
     field :stops, {:array, :integer}, default: []
     field :system_in_prompt, :boolean, default: false
@@ -28,7 +28,7 @@ defmodule Matara.Execution.AcpLink do
     timestamps(type: :utc_datetime_usec)
   end
 
-  @columns ~w(ready prompting session_id received sent turns reported_nano stops system_in_prompt generation)a
+  @columns ~w(ready session_id received sent turns last_turn reported_nano stops system_in_prompt generation)a
 
   def overwrite(%__MODULE__{} = link) do
     holding_a_client = change(%{link | client: %Client{}})

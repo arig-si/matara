@@ -85,7 +85,7 @@ defmodule Matara.Execution.Prompts do
 
   def continue do
     paragraph([
-      "Your agent was restarted while you were working, and your session was resumed.",
+      "Your last turn stopped before it was finished.",
       "Continue where you stopped."
     ])
   end

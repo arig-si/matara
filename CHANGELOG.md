@@ -17,7 +17,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
-- Retry or continue a Turn after Matara restarts (#539)
+- Continue an unfinished Turn after Matara restarts (#539)
 - Tell an agent restarted in the middle of a Turn to continue (#533)
 - Show a Blocker's detail in the Work Item drawer (#526)
 - Cancel the open Work Parts of a cancelled Work Item (#501)
