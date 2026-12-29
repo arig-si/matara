@@ -16,16 +16,16 @@ An Owner registers an Extension with `PUT /rest/v1/extensions/:identifier`:
 ```
 
 `title` is the name Matara shows for the Extension, at most 200 characters.
-`short_name` is what the names of the Extension's [tools](#tools) start with for agents: 1 to 32 lowercase letters, digits or underscores.
+`handle` is what the names of the Extension's [tools](#tools) and [Media Models](#media-models) start with for agents: 1 to 32 lowercase letters, digits or underscores.
 When it is left out, Matara makes it from the `title`: lowercase, with an underscore for every character that is not a letter from `a` to `z` or a digit, cut at 32 characters. `Grok` gives `grok` and `TypeSafe AI` gives `typesafe_ai`.
-No two Extensions have the same short name: a registration whose short name another Extension has is refused, and the error says so.
+No two Extensions have the same handle: a registration whose handle another Extension has is refused, and the error says so.
 `websocket_url` is the address Matara connects to, `ws://` or `wss://` with a host.
 `enabled` is a boolean and `true` when left out.
 The response carries a key, returned only this once.
 The key is a secret.
 
 Registering the same identifier again replaces the key, the `title`, the `websocket_url` and `enabled`.
-It keeps the `short_name` the Extension has, also when the `title` changes or another `short_name` is given. An Extension that has none gets one then, as on a first registration.
+It keeps the `handle` the Extension has, also when the `title` changes or another `handle` is given. An Extension that has none gets one then, as on a first registration.
 Matara then closes the open connection and connects anew.
 Deleting an Extension closes its connection and deletes its [timers](#timers) and [storage](#storage).
 Registering it again and disabling it keep both.
@@ -185,8 +185,9 @@ While an Extension with `"mediaModels":true` is connected, every agent has three
 | `get_media_model` | [`mediaModel/get`](#mediamodelget) |
 | `generate_media` | [`media/generate`](#mediagenerate) |
 
-Agents name a model by the Extension's identifier and the model's name, such as `com.example.studio/kling-video/v3/pro`.
+Agents name a model by the Extension's `handle`, a slash and the model's name, such as `studio/kling-video/v3/pro`.
 The Extension is sent only the name.
+The Media Models of an Extension without a `handle` are not offered.
 
 #### Web Providers
 
@@ -228,7 +229,7 @@ A call then tells the agent that none is available on this installation, and tha
 An Extension with `"tools":true` brings tools of its own to agents, beside the tools Matara owns.
 Matara asks each such Extension what it has with [`tool/list`](#toollist), and offers every agent each tool with the Extension's `description` and `inputSchema` as they are.
 
-The agent sees a tool under the Extension's `short_name`, two underscores and the tool's `name`: `x_search` of the Extension `grok` is `grok__x_search`.
+The agent sees a tool under the Extension's `handle`, two underscores and the tool's `name`: `x_search` of the Extension `grok` is `grok__x_search`.
 The Extension says and receives only `x_search`.
 
 A tool is offered only while its Extension lists it. An Extension that lists none adds nothing.
@@ -702,7 +703,7 @@ Matara waits up to 10 seconds, and goes on without the Extension's tools when it
 
 | Field | Meaning |
 | --- | --- |
-| `name` | The tool's name as the Extension listed it, without the short name. |
+| `name` | The tool's name as the Extension listed it, without the handle. |
 | `arguments` | The arguments as the agent wrote them. Matara does not check them against the tool's `inputSchema`. |
 | `result` | What the agent gets, as it is. |
 

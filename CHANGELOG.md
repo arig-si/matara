@@ -17,6 +17,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Show a Blocker's detail in the Work Item drawer (#526)
 - Cancel the open Work Parts of a cancelled Work Item (#501)
 - Clear every open Blocker of a Work Item on Retry (#474)
 - Wake Execution when its read models are updated (#468)
@@ -26,6 +27,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Name Extensions and their Media Models by a handle (#520)
 - Speak ACP version 2 to every agent (#513)
 - Accept clearing a Blocker that is already cleared (#509)
 - Use the public scheme and port in development links (#504)
@@ -47,6 +49,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 ### Added
 
 - Let an Extension read and put files through object storage (#531)
+- Show how long a Work Part took and what it spent (#529)
 - Let an Extension bring its own tools to agents (#518)
 - Give agents a decide tool answered by Extensions' decision models (#519)
 - Always offer agents web search and page reading (#517)

@@ -72,60 +72,60 @@ defmodule Matara.ExtensionsTest do
       assert %{title: "Desk"} = Extensions.get_extension!(owner, @identifier)
     end
 
-    test "makes the short name from the title", %{owner: owner} do
-      for {title, short_name} <- [
+    test "makes the handle from the title", %{owner: owner} do
+      for {title, handle} <- [
             {"Grok", "grok"},
             {"TypeSafe AI", "typesafe_ai"},
             {"Café 24/7", "caf__24_7"},
             {String.duplicate("Long ", 10), String.duplicate("long_", 6) <> "lo"}
           ] do
         identifier =
-          "com.example.#{short_name |> String.replace("_", "-") |> String.slice(0, 20)}x"
+          "com.example.#{handle |> String.replace("_", "-") |> String.slice(0, 20)}x"
 
         attrs = %{@attrs | "title" => title}
-        assert {:ok, %{short_name: ^short_name}} = Extensions.register(owner, identifier, attrs)
+        assert {:ok, %{handle: ^handle}} = Extensions.register(owner, identifier, attrs)
       end
     end
 
-    test "takes a short name that is given, when it can start a tool's name", %{owner: owner} do
-      attrs = Map.put(@attrs, "short_name", "desk")
-      assert {:ok, %{short_name: "desk"}} = Extensions.register(owner, @identifier, attrs)
+    test "takes a handle that is given, when it can start a tool's name", %{owner: owner} do
+      attrs = Map.put(@attrs, "handle", "desk")
+      assert {:ok, %{handle: "desk"}} = Extensions.register(owner, @identifier, attrs)
 
-      for short_name <- ["Desk", "help desk", String.duplicate("a", 33)] do
-        attrs = Map.put(@attrs, "short_name", short_name)
+      for handle <- ["Desk", "help desk", String.duplicate("a", 33)] do
+        attrs = Map.put(@attrs, "handle", handle)
         assert {:error, changeset} = Extensions.register(owner, "com.example.other", attrs)
-        assert %{short_name: [_message]} = errors_on(changeset)
+        assert %{handle: [_message]} = errors_on(changeset)
       end
     end
 
-    test "keeps the short name when the Extension is registered again", %{owner: owner} do
+    test "keeps the handle when the Extension is registered again", %{owner: owner} do
       {:ok, _first} = Extensions.register(owner, @identifier, @attrs)
 
-      for attrs <- [%{@attrs | "title" => "Desk"}, Map.put(@attrs, "short_name", "desk")] do
-        assert {:ok, %{short_name: "tickets"}} = Extensions.register(owner, @identifier, attrs)
-        assert %{short_name: "tickets"} = Extensions.get_extension!(owner, @identifier)
+      for attrs <- [%{@attrs | "title" => "Desk"}, Map.put(@attrs, "handle", "desk")] do
+        assert {:ok, %{handle: "tickets"}} = Extensions.register(owner, @identifier, attrs)
+        assert %{handle: "tickets"} = Extensions.get_extension!(owner, @identifier)
       end
     end
 
-    test "gives an Extension that has no short name one when it is registered again",
+    test "gives an Extension that has no handle one when it is registered again",
          %{owner: owner} do
       {:ok, _first} = Extensions.register(owner, @identifier, @attrs)
-      Repo.update_all(Extension, set: [short_name: nil])
+      Repo.update_all(Extension, set: [handle: nil])
 
-      assert {:ok, %{short_name: "desk"}} =
+      assert {:ok, %{handle: "desk"}} =
                Extensions.register(owner, @identifier, %{@attrs | "title" => "Desk"})
 
-      assert %{short_name: "desk"} = Extensions.get_extension!(owner, @identifier)
+      assert %{handle: "desk"} = Extensions.get_extension!(owner, @identifier)
     end
 
-    test "refuses a short name that another Extension has", %{owner: owner} do
+    test "refuses a handle that another Extension has", %{owner: owner} do
       {:ok, _first} = Extensions.register(owner, @identifier, @attrs)
 
-      for attrs <- [@attrs, Map.merge(@attrs, %{"title" => "Desk", "short_name" => "tickets"})] do
+      for attrs <- [@attrs, Map.merge(@attrs, %{"title" => "Desk", "handle" => "tickets"})] do
         assert {:error, changeset} = Extensions.register(owner, "com.example.other", attrs)
 
         assert errors_on(changeset) == %{
-                 short_name: ["is taken by another Extension; register with another short_name"]
+                 handle: ["is taken by another Extension; register with another handle"]
                }
       end
     end

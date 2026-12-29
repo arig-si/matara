@@ -13,17 +13,17 @@ defmodule Matara.Extensions.Extension do
   @identifier_regex Regex.compile!(@identifier_pattern, [:dollar_endonly])
   @invalid_websocket_url "must be a ws:// or wss:// URL with a host"
   @invalid_enabled "must be true or false"
-  @short_name_pattern "^[a-z0-9_]{1,32}$"
-  @short_name_regex Regex.compile!(@short_name_pattern, [:dollar_endonly])
-  @invalid_short_name "must be 1 to 32 lowercase letters, digits or underscores"
-  @short_name_taken "is taken by another Extension; register with another short_name"
+  @handle_pattern "^[a-z0-9_]{1,32}$"
+  @handle_regex Regex.compile!(@handle_pattern, [:dollar_endonly])
+  @invalid_handle "must be 1 to 32 lowercase letters, digits or underscores"
+  @handle_taken "is taken by another Extension; register with another handle"
   @no_websocket_url "cannot be true while websocket_url is empty; register the Extension again with its websocket_url"
 
   @primary_key false
   schema "extensions" do
     field :identifier, :string, primary_key: true
     field :title, :string
-    field :short_name, :string
+    field :handle, :string
     field :websocket_url, :string
     field :enabled, :boolean, default: true
     field :ciphertext, :binary, redact: true
@@ -39,14 +39,14 @@ defmodule Matara.Extensions.Extension do
   open_api_property(key: :title, schema: required_text(200))
 
   open_api_property(
-    key: :short_name,
+    key: :handle,
     schema: %Schema{
       type: :string,
       minLength: 1,
       maxLength: 32,
-      pattern: @short_name_pattern,
+      pattern: @handle_pattern,
       description:
-        "What the names of the Extension's tools start with for agents, such as `grok` in `grok__x_search`. Made from the title when the Extension has none and none is given, and kept from then on."
+        "What the names of the Extension's tools and Media Models start with for agents, such as `grok` in `grok__x_search`. Made from the title when the Extension has none and none is given, and kept from then on."
     }
   )
 
@@ -81,7 +81,7 @@ defmodule Matara.Extensions.Extension do
     }
   )
 
-  @fields [:identifier, :title, :short_name, :websocket_url, :enabled, :registered_at]
+  @fields [:identifier, :title, :handle, :websocket_url, :enabled, :registered_at]
 
   open_api_schema(
     title: "Extension",
@@ -102,7 +102,7 @@ defmodule Matara.Extensions.Extension do
 
   def changeset(extension, attrs) do
     extension
-    |> cast(attrs, [:identifier, :title, :short_name, :websocket_url, :enabled],
+    |> cast(attrs, [:identifier, :title, :handle, :websocket_url, :enabled],
       message: fn
         :websocket_url, _meta -> @invalid_websocket_url
         :enabled, _meta -> @invalid_enabled
@@ -118,22 +118,22 @@ defmodule Matara.Extensions.Extension do
     |> validate_change(:websocket_url, fn :websocket_url, url ->
       if websocket_url?(url), do: [], else: [websocket_url: @invalid_websocket_url]
     end)
-    |> put_short_name()
-    |> validate_format(:short_name, @short_name_regex, message: @invalid_short_name)
-    |> unique_constraint(:short_name, message: @short_name_taken)
+    |> put_handle()
+    |> validate_format(:handle, @handle_regex, message: @invalid_handle)
+    |> unique_constraint(:handle, message: @handle_taken)
   end
 
-  defp put_short_name(changeset) do
-    case {get_field(changeset, :short_name), get_change(changeset, :title)} do
+  defp put_handle(changeset) do
+    case {get_field(changeset, :handle), get_change(changeset, :title)} do
       {nil, title} when is_binary(title) ->
-        put_change(changeset, :short_name, short_name(title))
+        put_change(changeset, :handle, handle(title))
 
       _given_or_invalid ->
         changeset
     end
   end
 
-  def short_name(title) do
+  def handle(title) do
     title
     |> String.downcase()
     |> String.replace(~r/[^a-z0-9]/u, "_")

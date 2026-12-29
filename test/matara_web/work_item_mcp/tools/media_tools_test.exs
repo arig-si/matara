@@ -5,7 +5,9 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
   alias Matara.Accounts
   alias Matara.Execution.Workbenches
   alias Matara.Extensions
+  alias Matara.Extensions.Extension
   alias Matara.Ids
+  alias Matara.Repo
   alias MataraWeb.ScriptedExtension
   alias MataraWeb.WorkItemMcp.InProcess
   alias MataraWeb.WorkItemMcp.Tools.GenerateMedia
@@ -13,7 +15,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
   alias MataraWeb.WorkItemMcp.Tools.ListMediaModels
 
   @identifier "com.example.painter"
-  @model "com.example.painter/paint/v1"
+  @model "painter/paint/v1"
   @input_schema %{"type" => "object", "required" => ["prompt"]}
   @details %{"inputSchema" => @input_schema, "returns" => "One PNG."}
 
@@ -40,7 +42,8 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
   defp connect_extension(identifier \\ @identifier) do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     url = ScriptedExtension.start!()
-    attrs = %{"title" => identifier, "websocket_url" => url}
+    title = identifier |> String.split(".") |> List.last()
+    attrs = %{"title" => title, "websocket_url" => url}
     {:ok, _extension} = Extensions.register(owner, identifier, attrs)
 
     assert_receive {:from_matara, socket, %{"method" => "initialize"} = request}, 2_000
@@ -78,7 +81,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
     assert offered(ctx) == []
   end
 
-  test "list the models of a kind under the Extension's identifier", ctx do
+  test "list the models of a kind under the Extension's handle", ctx do
     connect_extension()
     call = start_call(ctx, ListMediaModels, %{"kind" => "3d", "query" => "stone"})
     model = %{"name" => "paint/v1", "kind" => "3d", "description" => "Statues."}
@@ -125,12 +128,12 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
     assert length(first) == 25
 
     assert Enum.take(first, 5) ==
-             ~w(com.example.few/m1 com.example.many/m1 com.example.few/m2 com.example.many/m2 com.example.many/m3)
+             ~w(few/m1 many/m1 few/m2 many/m2 many/m3)
 
     {second, cursor} = list.(%{"cursor" => cursor}, 1)
-    assert second == Enum.map(24..30, &"com.example.many/m#{&1}")
+    assert second == Enum.map(24..30, &"many/m#{&1}")
 
-    assert {["com.example.many/m31", "com.example.many/m32"], nil} =
+    assert {["many/m31", "many/m32"], nil} =
              list.(%{"cursor" => cursor}, 1)
   end
 
@@ -188,6 +191,18 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
 
     assert {:error, %{"message" => "The prompt was refused by the content filter."}} =
              Task.await(call)
+  end
+
+  test "leave out the models of an Extension without a handle", ctx do
+    connect_extension()
+    Repo.update_all(Extension, set: [handle: nil])
+
+    assert offered(ctx) == []
+
+    assert {:ok, %{"models" => []}} = call_tool(ListMediaModels, ctx.supplier, %{})
+
+    assert {:error, %{"message" => "No media model is named painter/paint/v1"}} =
+             call_tool(GetMediaModel, ctx.supplier, %{"model" => @model})
   end
 
   test "say when no model has that name", ctx do

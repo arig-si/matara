@@ -44,11 +44,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.WorkItem do
     if Blocked.blocked?(item) do
       current = source |> Blocked.stretches(item.id) |> Enum.find(&is_nil(&1.to))
 
-      %{
-        since: current && current.from,
-        kind: Blocked.reason_text(item.blocker_reason),
-        detail: item.blocker_detail
-      }
+      %{since: current && current.from, detail: item.blocker_detail}
     end
   end
 

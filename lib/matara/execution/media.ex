@@ -29,7 +29,13 @@ defmodule Matara.Execution.Media do
     end
   end
 
-  defp positions(nil), do: {:ok, Enum.map(Extensions.media_model_extensions(), &[&1, nil, 0])}
+  defp positions(nil) do
+    positions =
+      for %{identifier: identifier, handle: handle} <- Extensions.media_model_extensions(),
+          do: [identifier, handle, nil, 0]
+
+    {:ok, positions}
+  end
 
   defp positions(cursor) do
     with {:ok, json} <- Base.url_decode64(cursor, padding: false),
@@ -43,18 +49,19 @@ defmodule Matara.Execution.Media do
   defp cursor([]), do: nil
   defp cursor(positions), do: positions |> JSON.encode!() |> Base.url_encode64(padding: false)
 
-  defp page([identifier, cursor, shown], params) do
+  defp page([identifier, handle, cursor, shown], params) do
     params = if cursor, do: Map.put(params, :cursor, cursor), else: params
 
     case Extensions.request(identifier, "mediaModel/list", params, @lookup_timeout_ms) do
       {:ok, %{"models" => models} = result} when is_list(models) ->
         models =
           for %{"name" => name, "kind" => kind, "description" => description} <- models do
-            %{model: "#{identifier}/#{name}", kind: kind, description: description}
+            %{model: "#{handle}/#{name}", kind: kind, description: description}
           end
 
         %{
           identifier: identifier,
+          handle: handle,
           cursor: cursor,
           shown: shown,
           models: Enum.drop(models, shown),
@@ -85,9 +92,14 @@ defmodule Matara.Execution.Media do
 
   defp position(page, taken) do
     cond do
-      taken < length(page.models) -> [page.identifier, page.cursor, page.shown + taken]
-      page.next_cursor -> [page.identifier, page.next_cursor, 0]
-      true -> nil
+      taken < length(page.models) ->
+        [page.identifier, page.handle, page.cursor, page.shown + taken]
+
+      page.next_cursor ->
+        [page.identifier, page.handle, page.next_cursor, 0]
+
+      true ->
+        nil
     end
   end
 
@@ -131,8 +143,9 @@ defmodule Matara.Execution.Media do
   end
 
   defp find(model) do
-    with [identifier, name] <- String.split(model, "/", parts: 2),
-         true <- identifier in Extensions.media_model_extensions() do
+    with [handle, name] <- String.split(model, "/", parts: 2),
+         %{identifier: identifier} <-
+           Enum.find(Extensions.media_model_extensions(), &(&1.handle == handle)) do
       {:ok, identifier, name}
     else
       _unknown -> {:error, {:rule, "No media model is named #{model}"}}

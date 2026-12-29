@@ -8,7 +8,7 @@ defmodule Matara.Execution.RejoinTest do
   alias Matara.Execution
   alias Matara.Execution.AcpLinks
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.LlmWorker
+  alias Matara.Execution.WorkbenchLifecycle
   alias Matara.Work
   alias MataraWeb.ScriptedAgent
   alias MataraWeb.ScriptedWorkbenchProvider
@@ -17,7 +17,7 @@ defmodule Matara.Execution.RejoinTest do
     setup_execution()
   end
 
-  defp worker(ctx, id), do: LlmWorker.whereis(ctx.options, id)
+  defp worker(ctx, id), do: WorkbenchLifecycle.whereis(ctx.options, id)
 
   defp running_agent(ctx, opts \\ []) do
     id = work_item(ctx.provider)
@@ -51,7 +51,7 @@ defmodule Matara.Execution.RejoinTest do
   end
 
   defp prompt_when_idle(ctx, id, text) do
-    await(fn -> LlmWorker.prompt(ctx.options, id, text) == :ok end)
+    await(fn -> WorkbenchLifecycle.prompt(ctx.options, id, text) == :ok end)
   end
 
   test "a provider that connects again gets what it has not received", ctx do
@@ -85,7 +85,9 @@ defmodule Matara.Execution.RejoinTest do
     assert seen > 0
 
     await_rejoined(run.id)
-    assert {:ok, %{state: :attached, ready?: true}} = LlmWorker.status(ctx.options, run.id)
+
+    assert {:ok, %{state: :attached, ready?: true}} =
+             WorkbenchLifecycle.status(ctx.options, run.id)
 
     refute_received {:from_matara, "agent/start", _}
     refute_received {:session_new, _}
@@ -112,11 +114,17 @@ defmodule Matara.Execution.RejoinTest do
 
     await_rejoined(run.id)
     assert_receive {:telemetry, [:turn, :start], _, %{turn: 1}}
-    assert {:ok, %{prompting?: true, ready?: true}} = LlmWorker.status(ctx.options, run.id)
+
+    assert {:ok, %{prompting?: true, ready?: true}} =
+             WorkbenchLifecycle.status(ctx.options, run.id)
+
     refute_received {:session_new, _}
 
     ScriptedAgent.release(run.agent, :ok)
-    await(fn -> match?({:ok, %{prompting?: false}}, LlmWorker.status(ctx.options, run.id)) end)
+
+    await(fn ->
+      match?({:ok, %{prompting?: false}}, WorkbenchLifecycle.status(ctx.options, run.id))
+    end)
   end
 
   test "when the provider's messages are gone, the agent is stopped, resumed and prompted again",
@@ -171,7 +179,10 @@ defmodule Matara.Execution.RejoinTest do
       assert_receive {:prompt, _}, 3_000
 
       await(fn ->
-        match?({:ok, %{ready?: true, prompting?: false}}, LlmWorker.status(ctx.options, run.id))
+        match?(
+          {:ok, %{ready?: true, prompting?: false}},
+          WorkbenchLifecycle.status(ctx.options, run.id)
+        )
       end)
 
       await(fn -> ScriptedAgent.received(run.agent) >= 4 end)

@@ -10,8 +10,8 @@ defmodule Matara.Execution.RecoveryTest do
   alias Matara.Access.Scope
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.LlmWorker
   alias Matara.Execution.Workbenches
+  alias Matara.Execution.WorkbenchLifecycle
   alias Matara.Execution.WorkerScope
   alias Matara.Ids
   alias Matara.WorkbenchProviders
@@ -23,7 +23,7 @@ defmodule Matara.Execution.RecoveryTest do
     setup_execution(timings: Map.get(tags, :timings, []))
   end
 
-  defp worker(ctx, id), do: LlmWorker.whereis(ctx.options, id)
+  defp worker(ctx, id), do: WorkbenchLifecycle.whereis(ctx.options, id)
 
   defp running_agent(ctx, opts \\ []) do
     id = work_item(ctx.provider)
@@ -71,7 +71,7 @@ defmodule Matara.Execution.RecoveryTest do
           send(pid, {:workbench_provider, ctx.provider.id, :connected})
 
           try do
-            LlmWorker.status(ctx.options, id)
+            WorkbenchLifecycle.status(ctx.options, id)
           catch
             :exit, _ -> :ok
           end
@@ -94,7 +94,8 @@ defmodule Matara.Execution.RecoveryTest do
     end
   end
 
-  test "a new Dispatcher adopts the LlmWorkers that exist and starts no second one", ctx do
+  test "a new Dispatcher adopts the WorkbenchLifecycles that exist and starts no second one",
+       ctx do
     run = running_agent(ctx)
     old = worker(ctx, run.id)
     assert Registry.count(ctx.options.registry) == 1
@@ -110,7 +111,7 @@ defmodule Matara.Execution.RecoveryTest do
     refute_received {:from_matara, "workbench/destroy", _}
   end
 
-  test "an LlmWorker that crashes is replaced with a growing delay, not at once", ctx do
+  test "an WorkbenchLifecycle that crashes is replaced with a growing delay, not at once", ctx do
     run = running_agent(ctx)
 
     ScriptedWorkbenchProvider.script(
@@ -165,7 +166,7 @@ defmodule Matara.Execution.RecoveryTest do
     watch([:provider_request, :stop], %{work_item_id: id})
 
     {:ok, pid} =
-      LlmWorker.start(ctx.options, %{
+      WorkbenchLifecycle.start(ctx.options, %{
         timesheet: timesheet(id),
         work_item_id: id,
         workbench_id: wb,
@@ -220,7 +221,7 @@ defmodule Matara.Execution.RecoveryTest do
       capture_log(fn ->
         send(pid, {:session_ended, self(), :done})
         send(pid, {:ready_timeout, stale})
-        assert {:ok, _status} = LlmWorker.status(ctx.options, run.id)
+        assert {:ok, _status} = WorkbenchLifecycle.status(ctx.options, run.id)
       end)
 
     assert log =~ "Unexpected :info event {:session_ended, #{inspect(self())}, :done} in attached"

@@ -18,7 +18,7 @@ defmodule Matara.Execution.ExtensionTools do
     |> Enum.flat_map(fn {:ok, tools} -> tools end)
   end
 
-  defp tools(%{identifier: identifier, short_name: short_name}) do
+  defp tools(%{identifier: identifier, handle: handle}) do
     case Extensions.request(identifier, "tool/list", %{}, @list_timeout_ms) do
       {:ok, %{"tools" => tools}} when is_list(tools) ->
         for %{"name" => name, "description" => description, "inputSchema" => %{} = schema} <-
@@ -27,7 +27,7 @@ defmodule Matara.Execution.ExtensionTools do
           %{
             identifier: identifier,
             name: name,
-            offered_as: "#{short_name}__#{name}",
+            offered_as: "#{handle}__#{name}",
             description: description,
             input_schema: schema
           }

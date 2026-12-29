@@ -393,7 +393,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       title: "Check it",
       state: "in_work",
       station: "tester",
-      blocker: %{since: nil, reason: "gave up", detail: nil},
+      blocker: %{since: nil, detail: "The agent exited with code 3."},
       took: "1 h",
       worked: "2 min",
       turns: 3,
@@ -460,7 +460,10 @@ defmodule MataraWeb.Volt.ServerRenderTest do
 
     assert html =~ ~s(href="/orders/o1?item=child")
     assert html =~ "<strong>all</strong>"
-    assert html =~ "The agent gave up."
+    assert html =~ "The agent exited with code 3."
+
+    blockerless = %{props | item: %{drawer | blocker: %{since: nil, detail: nil}}}
+    assert SSR.render("OrderSummary", blockerless, %{})["html"] =~ "A Blocker was raised."
     assert html =~ "3 Turns"
     assert html =~ "Waited for a Workbench"
     assert html =~ "All done."
