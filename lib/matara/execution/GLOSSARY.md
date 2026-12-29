@@ -20,7 +20,7 @@ A *Worker* that does its work through an agent.
 What happens to a new *Workbench* between its *Workbench Provider* reporting it ready and its agent starting.
 
 **Turn**:
-One prompt to the agent and everything it does until it stops. An agent's *Turns* are counted from 1, and a restarted agent counts from 1 again.
+One prompt to the agent and everything it does until it stops. An agent's *Turns* are counted from 1, and a restarted agent continues the count.
 
 **Workbench**:
 The compute environment where an agent works with files and runs commands, supplied by a *Workbench Provider*.

@@ -11,12 +11,15 @@ defmodule Matara.Execution.Session do
 
   def new(view), do: %__MODULE__{system: Prompts.system(view)}
 
-  def idle?(session, facts), do: facts.ready? and session.turn == :idle
+  def idle?(session, facts), do: facts.ready? and session.turn in [:idle, :interrupted]
 
   def next_turn(_session, _facts, %{ended: true}, _view), do: :done
 
   def next_turn(session, %{first_prompt?: true} = facts, %{state: state}, view)
       when state in @running_states, do: {:prompt, first_prompt(session, facts, view)}
+
+  def next_turn(%{turn: :interrupted}, _facts, %{state: state}, _view)
+      when state in @running_states, do: {:prompt, Prompts.continue()}
 
   def next_turn(_session, _facts, %{state: state, unread: unread}, _view)
       when state in @running_states and is_integer(unread) and unread > 0,
@@ -37,18 +40,23 @@ defmodule Matara.Execution.Session do
   def retry_due(session), do: %{session | turn: :idle}
 
   def rejoined(session, true), do: %{session | turn: :prompting}
+  def rejoined(%{turn: :interrupted} = session, false), do: session
   def rejoined(session, false), do: %{session | turn: :idle}
 
-  def restarted(session), do: %{session | turn: :idle, retries: 0}
+  def restarted(%{turn: turn} = session, interrupted?)
+      when interrupted? or turn in [:interrupted, :retrying],
+      do: %{session | turn: :interrupted, retries: 0}
+
+  def restarted(session, false), do: %{session | turn: :idle, retries: 0}
+
+  def unprompted_turn_started(%{turn: :interrupted} = session), do: %{session | turn: :idle}
+  def unprompted_turn_started(session), do: session
 
   defp prompt({:unread, count}), do: Prompts.wake(count)
   defp prompt({:failed, cause}), do: Prompts.continue_after(inspect(cause))
 
-  defp first_prompt(session, %{system_in_prompt?: true} = facts, view),
-    do: session.system <> "\n\n" <> first_prompt(facts, view)
+  defp first_prompt(session, %{system_in_prompt?: true}, view),
+    do: session.system <> "\n\n" <> Prompts.first_prompt(view)
 
-  defp first_prompt(_session, facts, view), do: first_prompt(facts, view)
-
-  defp first_prompt(%{restarted?: false}, view), do: Prompts.first_prompt(view)
-  defp first_prompt(%{restarted?: true}, _view), do: Prompts.restarted()
+  defp first_prompt(_session, _facts, view), do: Prompts.first_prompt(view)
 end

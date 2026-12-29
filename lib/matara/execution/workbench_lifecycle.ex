@@ -716,9 +716,9 @@ defmodule Matara.Execution.WorkbenchLifecycle do
        | link: link,
          mode: :fresh,
          attempts: 0,
-         session: Session.restarted(data.session),
+         session: Session.restarted(data.session, data.link.prompting),
          dirty?: false
-     }}
+     }, [{{:timeout, :retry_turn}, :cancel}]}
   end
 
   defp drop_client_messages(workbench_id) do
@@ -934,7 +934,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
 
   defp perform(:start_unprompted_turn, data, actions) do
     Timekeeping.turn_started(data.timesheet)
-    {:cont, data, actions}
+    {:cont, %{data | session: Session.unprompted_turn_started(data.session)}, actions}
   end
 
   defp perform(:end_unprompted_turn, data, actions) do
@@ -999,7 +999,6 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     do: %{
       ready?: link.ready,
       first_prompt?: link.turns == 0,
-      restarted?: link.generation > 0,
       system_in_prompt?: link.system_in_prompt
     }
 

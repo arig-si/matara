@@ -427,14 +427,16 @@ defmodule Matara.Execution.AcpTest do
   end
 
   describe "a restart" do
-    test "starts the numbering again, keeps the session and bumps the generation" do
-      restarted = Acp.restarted(configured_link(), [1, 2])
+    test "starts the numbering again, keeps what belongs to the session and bumps the generation" do
+      link = %{configured_link() | turns: 2, system_in_prompt: true}
+      restarted = Acp.restarted(link, [1, 2])
 
       assert %{
                client: nil,
                ready: false,
                prompting: false,
-               turns: 0,
+               turns: 2,
+               system_in_prompt: true,
                sent: 0,
                received: 0,
                stops: [1, 2],

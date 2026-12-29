@@ -6,13 +6,17 @@ Problems in Execution that were left open on purpose. Read this before you revie
 
 Matara records a tool call when the agent asks for it and drops the record when it answers. If Matara performed a call and went down before recording its answer, the call is replayed, or a resumed agent decides to call it again. Work refuses most repeats by its own rules, but the tools that create or change something without a rule against a repeat can do it twice: `create_work_item` creates a second child, `ask` sends a second *Ask*, and `add_budget` moves the budget again. A replayed `inbox` returns nothing, because the first call marked its entries read, so the agent never sees them. The user left this open on 2026-12-21; closing it needs a record of what each call did, or tools that are safe to repeat.
 
-## A Turn in flight is lost when Matara cannot rejoin the agent
-
-When Matara cannot rejoin a running agent, it stops the agent and resumes its session. The *Turn* in flight is lost.
-
 ## Stopping an agent mid-Turn and resuming is tried only with Claude Code
 
 An acceptance run stopped Claude Code during a command and resumed its session: the session was kept, the interrupted command ran a second time, and `return_result` ran once. Stopping an agent mid-*Turn* and resuming has not been tried with another *Harness*.
+
+## A first prompt the agent never took in is not sent again
+
+If the agent is lost right after Matara sent the first prompt and before it took the prompt in, Matara still counts the prompt as sent. After the resume the model is told to continue without having seen the request. It can still read its *Work Item* with the `work_item` tool. The user left this open on 2026-12-29; closing it needs Matara to know that a prompt was taken in.
+
+## A Matara restart can lose the prompt to continue
+
+That the restart of an agent interrupted its *Turn* is kept in memory only. If Matara restarts between the restart of the agent and the prompt to continue, the prompt is not sent, and the *Work Item* waits until its inbox has something. The user left this open on 2026-12-29; closing it needs that fact to be stored.
 
 ## An idle Work Item holds its Workbench
 
