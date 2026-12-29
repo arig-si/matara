@@ -150,17 +150,18 @@ defmodule ACP2.Incoming do
     do: {client, [], [{:prompt_rejected, id, error}]}
 
   defp failed(client, %{method: method}, error) when method in [:new_session, :resume_session] do
-    client = %{client | phase: :initialized, session_id: nil, state: :idle}
+    client = %{client | phase: :initialized, session_id: nil, state: :idle, background: nil}
     {client, [], [{:request_failed, method, error}]}
   end
 
   defp failed(client, %{method: method}, error),
     do: {client, [], [{:request_failed, method, error}]}
 
-  defp updated(%{state: state} = client, %StateUpdate{state: state}), do: {client, [], []}
+  defp updated(%{state: state} = client, %StateUpdate{state: state, background: background}),
+    do: {%{client | background: background}, [], []}
 
-  defp updated(client, %StateUpdate{state: state} = update),
-    do: {%{client | state: state}, [], [{:state_changed, update}]}
+  defp updated(client, %StateUpdate{state: state, background: background} = update),
+    do: {%{client | state: state, background: background}, [], [{:state_changed, update}]}
 
   defp updated(client, %UsageUpdate{cost: nil}), do: {client, [], []}
   defp updated(client, %UsageUpdate{cost: cost}), do: {client, [], [{:cost_reported, cost}]}

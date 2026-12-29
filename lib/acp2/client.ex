@@ -27,6 +27,7 @@ defmodule ACP2.Client do
       values: [:running, :idle, :requires_action, :unknown],
       default: :idle
 
+    field :background, ACP2.Background
     field :mcp_server_ids, {:array, :string}, default: []
 
     embeds_one :capabilities, ACP2.Capabilities

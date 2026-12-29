@@ -14,12 +14,13 @@ defmodule ACP2.StateUpdate do
     field :stop_reason, OpenEnum,
       values: [:end_turn, :max_tokens, :max_turn_requests, :refusal, :cancelled, :error]
 
+    field :background, ACP2.Background
     embeds_one :error, Error
   end
 
   def changeset(update, attrs) do
     update
-    |> cast(attrs, [:state, :stop_reason])
+    |> cast(attrs, [:state, :stop_reason, :background])
     |> validate_required([:state])
     |> cast_embed(:error)
   end
