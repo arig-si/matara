@@ -96,7 +96,6 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     do: GenServer.whereis(via(options, work_item_id))
 
   def status(options, work_item_id), do: call(options, work_item_id, :status)
-  def prompt(options, work_item_id, prompt), do: call(options, work_item_id, {:prompt, prompt})
 
   defp call(options, work_item_id, message) do
     :gen_statem.call(via(options, work_item_id), message, 60_000)
@@ -148,21 +147,6 @@ defmodule Matara.Execution.WorkbenchLifecycle do
 
   def handle_event({:call, from}, :status, state, data),
     do: {:keep_state_and_data, [{:reply, from, {:ok, status_of(state, data)}}]}
-
-  def handle_event({:call, from}, {:prompt, prompt}, :attached, data) do
-    case Acp.prompt(data.link, prompt) do
-      {:ok, step} ->
-        {data, actions} = apply_step(data, step)
-
-        {:keep_state, start_turn(data, step.link.turns), [{:reply, from, :ok} | actions]}
-
-      {:error, reason} ->
-        {:keep_state_and_data, [{:reply, from, {:error, reason}}]}
-    end
-  end
-
-  def handle_event({:call, from}, {:prompt, _prompt}, _state, _data),
-    do: {:keep_state_and_data, [{:reply, from, {:error, :not_running}}]}
 
   def handle_event(:internal, {:reply, kind, reply}, state, data),
     do: reply(state, kind, reply, data)
@@ -968,7 +952,6 @@ defmodule Matara.Execution.WorkbenchLifecycle do
 
   defp carry_out(data, :done), do: close(data, :done)
   defp carry_out(data, :wait), do: {:keep_state, data, [poll_action(data)]}
-
   defp carry_out(data, {:prompt, prompt}), do: send_prompt(data, prompt)
 
   defp read_ok(data), do: %{data | delay: data.options.timings.wake_retry}
