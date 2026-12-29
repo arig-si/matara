@@ -165,16 +165,10 @@ defmodule Matara.Execution.RecoveryTest do
 
     watch([:provider_request, :stop], %{work_item_id: id})
 
+    {:ok, workbench} = Workbenches.fetch_for_work_item(id)
+
     {:ok, pid} =
-      WorkbenchLifecycle.start(ctx.options, %{
-        timesheet: timesheet(id),
-        work_item_id: id,
-        workbench_id: wb,
-        provider_id: idle.id,
-        offer: "general",
-        inserted_at: DateTime.utc_now(),
-        resume: false
-      })
+      WorkbenchLifecycle.start(ctx.options, %{workbench: workbench, resume: false})
 
     for _retry <- 1..3,
         do:

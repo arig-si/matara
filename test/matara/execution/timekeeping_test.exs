@@ -170,6 +170,25 @@ defmodule Matara.Execution.TimekeepingTest do
     assert [%{ended_at: %DateTime{}}] = lines(run.id, :turn)
   end
 
+  test "a Turn left open ends when its Workbench is closed before it is prepared again", ctx do
+    run = in_turn(ctx)
+    shutdown_dispatcher(ctx.options)
+    shutdown_workers(ctx.options)
+
+    ScriptedWorkbenchProvider.script(
+      run.provider,
+      "workbench/list",
+      {:ok, %{"workbenches" => [workbench(run.wb, "general", "failed", "r")]}}
+    )
+
+    Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
+    Dispatcher.resync(ctx.options)
+    id = run.id
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 5_000
+
+    assert [%{ended_at: %DateTime{}}] = lines(id, :turn)
+  end
+
   test "a line that cannot be written is logged" do
     assert capture_log(fn ->
              Timekeeping.turn_started(%Timesheet{id: Ecto.UUID.generate(), work_item_id: "no-id"})

@@ -19,6 +19,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   alias Matara.Execution.Timekeeping
   alias Matara.Execution.ToolHandler
   alias Matara.Execution.TreeConfig
+  alias Matara.Execution.Workbench, as: Record
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkbenchTransitions
   alias Matara.Execution.WorkerScope
@@ -38,7 +39,6 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     @moduledoc false
     @enforce_keys [
       :options,
-      :timesheet,
       :work_item_id,
       :workbench_id,
       :provider_id,
@@ -86,8 +86,14 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     DynamicSupervisor.start_child(options.workers, child_spec(args))
   end
 
-  def start_link(args),
-    do: :gen_statem.start_link(via(args.options, args.work_item_id), __MODULE__, args, [])
+  def start_link(%{options: options, workbench: workbench} = args),
+    do:
+      :gen_statem.start_link(
+        via(options, to_string(workbench.work_item_id)),
+        __MODULE__,
+        args,
+        []
+      )
 
   def via(%TreeConfig{registry: registry}, work_item_id),
     do: {:via, Registry, {registry, work_item_id}}
@@ -107,35 +113,36 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   def callback_mode, do: [:handle_event_function, :state_enter]
 
   @impl true
-  def init(args) do
-    Process.put(:"$callers", args.options.callers)
-    WorkbenchProviders.subscribe_to_workbench_provider(args.provider_id)
-    WorkbenchProviders.subscribe_to_workbench_provider_deletion(args.provider_id)
-    WorkbenchProviders.subscribe_to_agent(args.provider_id, args.workbench_id)
-    Extensions.subscribe_to_faults(args.options.extensions)
+  def init(%{options: options, workbench: %Record{} = workbench, resume: resume?}) do
+    Process.put(:"$callers", options.callers)
+    workbench_id = to_string(workbench.id)
+    work_item_id = to_string(workbench.work_item_id)
+    WorkbenchProviders.subscribe_to_workbench_provider(workbench.provider_id)
+    WorkbenchProviders.subscribe_to_workbench_provider_deletion(workbench.provider_id)
+    WorkbenchProviders.subscribe_to_agent(workbench.provider_id, workbench_id)
+    Extensions.subscribe_to_faults(options.extensions)
 
     data = %Data{
-      options: args.options,
-      timesheet: args.timesheet,
-      work_item_id: args.work_item_id,
-      workbench_id: args.workbench_id,
-      provider_id: args.provider_id,
-      offer: args.offer,
-      deadline: System.monotonic_time(:millisecond) + remaining(args),
-      delay: args.options.timings.wake_retry
+      options: options,
+      work_item_id: work_item_id,
+      workbench_id: workbench_id,
+      provider_id: workbench.provider_id,
+      offer: workbench.offer,
+      deadline: System.monotonic_time(:millisecond) + remaining(workbench, options),
+      delay: options.timings.wake_retry
     }
 
     WorkItemEvents.publish(
-      args.work_item_id,
-      {:worker_started, %{workbench_id: args.workbench_id, recovered?: args.resume}}
+      work_item_id,
+      {:worker_started, %{workbench_id: workbench_id, recovered?: resume?}}
     )
 
-    {:ok, if(args.resume, do: :listing, else: :assigning), data}
+    {:ok, if(resume?, do: :listing, else: :assigning), data}
   end
 
   @impl true
   def handle_event(:enter, old, :closing, data) when old != :closing do
-    Timekeeping.turn_ended(data.timesheet)
+    end_open_turn(data.timesheet)
     {:keep_state, close_cleared(data), [{:state_timeout, 0, :go}]}
   end
 
@@ -720,10 +727,19 @@ defmodule Matara.Execution.WorkbenchLifecycle do
 
   defp ensure_station(data) do
     with {:ok, item} <- Work.fetch_work_item(data.work_item_id),
-         {:ok, station} <- Revisions.fetch_station(Scope.system(), item.station_id) do
+         {:ok, station} <- Revisions.fetch_station(Scope.system(), item.station_id),
+         {:ok, timesheet} <- Timekeeping.fetch_or_create_timesheet(item) do
       {inference, settings} = station |> Station.harness_settings() |> Map.pop("inference")
       harness = Station.harness_name(station)
-      {:ok, %{data | harness: harness, settings: settings, inference: inference}}
+
+      {:ok,
+       %{
+         data
+         | timesheet: timesheet,
+           harness: harness,
+           settings: settings,
+           inference: inference
+       }}
     end
   end
 
@@ -1049,6 +1065,9 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp close(data, action, actions \\ []),
     do: {:next_state, :closing, forget(%{data | action: action}), actions}
 
+  defp end_open_turn(nil), do: :ok
+  defp end_open_turn(timesheet), do: Timekeeping.turn_ended(timesheet)
+
   defp close_cleared(data), do: %{data | attempts: 0, delay: data.options.timings.wake_retry}
 
   defp closing_step(%Data{destroyed?: false} = data),
@@ -1111,6 +1130,6 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     }
   end
 
-  defp remaining(%{inserted_at: at, options: options}),
+  defp remaining(%Record{inserted_at: at}, options),
     do: max(options.timings.ready_after - DateTime.diff(DateTime.utc_now(), at, :millisecond), 0)
 end
