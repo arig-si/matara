@@ -46,15 +46,23 @@ defmodule Matara.Execution.WorkbenchCleanup do
       try do
         WorkItemNeeds.fetch(work_item_id) == :unwanted and
           destroy(provider_id, to_string(row.id)) == :ok and
-          match?(
-            {:ok, _workbench},
-            Workbenches.record_destroyed(row.id, options.extensions, :workbench_cleanup)
-          )
+          delete_record(options, row)
       after
         Dispatcher.release(options, work_item_id)
       end
     else
       false
+    end
+  end
+
+  defp delete_record(options, row) do
+    case Workbenches.delete(row.id, options.extensions) do
+      {:ok, workbench} ->
+        Telemetry.workbench_destroyed(workbench, :workbench_cleanup)
+        true
+
+      :none ->
+        false
     end
   end
 
