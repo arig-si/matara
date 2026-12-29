@@ -574,7 +574,9 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp apply_decision(:stopped, data), do: reset(data)
 
   defp apply_decision(:destroyed, data) do
-    Workbenches.record_destroyed(data.workbench_id, data.options.extensions, :worker)
+    with {:ok, workbench} <- delete_workbench(data),
+         do: Telemetry.workbench_destroyed(workbench, :worker)
+
     closing_step(%{data | destroyed?: true})
   end
 

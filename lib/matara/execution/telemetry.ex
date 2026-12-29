@@ -13,6 +13,19 @@ defmodule Matara.Execution.Telemetry do
     end)
   end
 
+  def workbench_destroyed(workbench, by) do
+    emit(
+      %{
+        work_item_id: workbench.work_item_id,
+        workbench_id: workbench.id,
+        provider_id: workbench.provider_id
+      },
+      [:workbench, :destroyed],
+      %{lifetime: since_recorded(workbench.inserted_at)},
+      %{by: by}
+    )
+  end
+
   def since(started), do: System.monotonic_time() - started
 
   def since_recorded(%DateTime{} = recorded_at) do
