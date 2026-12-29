@@ -46,6 +46,10 @@ Execution keeps where a session stands now, and every text it wrote. When a *Har
 
 LLM Workers reads a session when Execution tells that it changed, and every session when it starts. When the process that saved a change dies before it told, LLM Workers reads that change only with the next one or after a restart. Closing it takes a read on a timer.
 
+## What an LLM Worker wrote is kept twice and never removed
+
+Execution keeps every text of a session so that LLM Workers can read it later, and LLM Workers keeps the same text as an *In-Turn Message* or a *Closing Message*. Nothing removes either, also not when the *Work Item* has ended. Closing it takes a decision on how long Execution keeps the texts LLM Workers has read.
+
 ## The token of a gone Worker still works
 
 Every *Worker* of a *Work Item* acts as the same principal, `worker:<work item id>`, so Work cannot tell a call of a *Worker* that is gone from a call of the next one. Execution keeps them apart by stopping the *Harness* before it assigns again. Closing it takes a principal for each assignment.

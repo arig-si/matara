@@ -27,6 +27,7 @@ defmodule Matara.Execution.DispatcherTest do
   end
 
   test "a Work Item that is not projected yet is placed once it is", ctx do
+    stop_supervised!(Matara.Listeners)
     id = work_item(ctx.provider, %{}, %{"model" => "m"}, project: false)
     {_agent, _provider} = start_agent(ctx, [])
     start_supervised!({WorkItemWakeups, ctx.options})
