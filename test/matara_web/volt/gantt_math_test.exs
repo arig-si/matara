@@ -143,6 +143,15 @@ defmodule MataraWeb.Volt.GanttMathTest do
              } = cancelled
     end
 
+    test "gives a Work Part the detail it is sent, if any", ctx do
+      parts = [planned("a", detail: "$0.25"), planned("b", detail: nil)]
+
+      assert [%{"parts" => [%{"detail" => "$0.25"}, without]}] =
+               chart(ctx, [item("root", parts: parts)], 5)["workers"]
+
+      refute Map.has_key?(without, "detail")
+    end
+
     test "folds a stretch of 10 minutes without a Turn and no shorter one", ctx do
       items = [item("a", turns: [{0, 5}]), item("b", turns: [{2, 3}, {15, 20}])]
 
@@ -323,6 +332,29 @@ defmodule MataraWeb.Volt.GanttMathTest do
                "x" => 3,
                "line" => %{"width" => 94}
              } = cancelled
+    end
+
+    test "say their detail only while open, after what they already say", ctx do
+      parts = [
+        part("done",
+          done: {0, 5},
+          detail: "5 min · $1.00",
+          workers: [worker("w1", [bar("1", 0, 5)])]
+        ),
+        part("cancelled",
+          cancelled: {0, 5},
+          detail: "5 min · $2.00",
+          workers: [worker("w2", [bar("2", 0, 5)])]
+        )
+      ]
+
+      workers = [worker("root", [], parts: parts)]
+      notes = fn layout -> for %{"kind" => "part", "note" => note} <- layout["rows"], do: note end
+
+      assert notes.(layout(ctx, workers)) == ["", "cancelled"]
+
+      assert notes.(layout(ctx, workers, toggled: %{done: true, cancelled: true})) ==
+               ["5 min · $1.00", "cancelled · 5 min · $2.00"]
     end
 
     test "wait at now while planned, and say for what", ctx do

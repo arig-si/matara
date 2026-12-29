@@ -9,6 +9,7 @@ export interface TimelinePart {
   dependsOn: string[]
   startedAt: number | null
   endedAt: number | null
+  detail?: string | null
 }
 
 export interface TimelineItem {
@@ -102,6 +103,7 @@ export function timelineChart({ now, items }: OrderTimelineProps, orderHref: str
       const shared = {
         id: part.id,
         title: part.title,
+        detail: part.detail ?? undefined,
         after: parts.filter((other) => part.dependsOn.includes(other.key)).map((other) => other.id),
         workers: workersOf(
           items.filter((item) => item.partId === part.id),

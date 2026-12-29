@@ -135,6 +135,43 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       assert is_integer(at)
     end
 
+    test "says what a Work Part spent, and once it ended how long it took", ctx do
+      root_id = ctx.order.root_item_id
+      commit(ctx.worker, root_id)
+
+      plan(ctx, [
+        %{"key" => "core", "title" => "Prove the core"},
+        %{"key" => "docs", "title" => "Write it up"}
+      ])
+
+      for nano <- [20_000_000, 30_000_000] do
+        {:ok, child} =
+          CrossContext.create_child_work_item(ctx.worker, root_id, %{
+            "supplier" => "tester",
+            "title" => "Check it",
+            "request" => "Check the page.",
+            "budget_nano" => 100_000_000,
+            "work_part" => "core"
+          })
+
+        settle(ctx)
+        child_id = to_string(child.id)
+        scope = worker(ctx, child_id)
+        commit(scope, child_id)
+        spend(scope, child_id, nano)
+      end
+
+      view = open(ctx)
+
+      assert [%{"parts" => [%{"detail" => "$0.05"}, %{"detail" => nil}]}, _, _] =
+               timeline(view)["items"]
+
+      plan(ctx, [%{"key" => "core", "state" => "done"}])
+
+      assert [%{"parts" => [%{"detail" => "under a minute · $0.05"}, _]}, _, _] =
+               timeline(view)["items"]
+    end
+
     test "follows the Timesheets live", ctx do
       settle(ctx)
       timesheet = timesheet(ctx)
