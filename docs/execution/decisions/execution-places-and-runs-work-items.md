@@ -8,6 +8,7 @@
 - Execution assigns `worker:<work item id>` as the *Worker* of the *Work Item* once the *Harness* answered `initialize`, and leaves the *Harness*'s id with the assignment. Whoever reaches the *Harness* does it by that id.
 - A *Harness* that exits is started again in the same *Workbench* and its session is resumed. When the session cannot be resumed it is lost, and Execution starts another *Harness* there and assigns a *Worker* again once Work says that the *Work Item* waits. The third stop within ten minutes raises a *Blocker* instead.
 - Losing the *Workbench* loses the session too.
-- A prompt names the last event its sender heard from the session, and is refused when something happened since.
+- Execution keeps where the session of a *Harness* stands and every text it wrote, numbered. It tells that something happened, and LLM Workers reads what is new.
+- A prompt names the version of the *Harness* its sender read last, and is refused when something happened since.
 - Not carried over from the old run path yet: *Transcripts*, *Heartbeats*, *Approval Requests*, setup scripts, Skills and Extensions.
 - Matara keeps what it sent a *Harness* until an `agent/attach` says the provider received it, because the protocol tells it what the provider received only then.

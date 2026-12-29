@@ -22,7 +22,6 @@ defmodule Matara.Application do
       Matara.WorkbenchProviders.Presence,
       {Oban, oban_opts()},
       Matara.Work.Supervisor,
-      Matara.Execution.Partition,
       Matara.LlmWorkers.Supervisor
     ]
 

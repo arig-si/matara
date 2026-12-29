@@ -1,5 +1,5 @@
 defmodule Matara.Execution do
-  @moduledoc "Places Work Items on Workbenches and runs a Harness in each. It publishes what happens in the session of each Harness."
+  @moduledoc "Places Work Items on Workbenches and runs a Harness in each. It keeps what happens in the session of each Harness, and tells when something did."
   @behaviour Bodyguard.Policy
 
   alias Matara.Access.AccessToken
@@ -7,6 +7,7 @@ defmodule Matara.Execution do
   alias Matara.Access.Scope
   alias Matara.Execution.Decisions
   alias Matara.Execution.Dispatcher
+  alias Matara.Execution.Events
   alias Matara.Execution.ExtensionTools
   alias Matara.Execution.Harnesses
   alias Matara.Execution.Media
@@ -22,8 +23,14 @@ defmodule Matara.Execution do
         principal: %Principal{kind: "worker", id: work_item_id}
       }), do: {:ok, %{Scope.worker(work_item_id) | token_id: token_id}}
 
-  defdelegate partition_name, to: Matara.Execution.Partition, as: :name
-  defdelegate decode_event(recorded_event), to: Matara.Execution.Codec, as: :decode
+  def subscribe_harnesses(scope) do
+    with :ok <- Bodyguard.permit(__MODULE__, :read_harnesses, scope), do: Events.subscribe()
+  end
+
+  def fetch_harness(scope, harness_id, heard) do
+    with :ok <- Bodyguard.permit(__MODULE__, :read_harnesses, scope),
+         do: Harnesses.fetch(harness_id, heard)
+  end
 
   def start_session(scope, harness_id, instructions) do
     with :ok <- Bodyguard.permit(__MODULE__, :start_session, scope),

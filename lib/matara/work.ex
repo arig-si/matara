@@ -5,6 +5,7 @@ defmodule Matara.Work do
 
   import Ecto.Query, only: [where: 2]
 
+  alias Matara.Access.Scope
   alias Matara.Ids
   alias Matara.Page
   alias Matara.Repo
@@ -66,6 +67,8 @@ defmodule Matara.Work do
   defdelegate cancel_work_item(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate create_child_work_item(scope, parent_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate report_spend(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
+
+  def list_worker_references(%Scope{}), do: Repo.all(Queries.WorkItemStates.worker_references())
 
   defdelegate assign_worker(scope, work_item_id, worker, worker_reference),
     to: UseCases.WorkItems

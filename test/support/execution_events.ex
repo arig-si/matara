@@ -3,7 +3,7 @@ defmodule Matara.ExecutionEvents do
 
   import ExUnit.Assertions
 
-  alias Matara.Execution.Events.SessionIdle
+  alias Matara.Execution.Harness
 
   def await_blocker(id, timeout \\ 5_000) do
     receive do
@@ -15,7 +15,9 @@ defmodule Matara.ExecutionEvents do
 
   def await_idle(id, timeout \\ 5_000) do
     receive do
-      {:execution_work_item, ^id, %SessionIdle{outcome: outcome}} -> outcome
+      {:execution_work_item, ^id, {:harness_changed, %Harness{state: :idle, outcome: outcome}}}
+      when outcome != nil ->
+        outcome
     after
       timeout -> flunk("the session of #{id} did not become idle")
     end

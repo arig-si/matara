@@ -3,7 +3,7 @@ defmodule Matara.ExecutionFixtures do
 
   import Ecto.Query, only: [from: 2]
   import ExUnit.Assertions
-  import ExUnit.Callbacks, only: [start_supervised!: 1]
+  import ExUnit.Callbacks, only: [start_supervised!: 1, stop_supervised!: 1]
   import Matara.WorkbenchProvidersFixtures
   import Matara.WorkFixtures, only: [floor_fixture: 0, floor_fixture: 1, submit_work_order: 2]
   import MataraWeb.ScriptedWorkbenchProvider, only: [offer: 3, workbench: 4]
@@ -17,6 +17,7 @@ defmodule Matara.ExecutionFixtures do
   alias Matara.Execution.ExtensionRequests
   alias Matara.Execution.Harness
   alias Matara.Execution.TreeConfig
+  alias Matara.LlmWorkers.SessionListener
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work
@@ -102,6 +103,7 @@ defmodule Matara.ExecutionFixtures do
 
     start_supervised!({Matara.Execution.Supervisor, options})
     start_supervised!({Matara.Listeners, [self()]})
+    session_listener = start_session_listener()
 
     port = ScriptedWorkbenchProvider.start_server!()
 
@@ -112,7 +114,21 @@ defmodule Matara.ExecutionFixtures do
       WorkbenchProviders.create_workbench_provider_token(@owner, provider, %{"name" => "t"})
 
     WorkbenchProviders.subscribe_to_workbench_provider(provider.id)
-    %{options: options, port: port, provider: provider, token: token}
+
+    %{
+      options: options,
+      port: port,
+      provider: provider,
+      token: token,
+      session_listener: session_listener
+    }
+  end
+
+  def start_session_listener, do: start_supervised!({SessionListener, callers: [self()]})
+
+  def shutdown_session_listener(session_listener) do
+    :sys.suspend(session_listener)
+    stop_supervised!(SessionListener)
   end
 
   defp unique_tree_config(overrides) do

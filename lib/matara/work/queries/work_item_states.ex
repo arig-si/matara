@@ -17,4 +17,10 @@ defmodule Matara.Work.Queries.WorkItemStates do
       where: item.state not in ^@ended_states,
       select: %{id: item.id, state: item.state}
   end
+
+  def worker_references do
+    from item in WorkItem,
+      where: item.worker_state in [:assigned, :working],
+      select: item.worker_reference
+  end
 end

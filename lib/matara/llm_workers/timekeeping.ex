@@ -2,22 +2,21 @@ defmodule Matara.LlmWorkers.Timekeeping do
   @moduledoc "Tells Timesheets when an LLM Worker is in a Turn."
 
   alias Matara.Access.Scope
-  alias Matara.Execution.Events.SessionIdle
-  alias Matara.Execution.Events.SessionRunning
   alias Matara.LlmWorkers.LlmWorker
   alias Matara.Timesheets
 
-  def record(%LlmWorker{} = llm_worker, %SessionRunning{at: at}),
-    do: write(llm_worker, &Timesheets.turn_started(Scope.system(), &1, at))
+  def record(%LlmWorker{}, []), do: :ok
 
-  def record(%LlmWorker{} = llm_worker, %SessionIdle{at: at}),
-    do: write(llm_worker, &Timesheets.turn_ended(Scope.system(), &1, at))
-
-  def record(%LlmWorker{}, _event), do: :ok
-
-  defp write(llm_worker, write) do
-    with {:ok, timesheet} <-
-           Timesheets.fetch_timesheet(Scope.system(), llm_worker.work_item_id),
-         do: write.(timesheet)
+  def record(%LlmWorker{} = llm_worker, times) do
+    with {:ok, timesheet} <- Timesheets.fetch_timesheet(Scope.system(), llm_worker.work_item_id) do
+      times
+      |> Enum.map(&write(timesheet, &1))
+      |> Enum.find(:ok, &(&1 != :ok))
+    end
   end
+
+  defp write(timesheet, {:started, at}),
+    do: Timesheets.turn_started(Scope.system(), timesheet, at)
+
+  defp write(timesheet, {:ended, at}), do: Timesheets.turn_ended(Scope.system(), timesheet, at)
 end

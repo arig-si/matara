@@ -26,43 +26,40 @@ defmodule Matara.Execution.AcpLinks do
   end
 
   def reset(%AcpLink{} = link, stops) do
-    interruption = Acp.interruption(link, DateTime.utc_now())
-
-    {:ok, saved} =
+    {:ok, {saved, harness}} =
       Repo.transact(fn ->
         RetransmissionBuffer.clear(link.workbench_id)
-        :ok = Harnesses.record(link.harness_id, interruption, prompt: nil)
-        {:ok, update!(Acp.restarted(link, stops))}
+        harness = Harnesses.record(link.harness_id, Acp.interruption(link), prompt: nil)
+        {:ok, {update!(Acp.restarted(link, stops)), harness}}
       end)
 
-    Harnesses.publish(link.work_item_id, interruption)
+    Harnesses.publish(harness)
     saved
   end
 
   def replace(%AcpLink{} = link) do
-    {:ok, {saved, events}} =
+    {:ok, {saved, lost}} =
       Repo.transact(fn ->
         RetransmissionBuffer.clear(link.workbench_id)
-        events = Harnesses.lose(link, :not_resumed)
+        lost = Harnesses.lose(link, :not_resumed)
         harness = Harnesses.insert!(link.workbench_id, link.work_item_id)
-        {:ok, {update!(Acp.replaced(link, harness.id)), events}}
+        {:ok, {update!(Acp.replaced(link, harness.id)), lost}}
       end)
 
-    Harnesses.publish(link.work_item_id, events)
+    Harnesses.publish(lost)
     saved
   end
 
-  def save(%AcpLink{} = link, lines, confirmed \\ 0, events \\ [], changes \\ []) do
-    {:ok, saved} =
+  def save(%AcpLink{} = link, lines, confirmed \\ 0, happenings \\ [], changes \\ []) do
+    {:ok, {saved, harness}} =
       Repo.transact(fn ->
         saved = update!(link)
         RetransmissionBuffer.store(link.workbench_id, lines)
         if confirmed > 0, do: RetransmissionBuffer.confirm(link.workbench_id, confirmed)
-        :ok = Harnesses.record(link.harness_id, events, changes)
-        {:ok, saved}
+        {:ok, {saved, Harnesses.record(link.harness_id, happenings, changes)}}
       end)
 
-    Harnesses.publish(link.work_item_id, events)
+    Harnesses.publish(harness)
     saved
   end
 

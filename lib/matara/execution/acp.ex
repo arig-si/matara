@@ -9,11 +9,6 @@ defmodule Matara.Execution.Acp do
   alias ACP2.SystemPrompt
   alias ACP2.TextContent
   alias Matara.Execution.AcpLink
-  alias Matara.Execution.Events.MessageWritten
-  alias Matara.Execution.Events.SessionIdle
-  alias Matara.Execution.Events.SessionResumed
-  alias Matara.Execution.Events.SessionRunning
-  alias Matara.Execution.Events.SessionStarted
   alias Matara.Execution.MessageNumbers
 
   defmodule Step do
@@ -86,36 +81,23 @@ defmodule Matara.Execution.Acp do
 
   defp with_instructions(_link, text, _instructions), do: text
 
-  def events(%Step{link: link, effects: effects}, now) do
-    for effect <- effects,
-        event = event(effect, link),
-        do: %{event | harness_id: link.harness_id, at: now}
-  end
+  def happenings(%Step{effects: effects}), do: Enum.flat_map(effects, &happened/1)
 
-  defp event({:ready, :new}, link), do: %SessionStarted{work_item_id: link.work_item_id}
-  defp event({:ready, :resumed}, _link), do: %SessionResumed{}
-  defp event(:running, _link), do: %SessionRunning{}
-  defp event({:text, text}, _link), do: %MessageWritten{text: text}
-  defp event({:idle, :ok, text}, _link), do: %SessionIdle{outcome: :done, text: text}
+  defp happened({:ready, :new}), do: [:started]
+  defp happened({:ready, :resumed}), do: [:resumed]
+  defp happened(:running), do: [:running]
+  defp happened({:text, text}), do: [{:wrote, text, false}]
+  defp happened({:idle, :ok, text}), do: became_idle(text, :done, nil)
+  defp happened({:idle, {:failed, cause}, text}), do: became_idle(text, :failed, inspect(cause))
+  defp happened(_effect), do: []
 
-  defp event({:idle, {:failed, cause}, text}, _link),
-    do: %SessionIdle{outcome: :failed, error: inspect(cause), text: text}
+  defp became_idle(nil, outcome, error), do: [{:idle, outcome, error}]
+  defp became_idle(text, outcome, error), do: [{:wrote, text, true}, {:idle, outcome, error}]
 
-  defp event(_effect, _link), do: nil
+  def interruption(%AcpLink{client: %Client{state: state}} = link)
+      when link.prompting or state != :idle, do: became_idle(text(link), :interrupted, nil)
 
-  def interruption(%AcpLink{client: %Client{state: state}} = link, now)
-      when link.prompting or state != :idle do
-    [
-      %SessionIdle{
-        harness_id: link.harness_id,
-        outcome: :interrupted,
-        text: text(link),
-        at: now
-      }
-    ]
-  end
-
-  def interruption(_link, _now), do: []
+  def interruption(_link), do: []
 
   def initialized?(%AcpLink{client: %Client{phase: :initialized}}), do: true
   def initialized?(_link), do: false

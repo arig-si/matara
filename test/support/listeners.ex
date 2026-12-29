@@ -1,9 +1,8 @@
 defmodule Matara.Listeners do
-  @moduledoc "Runs every subscriber of Work and Execution over and over, as the application does outside a sandbox."
+  @moduledoc "Runs every subscriber of Work over and over, as the application does outside a sandbox."
   use GenServer
 
   alias Matara.EventStore
-  alias Matara.LlmWorkers.SessionListener
   alias Matara.LlmWorkers.WorkListener
   alias Matara.WorkSubscribers
 
@@ -11,7 +10,7 @@ defmodule Matara.Listeners do
 
   def start_link(callers), do: GenServer.start_link(__MODULE__, callers)
 
-  def all, do: WorkSubscribers.all() ++ [WorkListener.handler(), SessionListener.handler()]
+  def all, do: WorkSubscribers.all() ++ [WorkListener.handler()]
 
   @impl true
   def init(callers) do

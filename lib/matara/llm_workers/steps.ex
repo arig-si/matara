@@ -48,7 +48,7 @@ defmodule Matara.LlmWorkers.Steps do
     Repo.all(
       from turn in Turn,
         where: turn.llm_worker_id == ^llm_worker.id,
-        order_by: [desc: turn.id],
+        order_by: [desc: turn.number],
         limit: ^NextStep.max_failed_turns()
     )
   end

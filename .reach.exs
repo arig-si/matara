@@ -245,8 +245,7 @@
     execution_domain: [
       "Matara.Execution.Workbench",
       "Matara.Execution.Harness",
-      "Matara.Execution.Events.*",
-      "Matara.Execution.Codec",
+      "Matara.Execution.SessionMessage",
       "Matara.Execution.AcpLink",
       "Matara.Execution.RetransmissionBuffer.Message",
       "Matara.Execution.WorkbenchPlacement"
@@ -286,7 +285,7 @@
       "Matara.Execution.WorkbenchServer",
       "Matara.Execution.WorkbenchServer.Data",
       "Matara.Execution.Harnesses",
-      "Matara.Execution.Partition",
+      "Matara.Execution.Events",
       "Matara.Execution.AcpLinks",
       "Matara.Execution.RetransmissionBuffer",
       "Matara.Execution.ToolHandler",
@@ -312,6 +311,7 @@
       "Matara.LlmWorkers.Supervisor",
       "Matara.LlmWorkers.WorkListener",
       "Matara.LlmWorkers.SessionListener",
+      "Matara.LlmWorkers.SessionReader",
       "Matara.LlmWorkers.Steps",
       "Matara.LlmWorkers.RetryTurn",
       "Matara.LlmWorkers.Timekeeping"
@@ -573,8 +573,7 @@
          "Matara.WorkbenchProviders.Policy",
          "Matara.Execution.Workbench",
          "Matara.Execution.Harness",
-         "Matara.Execution.Events.*",
-         "Matara.Execution.Codec",
+         "Matara.Execution.SessionMessage",
          "Matara.Execution.AcpLink",
          "Matara.Execution.RetransmissionBuffer.Message",
          "Matara.Execution.Acp",

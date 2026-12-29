@@ -45,7 +45,6 @@ defmodule Matara.DataCase do
     on_exit(fn -> Sandbox.stop_owner(pid) end)
 
     create_partition(Matara.Work.Partition.name())
-    create_partition(Matara.Execution.Partition.name())
     :ok
   end
 

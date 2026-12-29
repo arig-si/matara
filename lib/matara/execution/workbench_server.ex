@@ -817,12 +817,12 @@ defmodule Matara.Execution.WorkbenchServer do
   defp context(data), do: Map.take(data, [:settings, :instructions])
 
   defp apply_step(data, %Acp.Step{link: link, out: out} = step, changes \\ []) do
-    case {out, Acp.events(step, DateTime.utc_now())} do
+    case {out, Acp.happenings(step)} do
       {[], []} ->
         mark_dirty(%{data | link: link})
 
-      {out, events} ->
-        saved = AcpLinks.save(link, out, data.confirmed, events, changes)
+      {out, happenings} ->
+        saved = AcpLinks.save(link, out, data.confirmed, happenings, changes)
         for {seq, line} <- out, do: send_line(data, seq, line)
         {%{data | link: saved, dirty?: false, confirmed: 0}, []}
     end

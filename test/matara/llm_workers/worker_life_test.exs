@@ -10,7 +10,8 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.Execution
-  alias Matara.Execution.Events.SessionLost
+  alias Matara.Execution.Dispatcher
+  alias Matara.Execution.Harness
   alias Matara.LlmWorkers.LlmWorker
   alias Matara.LlmWorkers.RetryTurn
   alias Matara.Work
@@ -78,7 +79,11 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     capture_log(fn ->
       ScriptedAgent.exit(agent, 1)
       assert_receive {:session_resume, _}, 3_000
-      assert_receive {:execution_work_item, ^id, %SessionLost{reason: :not_resumed}}, 3_000
+
+      assert_receive {:execution_work_item, ^id,
+                      {:harness_changed, %Harness{state: :lost, lost_because: :not_resumed}}},
+                     3_000
+
       assert_receive {:session_new, _}, 3_000
       assert_receive {:prompt, [%{"text" => text}]}, 3_000
       assert text =~ "Request:\nDeliver"
@@ -125,7 +130,7 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     end)
 
     assert_worker(id, :waiting)
-    assert {"worker_gone", "Its place of work is gone."} = List.last(life(id))
+    await(fn -> List.last(life(id)) == {"worker_gone", "Its place of work is gone."} end)
   end
 
   test "a failed Turn is tried again, and the LLM Worker is told of the error", ctx do
@@ -166,6 +171,94 @@ defmodule Matara.LlmWorkers.WorkerLifeTest do
     assert [%{detail: "The LLM Worker failed 4 Turns in a row: " <> _}] = blockers(id)
     await(fn -> match?([%{ended_at: %DateTime{}}], llm_workers(id)) end)
     assert_worker(id, :waiting)
+  end
+
+  test "a Turn that ends while Matara restarts is kept with its Closing Message", ctx do
+    run = in_turn(ctx)
+
+    shutdown_session_listener(ctx.session_listener)
+    shutdown_dispatcher(ctx.options)
+    shutdown_workers(ctx.options)
+
+    ScriptedAgent.say(run.agent, "It is done.")
+    ScriptedAgent.release(run.agent, :ok)
+
+    Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
+    Dispatcher.resync(ctx.options)
+    assert :done = await_idle(run.id)
+    assert [%{turns: [%{ended_at: nil}]}] = llm_workers(run.id)
+
+    start_session_listener()
+
+    assert [%{ended_at: nil, turns: [turn]}] = await_turns_ended(run.id)
+    assert %{outcome: :done, closing_message: "It is done.", in_turn_messages: []} = turn
+    refute_received {:prompt, _}
+  end
+
+  test "the outcome of a Turn is unknown when the Harness went on before it was read", ctx do
+    run = in_turn(ctx)
+    shutdown_session_listener(ctx.session_listener)
+
+    ScriptedAgent.say(run.agent, "The first is done.")
+    ScriptedAgent.release(run.agent, :ok)
+    assert :done = await_idle(run.id)
+    ScriptedAgent.report(run.agent, %{state: "running"})
+    ScriptedAgent.say(run.agent, "So is the second.")
+    ScriptedAgent.report(run.agent, %{state: "idle", stopReason: "end_turn"})
+    assert :done = await_idle(run.id)
+
+    start_session_listener()
+    await(fn -> match?([%{turns: [_, %{outcome: :done}]}], llm_workers(run.id)) end)
+
+    assert [%{turns: [overtaken, last]}] = llm_workers(run.id)
+    assert %{outcome: nil, closing_message: "The first is done."} = overtaken
+    assert overtaken.ended_at == last.started_at
+    assert %{outcome: :done, closing_message: "So is the second."} = last
+  end
+
+  test "a session that started and was lost unheard still makes its Worker gone", ctx do
+    shutdown_session_listener(ctx.session_listener)
+    id = work_item(ctx.provider)
+    Execution.ensure_work_item(id, ctx.options)
+    {agent, provider} = start_agent(ctx, refuses_resume: true)
+    make_ready(provider)
+
+    assert_receive {:execution_work_item, ^id, {:harness_changed, %Harness{state: :idle}}}, 3_000
+
+    capture_log(fn ->
+      ScriptedAgent.exit(agent, 1)
+
+      assert_receive {:execution_work_item, ^id, {:harness_changed, %Harness{state: :lost}}},
+                     3_000
+
+      assert [] = llm_workers(id)
+      start_session_listener()
+      assert_receive {:prompt, [%{"text" => text}]}, 3_000
+      assert text =~ "Another Worker had this item before you and is gone."
+    end)
+
+    assert [%{ended_at: %DateTime{}, turns: []}, %{ended_at: nil}] = llm_workers(id)
+
+    assert ["worker_assigned", "worker_started", "worker_gone" | _next] =
+             Enum.map(life(id), &elem(&1, 0))
+  end
+
+  defp in_turn(ctx) do
+    id = work_item(ctx.provider)
+    Execution.ensure_work_item(id, ctx.options)
+    {agent, provider} = start_agent(ctx, hold: true)
+    wb = make_ready(provider)
+    assert_receive {:prompt, _}, 3_000
+    await(fn -> match?([%{turns: [%{ended_at: nil}]}], llm_workers(id)) end)
+    ready = ScriptedWorkbenchProvider.workbench(wb, "general", "ready", "r")
+
+    ScriptedWorkbenchProvider.script(
+      provider,
+      "workbench/list",
+      {:ok, %{"workbenches" => [ready]}}
+    )
+
+    %{id: id, agent: agent}
   end
 
   defp assert_worker(id, state) do

@@ -3,13 +3,11 @@ defmodule Matara.Execution.Harnesses do
 
   import Ecto.Query
 
-  alias Matara.EventStore
   alias Matara.Execution.Acp
   alias Matara.Execution.AcpLink
-  alias Matara.Execution.Codec
-  alias Matara.Execution.Events.SessionLost
+  alias Matara.Execution.Events
   alias Matara.Execution.Harness
-  alias Matara.Execution.Partition
+  alias Matara.Execution.SessionMessage
   alias Matara.Execution.WorkItemEvents
   alias Matara.Ids
   alias Matara.Repo
@@ -27,6 +25,17 @@ defmodule Matara.Execution.Harnesses do
   end
 
   def fetch(harness_id), do: Repo.fetch(Harness, harness_id)
+
+  def fetch(harness_id, heard) do
+    with {:ok, harness} <- fetch(harness_id) do
+      unheard =
+        from message in SessionMessage,
+          where: message.number > ^heard and message.number <= ^harness.version,
+          order_by: message.number
+
+      {:ok, Repo.preload(harness, messages: unheard)}
+    end
+  end
 
   def subscribe(work_item_id), do: Phoenix.PubSub.subscribe(Matara.PubSub, topic(work_item_id))
 
@@ -53,54 +62,37 @@ defmodule Matara.Execution.Harnesses do
     end
   end
 
-  def record(harness_id, events, changes \\ [])
+  def record(harness_id, happenings, changes \\ [])
 
-  def record(_harness_id, [], []), do: :ok
+  def record(_harness_id, [], []), do: nil
 
-  def record(harness_id, events, changes) do
-    {:ok, _changes} =
-      Repo.transact(fn ->
-        {1, [version]} =
-          Repo.update_all(
-            from(harness in Harness, where: harness.id == ^harness_id, select: harness.version),
-            inc: [version: length(events)],
-            set: [updated_at: DateTime.utc_now()] ++ changes
-          )
-
-        append(harness_id, version - length(events), events)
-      end)
-
-    :ok
-  end
-
-  def lose(%AcpLink{} = link, reason) do
+  def record(harness_id, happenings, changes) do
     now = DateTime.utc_now()
 
-    lost = %SessionLost{
-      harness_id: link.harness_id,
-      work_item_id: link.work_item_id,
-      reason: reason,
-      at: now
-    }
+    {:ok, harness} =
+      Repo.transact(fn ->
+        {1, [harness]} =
+          Repo.update_all(
+            from(harness in Harness, where: harness.id == ^harness_id, select: harness),
+            inc: [version: length(happenings), runs: Harness.runs(happenings)],
+            set: happenings |> Harness.after_happenings(now) |> Enum.concat(changes)
+          )
 
-    events = Acp.interruption(link, now) ++ [lost]
-    :ok = record(link.harness_id, events, lost_at: now, prompt: nil)
-    events
+        Repo.insert_all(SessionMessage, Harness.messages(harness, happenings, now))
+        {:ok, harness}
+      end)
+
+    harness
   end
 
-  def publish(work_item_id, events),
-    do: Enum.each(events, &WorkItemEvents.publish(work_item_id, &1))
+  def lose(%AcpLink{} = link, reason),
+    do: record(link.harness_id, Acp.interruption(link) ++ [{:lost, reason}], prompt: nil)
 
-  defp append(_harness_id, _version, []), do: {:ok, %{}}
+  def publish(nil), do: :ok
 
-  defp append(harness_id, version, events) do
-    harness_id
-    |> to_string()
-    |> EventStore.append(version, Enum.map(events, &Codec.encode/1),
-      partition: Partition.name(),
-      stream_type: "harness"
-    )
-    |> Repo.transact()
+  def publish(%Harness{} = harness) do
+    Events.publish(harness)
+    WorkItemEvents.publish(harness.work_item_id, {:harness_changed, harness})
   end
 
   defp running(harness_id) do

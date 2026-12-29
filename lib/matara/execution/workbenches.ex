@@ -61,7 +61,7 @@ defmodule Matara.Execution.Workbenches do
         case Repo.delete_all(query) do
           {1, [workbench]} ->
             revoke_token(workbench)
-            {:ok, {workbench, if(link, do: Harnesses.lose(link, :workbench_gone), else: [])}}
+            {:ok, {workbench, if(link, do: Harnesses.lose(link, :workbench_gone))}}
 
           {0, []} ->
             {:error, :not_found}
@@ -69,8 +69,8 @@ defmodule Matara.Execution.Workbenches do
       end)
 
     case deleted do
-      {:ok, {workbench, events}} ->
-        Harnesses.publish(workbench.work_item_id, events)
+      {:ok, {workbench, harness}} ->
+        Harnesses.publish(harness)
         tell_destroyed(workbench, connection_manager)
         {:ok, workbench}
 

@@ -32,6 +32,7 @@ defmodule MataraWeb.ScriptedAgent do
   def release(agent, mode \\ :ok), do: GenServer.call(agent, {:release, mode})
   def set_cost(agent, cost), do: GenServer.call(agent, {:set_cost, cost})
   def report(agent, update), do: GenServer.call(agent, {:report, update})
+  def say(agent, text), do: GenServer.call(agent, {:say, text})
 
   def attach_reply(agent, last_received),
     do: GenServer.call(agent, {:attach_reply, last_received})
@@ -73,6 +74,8 @@ defmodule MataraWeb.ScriptedAgent do
   end
 
   def handle_call({:report, update}, _from, state), do: {:reply, :ok, state_update(state, update)}
+
+  def handle_call({:say, text}, _from, state), do: {:reply, :ok, write_text(state, text)}
 
   def handle_call({:set_cost, cost}, _from, state), do: {:reply, :ok, %{state | cost: cost}}
 
@@ -200,17 +203,18 @@ defmodule MataraWeb.ScriptedAgent do
 
   defp handle_acp(_message, state), do: state
 
-  defp next_tool_call(%{says: [text | says]} = state) do
-    update = %{
+  defp next_tool_call(%{says: [text | says]} = state),
+    do: %{state | says: says} |> write_text(text) |> call_tool()
+
+  defp next_tool_call(state), do: call_tool(state)
+
+  defp write_text(state, text) do
+    session_update(state, %{
       sessionUpdate: "agent_message_chunk",
       messageId: "said-#{state.seq}",
       content: %{type: "text", text: text}
-    }
-
-    %{state | says: says} |> session_update(update) |> call_tool()
+    })
   end
-
-  defp next_tool_call(state), do: call_tool(state)
 
   defp call_tool(%{tool_calls: [{name, arguments} | rest]} = state) do
     id = "tool-#{length(rest)}"

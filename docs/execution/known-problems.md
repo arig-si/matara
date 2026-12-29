@@ -34,9 +34,17 @@ It never gives up by itself, which was decided. Execution can say why it waits, 
 
 When an *LLM Worker* ends a *Turn* while its *Work Item* still needs work and nothing new is in its inbox, Matara waits for something to arrive and never prompts it again. Its *Closing Message* is kept and shown to nobody. Closing it takes a decision on when to prompt an *LLM Worker* that has stopped on its own.
 
-## An event a listener cannot handle is skipped after ten tries
+## An event of Work a listener cannot handle is skipped after ten tries
 
-LLM Workers hears events one at a time, so an event that keeps failing would hold up every *LLM Worker*. After ten tries it is set aside and the ones behind it go on. The *LLM Worker* it was about can stay where it was until something else happens in its *Work Order*.
+LLM Workers hears the events of Work one at a time, so an event that keeps failing would hold up every *LLM Worker*. After ten tries it is set aside and the ones behind it go on. The *LLM Worker* it was about can stay where it was until something else happens in its *Work Order*.
+
+## What happened between two reads of a session is not all kept
+
+Execution keeps where a session stands now, and every text it wrote. When a *Harness* starts to work again by itself before LLM Workers has read how it stopped, the outcome and the error of the earlier *Turn* are gone. Its texts are kept, and its end is taken from the start of the next one. A prompt cannot cause this, because it is refused until its sender has read the last change.
+
+## A session waits when the message about it is lost while Matara runs
+
+LLM Workers reads a session when Execution tells that it changed, and every session when it starts. When the process that saved a change dies before it told, LLM Workers reads that change only with the next one or after a restart. Closing it takes a read on a timer.
 
 ## The token of a gone Worker still works
 

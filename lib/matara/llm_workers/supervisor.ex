@@ -17,7 +17,7 @@ defmodule Matara.LlmWorkers.Supervisor do
       do: [],
       else: [
         EventStore.subscriber_spec(WorkListener.handler()),
-        EventStore.subscriber_spec(SessionListener.handler())
+        SessionListener
       ]
   end
 end

@@ -28,9 +28,6 @@ defmodule EventSourcing.EventStore do
       def rebuild(stream_name, aggregate),
         do: unquote(__MODULE__).rebuild(__MODULE__, stream_name, aggregate)
 
-      def append(stream_name, expected_version, events, opts),
-        do: unquote(__MODULE__).append(stream_name, expected_version, events, opts)
-
       def execute(stream_name, aggregate, action, opts),
         do: unquote(__MODULE__).execute(__MODULE__, stream_name, aggregate, action, opts)
 
@@ -73,8 +70,6 @@ defmodule EventSourcing.EventStore do
 
   def rebuild(store, stream_name, aggregate),
     do: Aggregate.replay(aggregate, store.stream(stream_name), {aggregate.initial, 0})
-
-  defdelegate append(stream_name, expected_version, events, opts), to: Streams
 
   defdelegate execute(store, stream_name, aggregate, action, opts), to: AggregateSupervisor
 
