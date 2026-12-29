@@ -54,16 +54,16 @@ defmodule Matara.Execution.Acp do
     end
   end
 
-  def prompt(%AcpLink{} = link, text, opening?) do
+  def prompt(%AcpLink{} = link, prompt, opening?) do
     cond do
       opening? and link.turns > 0 ->
         {:error, :opening_sent}
 
-      byte_size(text) > @max_line - 1_000 ->
+      byte_size(prompt) > @max_line - 1_000 ->
         {:error, :too_large}
 
       free?(link) ->
-        {:ok, client, message} = ACP2.prompt(link.client, text)
+        {:ok, client, message} = ACP2.prompt(link.client, prompt)
         link = %{link | turns: link.turns + 1, prompting: true}
 
         {:ok, %Step{link: link} |> send_message(client, message) |> number()}
