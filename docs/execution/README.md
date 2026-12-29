@@ -1,6 +1,6 @@
 # Execution
 
-Execution places Work Items on Workbenches and drives their agents. It is implemented on this branch beside the old run path, which is still present and unused. This folder holds what the code does not say by itself: the problems left open and the decisions made while building it.
+Execution places Work Items on Workbenches and drives their agents. This folder holds what the code does not say by itself: the problems left open and the decisions made while building it.
 
 - [Workbench Provider protocol](../workbench-provider-protocol.md): the whole protocol, including `initialize`.
 - [Execution glossary](../../lib/matara/execution/GLOSSARY.md): the language of Execution.
