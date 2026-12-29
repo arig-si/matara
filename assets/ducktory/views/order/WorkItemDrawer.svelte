@@ -8,7 +8,7 @@
     title: string
     state: OrderState
     station: string | null
-    blocker: { since: Moment | null; reason: string; detail: string | null } | null
+    blocker: { since: Moment | null; detail: string | null } | null
     took: string
     worked: string
     turns: number
@@ -80,8 +80,7 @@
           {#if shown.blocker}
             <Alert tone="warning" title="Blocked">
               {#if shown.blocker.since}<p>Raised: <Timestamp {...shown.blocker.since} /></p>{/if}
-              <p>The agent {shown.blocker.reason}.</p>
-              {#if shown.blocker.detail}<p>{shown.blocker.detail}</p>{/if}
+              <p>{shown.blocker.detail || 'A Blocker was raised.'}</p>
               <p>A member or the Station above it can retry it, which clears the Blocker.</p>
             </Alert>
           {/if}

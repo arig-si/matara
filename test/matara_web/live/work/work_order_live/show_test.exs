@@ -355,7 +355,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
       assert %{
                "state" => "in_work",
-               "blocker" => %{"reason" => "gave up", "detail" => "Station setup failed."}
+               "blocker" => %{"detail" => "Station setup failed."}
              } = item(view)
     end
 

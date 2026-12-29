@@ -7,10 +7,4 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Blocked do
     do: state in ["in_handoff", "in_work"] and blocked
 
   def blocked_items(source), do: Enum.filter(source.items, &blocked?/1)
-
-  def reason_text("gave_up"), do: "gave up"
-  def reason_text("crashes"), do: "crashed three times"
-  def reason_text("not_responding"), do: "went silent"
-  def reason_text("image_incompatible"), do: "image rejected"
-  def reason_text(kind), do: String.replace(kind, "_", " ")
 end

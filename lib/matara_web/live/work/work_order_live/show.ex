@@ -384,7 +384,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   defp blocker(nil, _now), do: nil
 
   defp blocker(blocker, now),
-    do: %{since: Moment.props(blocker.since, now), reason: blocker.kind, detail: blocker.detail}
+    do: %{since: Moment.props(blocker.since, now), detail: blocker.detail}
 
   defp sanitized_html(nil), do: nil
   defp sanitized_html(markdown), do: Markdown.to_html(markdown)

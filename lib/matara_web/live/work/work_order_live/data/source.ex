@@ -86,7 +86,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
       budget_nano: view.budget_nano,
       spent_nano: view.spent_nano,
       blocked: not is_nil(blocker),
-      blocker_reason: blocker && blocker.reason,
       blocker_detail: blocker && blocker.detail
     }
   end
