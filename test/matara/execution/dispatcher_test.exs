@@ -9,8 +9,8 @@ defmodule Matara.Execution.DispatcherTest do
   alias Matara.EventStore
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.LlmWorker
   alias Matara.Execution.Workbenches
+  alias Matara.Execution.WorkbenchLifecycle
   alias Matara.Execution.WorkerScope
   alias Matara.Execution.WorkItemWakeups
   alias Matara.Extensions
@@ -152,7 +152,7 @@ defmodule Matara.Execution.DispatcherTest do
     Execution.ensure_work_item(id, ctx.options)
     wb = make_ready(provider)
     assert_receive {:prompt, _}
-    assert {:ok, %{state: :attached}} = LlmWorker.status(ctx.options, id)
+    assert {:ok, %{state: :attached}} = WorkbenchLifecycle.status(ctx.options, id)
 
     shutdown_dispatcher(ctx.options)
 

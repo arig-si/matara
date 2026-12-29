@@ -1,5 +1,5 @@
-defmodule Matara.Execution.LlmWorker do
-  @moduledoc "The Worker of one Work Item that does its work through an agent on a Workbench: one process, one state machine, from placing the Workbench to destroying it."
+defmodule Matara.Execution.WorkbenchLifecycle do
+  @moduledoc "The lifecycle of one Work Item's Workbench, from placing it to destroying it."
   @behaviour :gen_statem
 
   alias Matara.Access.Scope
@@ -20,7 +20,7 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.ToolHandler
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.Workbenches
-  alias Matara.Execution.WorkerEvents
+  alias Matara.Execution.WorkbenchTransitions
   alias Matara.Execution.WorkerScope
   alias Matara.Execution.WorkItemEvents
   alias Matara.Extensions
@@ -270,7 +270,7 @@ defmodule Matara.Execution.LlmWorker do
         state,
         %Data{workbench_id: id} = data
       ) do
-    case WorkerEvents.agent_exited(state) do
+    case WorkbenchTransitions.agent_exited(state) do
       :close -> close(data, Blockers.agent_exited(code))
       :ignore -> :keep_state_and_data
     end
@@ -315,7 +315,7 @@ defmodule Matara.Execution.LlmWorker do
   def handle_event(:info, {:work_item_inbox, _id}, :attached, data), do: decide(data)
 
   def handle_event(:info, {:work_item_ended, _id}, state, data) do
-    case WorkerEvents.work_item_ended(state) do
+    case WorkbenchTransitions.work_item_ended(state) do
       :close -> close(data, :done)
       :ignore -> :keep_state_and_data
     end
@@ -738,7 +738,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp connected(state, data) do
-    case WorkerEvents.connected(state, data.request) do
+    case WorkbenchTransitions.connected(state, data.request) do
       :ask_again -> {:repeat_state, data, [{:state_timeout, :cancel}]}
       :ignore -> :keep_state_and_data
       :start_over -> close(data, :start_over)
@@ -758,14 +758,14 @@ defmodule Matara.Execution.LlmWorker do
     with {:ok, row} <- recorded do
       WorkItemEvents.publish(data.work_item_id, {:workbench_changed, row})
 
-      if WorkerEvents.workbench_changed(state, row.state) == :ready,
+      if WorkbenchTransitions.workbench_changed(state, row.state) == :ready,
         do:
           Telemetry.emit(data, [:workbench, :ready], %{
             duration: Telemetry.since_recorded(row.inserted_at)
           })
     end
 
-    case WorkerEvents.workbench_changed(state, workbench.state) do
+    case WorkbenchTransitions.workbench_changed(state, workbench.state) do
       :close -> close(data, Blockers.workbench_failed(workbench.message))
       :ready -> {:next_state, :preparing, forget(data)}
       :ignore -> :keep_state_and_data

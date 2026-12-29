@@ -4,11 +4,11 @@ defmodule Matara.Execution.Dispatcher do
 
   alias Matara.Access.Scope
   alias Matara.Execution.DispatcherDecisions
-  alias Matara.Execution.LlmWorker
   alias Matara.Execution.Timekeeping
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.WorkbenchCleanup
   alias Matara.Execution.Workbenches
+  alias Matara.Execution.WorkbenchLifecycle
   alias Matara.Execution.WorkbenchPlacement
   alias Matara.Execution.WorkItemEvents
   alias Matara.Execution.WorkItemNeeds
@@ -436,7 +436,7 @@ defmodule Matara.Execution.Dispatcher do
       resume: resume?
     }
 
-    case LlmWorker.start(state.options, args) do
+    case WorkbenchLifecycle.start(state.options, args) do
       {:ok, pid} ->
         monitor(state, need.work_item_id, pid)
 

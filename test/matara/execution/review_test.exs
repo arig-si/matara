@@ -9,7 +9,7 @@ defmodule Matara.Execution.ReviewTest do
   alias Matara.Execution
   alias Matara.Execution.AcpLink
   alias Matara.Execution.AcpLinks
-  alias Matara.Execution.LlmWorker
+  alias Matara.Execution.WorkbenchLifecycle
   alias Matara.Repo
   alias MataraWeb.ScriptedAgent
   alias MataraWeb.ScriptedWorkbenchProvider
@@ -18,7 +18,7 @@ defmodule Matara.Execution.ReviewTest do
     setup_execution()
   end
 
-  defp worker(ctx, id), do: LlmWorker.whereis(ctx.options, id)
+  defp worker(ctx, id), do: WorkbenchLifecycle.whereis(ctx.options, id)
 
   defp running_agent(ctx, opts \\ []) do
     id = work_item(ctx.provider)
@@ -68,14 +68,14 @@ defmodule Matara.Execution.ReviewTest do
 
   test "a restart of the agent in the middle of a Turn does not leave the Work Item stuck", ctx do
     run = running_agent(ctx, hold: true)
-    assert {:ok, %{prompting?: true}} = LlmWorker.status(ctx.options, run.id)
+    assert {:ok, %{prompting?: true}} = WorkbenchLifecycle.status(ctx.options, run.id)
 
     lose(ctx, run)
 
     assert_receive {:from_matara, "agent/stop", _}, 1_000
     assert_receive {:prompt, [%{"text" => text}]}, 3_000
     assert text =~ "restarted"
-    assert {:ok, %{turn: :prompting}} = LlmWorker.status(ctx.options, run.id)
+    assert {:ok, %{turn: :prompting}} = WorkbenchLifecycle.status(ctx.options, run.id)
   end
 
   test "an ACP link started for an agent that already has history stops it first", ctx do
@@ -138,10 +138,13 @@ defmodule Matara.Execution.ReviewTest do
                    3_000
 
     await(fn ->
-      match?({:ok, %{retries: retries}} when retries > 0, LlmWorker.status(ctx.options, run.id))
+      match?(
+        {:ok, %{retries: retries}} when retries > 0,
+        WorkbenchLifecycle.status(ctx.options, run.id)
+      )
     end)
 
-    assert {:ok, %{retries: 1}} = LlmWorker.status(ctx.options, run.id)
+    assert {:ok, %{retries: 1}} = WorkbenchLifecycle.status(ctx.options, run.id)
   end
 
   test "spend of a resumed session goes on from what was reported", ctx do
@@ -225,7 +228,7 @@ defmodule Matara.Execution.ReviewTest do
     before = AcpLinks.fetch(run.wb).sent
 
     assert {:error, :too_large} =
-             LlmWorker.prompt(ctx.options, run.id, String.duplicate("x", 8_000_000))
+             WorkbenchLifecycle.prompt(ctx.options, run.id, String.duplicate("x", 8_000_000))
 
     assert AcpLinks.fetch(run.wb).sent == before
   end
