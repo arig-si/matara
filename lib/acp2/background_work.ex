@@ -6,8 +6,6 @@ defmodule ACP2.BackgroundWork do
 
   alias ACP2.OpenEnum
 
-  @ids %{terminal: :terminal_id, tool_call: :tool_call_id, subagent: :session_id}
-
   @primary_key false
   embedded_schema do
     field :type, OpenEnum, values: [:terminal, :tool_call, :subagent]
@@ -24,9 +22,14 @@ defmodule ACP2.BackgroundWork do
   end
 
   defp cast_id(changeset, attrs) do
-    case Map.fetch(@ids, get_field(changeset, :type)) do
-      {:ok, id} -> changeset |> cast(attrs, [id]) |> validate_required([id])
-      :error -> changeset
+    case get_field(changeset, :type) do
+      :terminal -> require_id(changeset, attrs, :terminal_id)
+      :tool_call -> require_id(changeset, attrs, :tool_call_id)
+      :subagent -> require_id(changeset, attrs, :session_id)
+      _unknown -> changeset
     end
   end
+
+  defp require_id(changeset, attrs, id),
+    do: changeset |> cast(attrs, [id]) |> validate_required([id])
 end
