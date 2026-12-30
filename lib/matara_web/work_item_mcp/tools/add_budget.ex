@@ -16,7 +16,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.AddBudget do
     field :amount_nano, :integer,
       required: true,
       min: 1,
-      max: 9_223_372_036_854_775_807,
+      max: Matara.Money.max_nano(),
       description: "Positive amount in nanodollars (1 USD is 1 billion)."
   end
 

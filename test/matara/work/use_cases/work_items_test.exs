@@ -764,6 +764,16 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       assert %{budget_nano: 100, spent_nano: 20, held_nano: 45, unallocated_nano: 35} = allocation
     end
 
+    test "refuses an unsafe negative balance when open children still hold budget", ctx do
+      {:ok, _, _} = change_budget(ctx.member, ctx.root, %{"delta_nano" => -41})
+
+      {:ok, _, _} =
+        report_spend(ctx.supplier, ctx.root, %{"amount_nano" => Matara.Money.max_nano()})
+
+      assert {:error, {:rule, "Budget allocation" <> _}} =
+               Work.fetch_budget(ctx.supplier, ctx.root)
+    end
+
     test "leaves out what an ended child held", ctx do
       {:ok, _, _version} = cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
 

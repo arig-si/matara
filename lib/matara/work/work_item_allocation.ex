@@ -11,13 +11,13 @@ defmodule Matara.Work.WorkItemAllocation do
     field :children, {:array, :map}
   end
 
-  open_api_property(key: :budget_nano, schema: integer(1))
-  open_api_property(key: :spent_nano, schema: integer(0))
+  open_api_property(key: :budget_nano, schema: nanodollars(1))
+  open_api_property(key: :spent_nano, schema: nanodollars(0))
 
   open_api_property(
     key: :held_nano,
     schema: %{
-      integer(0)
+      nanodollars(0)
       | description: "What the open children may still spend: their budgets less their spend."
     }
   )
@@ -25,9 +25,8 @@ defmodule Matara.Work.WorkItemAllocation do
   open_api_property(
     key: :unallocated_nano,
     schema: %{
-      integer(0)
-      | minimum: nil,
-        description: "The budget less the spend and what the open children hold."
+      nanodollars()
+      | description: "The budget less the spend and what the open children hold."
     }
   )
 

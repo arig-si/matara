@@ -2,7 +2,7 @@ defmodule Matara.Work.WorkOrderTest do
   use ExUnit.Case, async: true
 
   alias Matara.Ids
-  alias Matara.Input
+  alias Matara.Money
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.AskClosed
@@ -1215,14 +1215,29 @@ defmodule Matara.Work.WorkOrderTest do
       assert {:ok, [], _} = act(ctx.work_order, :report_spend, spend(ctx.child, 0))
     end
 
-    test "refuses spend that would pass 64 bits on the Work Item or above it", ctx do
-      work_order = act!(ctx.work_order, :report_spend, spend(ctx.child, Input.max_bigint()))
+    test "stops at the safe spend limit even when only the root reaches it", ctx do
+      max = Money.max_nano()
 
-      for id <- [ctx.child, ctx.grandchild] do
-        assert {:error,
-                {:rule, "amount_nano would exceed 64-bit spend for this item or an ancestor"}} =
-                 act(work_order, :report_spend, spend(id, 1))
-      end
+      work_order =
+        ctx.work_order
+        |> act!(:report_spend, spend(ctx.root, max - 1))
+        |> act!(:report_spend, spend(ctx.grandchild, 1))
+
+      assert %{spent_nano: ^max} = budget_item(work_order, ctx.root)
+      assert %{spent_nano: 1} = budget_item(work_order, ctx.child)
+
+      assert {:error, {:rule, "amount_nano" <> _}} =
+               act(work_order, :report_spend, spend(ctx.grandchild, 1))
+    end
+
+    test "stops accumulating a Work Item's own spend at the safe limit", ctx do
+      max = Money.max_nano()
+      work_order = act!(ctx.work_order, :report_spend, spend(ctx.child, max))
+
+      assert %{own_spend_nano: ^max, spent_nano: ^max} = budget_item(work_order, ctx.child)
+
+      assert {:error, {:rule, "amount_nano" <> _}} =
+               act(work_order, :report_spend, spend(ctx.child, 1))
     end
 
     test "pauses each Work Item in work above it whose spend reaches its budget", ctx do
@@ -1293,14 +1308,18 @@ defmodule Matara.Work.WorkOrderTest do
                act(ctx.work_order, :change_budget, budget(ctx.child, -39))
     end
 
-    test "refuses a budget that is not positive or passes 64 bits", ctx do
+    test "requires the resulting budget to be a positive safe integer", ctx do
       for delta <- [-40, -41] do
-        assert {:error, {:rule, "delta_nano must change the budget to a positive 64-bit value"}} =
+        assert {:error, {:rule, "delta_nano" <> _}} =
                  act(ctx.work_order, :change_budget, budget(ctx.child, delta))
       end
 
-      assert {:error, {:rule, "delta_nano must change" <> _}} =
-               act(ctx.work_order, :change_budget, budget(ctx.root, Input.max_bigint()))
+      max = Money.max_nano()
+      work_order = act!(ctx.work_order, :change_budget, budget(ctx.root, max - 100))
+      assert %{budget_nano: ^max} = budget_item(work_order, ctx.root)
+
+      assert {:error, {:rule, "delta_nano" <> _}} =
+               act(work_order, :change_budget, budget(ctx.root, 1))
     end
 
     test "resumes only the Work Item whose budget changed", ctx do

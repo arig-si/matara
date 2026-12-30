@@ -6,6 +6,13 @@ defmodule Matara.Execution.Spend do
   require Logger
 
   @nano 1_000_000_000
+  @max_dollars Matara.Money.max_nano() / @nano
+
+  def observe(_work_item_id, _model, reported, %{amount: amount, currency: "USD"})
+      when is_number(amount) and abs(amount) > @max_dollars do
+    Logger.warning("Could not report spend above #{Matara.Money.max_nano()} nanodollars")
+    reported
+  end
 
   def observe(work_item_id, model, reported, %{amount: amount, currency: "USD"})
       when is_number(amount) do

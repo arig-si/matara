@@ -329,9 +329,10 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     for {delta, result} <- [
           {oversized, :invalid_params},
           {"-" <> oversized, :invalid_params},
-          {"9223372036854775808", :invalid_params},
-          {"9223372036854775807", :not_found},
-          {"-9223372036854775808", :not_found}
+          {"9007199254740992", :invalid_params},
+          {"-9007199254740992", :invalid_params},
+          {"9007199254740991", :not_found},
+          {"-9007199254740991", :not_found}
         ] do
       body = """
       {"jsonrpc":"2.0","id":"amount","method":"tools/call","params":{

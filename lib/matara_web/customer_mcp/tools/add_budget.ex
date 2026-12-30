@@ -15,8 +15,8 @@ defmodule MataraWeb.CustomerMcp.Tools.AddBudget do
 
     field :delta_nano, :integer,
       required: true,
-      min: -9_223_372_036_854_775_808,
-      max: 9_223_372_036_854_775_807,
+      min: -Matara.Money.max_nano(),
+      max: Matara.Money.max_nano(),
       description: "Nonzero change in nanodollars. Negative values reduce the budget."
   end
 

@@ -53,10 +53,10 @@ defmodule MataraWeb.WorkItemMcp.Tools.CreateWorkItemTest do
              call_tool(CreateWorkItem, ctx.supplier, Map.put(args, "work_part", "core"))
   end
 
-  test "its schema refuses a budget that is not a positive integer" do
+  test "its schema requires a positive safe integer budget" do
     args = %{"supplier" => "build", "title" => "T", "request" => "R", "acceptance" => "A"}
 
-    for budget <- [0, "100", 10.5] do
+    for budget <- [0, "100", 10.5, 9_007_199_254_740_992] do
       assert {:error, [_ | _]} = CreateWorkItem.mcp_schema(Map.put(args, "budget_nano", budget))
     end
   end

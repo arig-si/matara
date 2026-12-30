@@ -8,7 +8,7 @@ defmodule MataraWeb.Rest.V1.OrderControllerTest do
   @create_attrs %{
     "title" => "Delivery",
     "request" => "Prepare the delivery.",
-    "budget_nano" => 100
+    "budget_nano" => 9_007_199_254_740_991
   }
   @invalid_attrs %{"title" => nil}
 
@@ -31,10 +31,27 @@ defmodule MataraWeb.Rest.V1.OrderControllerTest do
 
       conn = get(authorize(build_conn(), token), ~p"/rest/v1/orders/#{id}")
 
-      assert %{"id" => ^id, "root_work_item" => %{"title" => "Delivery"}} =
+      assert %{
+               "id" => ^id,
+               "root_work_item" => %{
+                 "title" => "Delivery",
+                 "budget_nano" => 9_007_199_254_740_991
+               }
+             } =
                json_response(conn, 200)["data"]
 
       assert_operation_response(conn, "get_order")
+    end
+
+    test "rejects a budget one nanodollar above the safe limit", %{conn: conn} do
+      attrs =
+        Map.merge(@create_attrs, %{
+          "floor_id" => floor_fixture().id,
+          "budget_nano" => 9_007_199_254_740_992
+        })
+
+      conn = post(conn, ~p"/rest/v1/orders", JSON.encode!(attrs))
+      assert %{"budget_nano" => [_]} = json_response(conn, 422)["errors"]
     end
 
     test "renders errors when data is invalid", %{conn: conn} do
