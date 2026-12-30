@@ -1,11 +1,11 @@
-defmodule Matara.Execution.ExtensionRequestsTest do
+defmodule MataraWeb.ExtensionAPI.RouterTest do
   use Matara.DataCase, async: true
 
   import Matara.ExecutionFixtures
 
-  alias Matara.Execution.ExtensionRequests
   alias Matara.Execution.Workbenches
   alias Matara.Ids
+  alias MataraWeb.ExtensionAPI.Router
   alias MataraWeb.ScriptedWorkbenchProvider
 
   @unavailable {:error, -32_012, "Workbench unavailable"}
@@ -30,8 +30,12 @@ defmodule Matara.Execution.ExtensionRequestsTest do
     to_string(wb)
   end
 
-  defp exec(params),
-    do: ExtensionRequests.handle_request("com.example.a", "workbench/exec", params)
+  defp ask(method, params) do
+    handler = Map.fetch!(Router.handlers(), method)
+    handler.handle_request("com.example.a", method, params)
+  end
+
+  defp exec(params), do: ask("workbench/exec", params)
 
   defp provider(ctx, reply) do
     {_agent, provider} = start_agent(ctx, [])
@@ -64,6 +68,13 @@ defmodule Matara.Execution.ExtensionRequestsTest do
              "env" => %{"A" => "b"},
              "timeoutMs" => 5_000
            }
+  end
+
+  test "keeps unknown provider errors out of the Extension protocol", ctx do
+    provider(ctx, {:error, -32_013, "Provider-specific failure"})
+
+    assert {:error, -32_603, "Internal error"} =
+             exec(%{"workbenchId" => record(ctx), "command" => ["true"]})
   end
 
   test "passes a timed out command on", ctx do
@@ -109,7 +120,7 @@ defmodule Matara.Execution.ExtensionRequestsTest do
   describe "workItem/get" do
     defp get(work_item_id) do
       params = %{"workItemId" => work_item_id}
-      ExtensionRequests.handle_request("com.example.a", "workItem/get", params)
+      ask("workItem/get", params)
     end
 
     test "says whether the Work Item has ended", ctx do
@@ -133,8 +144,7 @@ defmodule Matara.Execution.ExtensionRequestsTest do
   describe "file/write" do
     @from "https://files.example/cat.png?signature=abc"
 
-    defp write(params),
-      do: ExtensionRequests.handle_request("com.example.a", "file/write", params)
+    defp write(params), do: ask("file/write", params)
 
     test "asks the Workbench's provider to write the file", ctx do
       {_agent, provider} = start_agent(ctx, [])
@@ -194,9 +204,6 @@ defmodule Matara.Execution.ExtensionRequestsTest do
   end
 
   describe "file/read and file/upload" do
-    defp ask(method, params),
-      do: ExtensionRequests.handle_request("com.example.a", method, params)
-
     test "fail where Matara has no object storage", ctx do
       wb = record(ctx)
       failed = {:error, -32_008, "Transfer failed", "Matara has no object storage"}

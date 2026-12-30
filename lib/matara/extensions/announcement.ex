@@ -27,19 +27,6 @@ defmodule Matara.Extensions.Announcement do
   end
 
   def parse(result, identifier) do
-    {depends_on, result} = Map.pop(result, "dependsOn", [])
-    {media_models, result} = Map.pop(result, "mediaModels", false)
-    {web_providers, result} = Map.pop(result, "webProviders", false)
-    {decision_providers, result} = Map.pop(result, "decisionProviders", false)
-
-    result =
-      Map.merge(result, %{
-        "depends_on" => depends_on,
-        "media_models" => media_models,
-        "web_providers" => web_providers,
-        "decision_providers" => decision_providers
-      })
-
     %__MODULE__{identifier: identifier}
     |> cast(result, [
       :hooks,

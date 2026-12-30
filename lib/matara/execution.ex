@@ -11,6 +11,7 @@ defmodule Matara.Execution do
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.Web
   alias Matara.Execution.Workbenches
+  alias Matara.Execution.WorkbenchOperations
   alias Matara.Execution.WorkerScope
   alias Matara.Execution.WorkItemEvents
 
@@ -20,6 +21,11 @@ defmodule Matara.Execution do
         id: token_id,
         principal: %Principal{kind: "worker", id: work_item_id}
       }), do: {:ok, %{WorkerScope.scope(work_item_id) | token_id: token_id}}
+
+  defdelegate exec_workbench(id, command), to: WorkbenchOperations
+  defdelegate write_file(id, file_write), to: WorkbenchOperations
+  defdelegate read_file(id, path), to: WorkbenchOperations
+  defdelegate file_upload_links(id), to: WorkbenchOperations
 
   def list_workbenches(scope) do
     with :ok <- Bodyguard.permit(__MODULE__, :read_workbenches, scope),

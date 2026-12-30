@@ -30,7 +30,7 @@ defmodule MataraWeb.WorkItemMcpCase do
 
   def with_extension_api_and_workbench(_context) do
     Extensions.subscribe_to_faults()
-    start_supervised!({Extensions.Supervisor, callers: [self()]})
+    start_supervised!({MataraWeb.ExtensionAPI.Endpoint, callers: [self()]})
     assert_receive {:extension_faults, []}, 2_000
 
     ctx = supplier_fixture()

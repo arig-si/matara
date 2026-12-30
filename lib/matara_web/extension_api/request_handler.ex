@@ -1,6 +1,7 @@
-defmodule Matara.Extensions.RequestHandler do
-  @moduledoc "What a context implements to answer a method that an Extension calls."
+defmodule MataraWeb.ExtensionAPI.RequestHandler do
+  @moduledoc "The methods an Extension can call on Matara."
 
+  @callback methods() :: [String.t()]
   @callback handle_request(identifier :: String.t(), method :: String.t(), params :: term()) ::
               {:ok, result :: term()}
               | {:error, code :: integer(), message :: String.t()}

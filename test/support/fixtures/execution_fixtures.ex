@@ -21,7 +21,6 @@ defmodule Matara.ExecutionFixtures do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.ExtensionRequests
   alias Matara.Execution.TreeConfig
   alias Matara.Execution.WorkerScope
   alias Matara.Revisions
@@ -96,16 +95,7 @@ defmodule Matara.ExecutionFixtures do
     options = unique_tree_config(Keyword.merge([callers: [self()]], overrides))
 
     start_supervised!(
-      {Matara.Extensions.Supervisor,
-       name: options.extensions,
-       callers: [self()],
-       handlers: %{
-         "workbench/exec" => ExtensionRequests,
-         "file/read" => ExtensionRequests,
-         "file/upload" => ExtensionRequests,
-         "file/write" => ExtensionRequests,
-         "workItem/get" => ExtensionRequests
-       }}
+      {MataraWeb.ExtensionAPI.Endpoint, name: options.extensions, callers: [self()]}
     )
 
     start_supervised!({Matara.Execution.Supervisor, options})
