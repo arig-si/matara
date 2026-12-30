@@ -3,7 +3,7 @@ defmodule MataraWeb.Rest.Errors do
   import Phoenix.Controller, only: [json: 2]
   import Plug.Conn
 
-  alias Matara.Input
+  alias Matara.ValidationErrors
 
   def invalid(conn, fields), do: conn |> put_status(422) |> json(%{errors: fields})
 
@@ -71,7 +71,7 @@ defmodule MataraWeb.Rest.Errors do
 
     paths =
       Enum.group_by(with_paths, fn {_, {_, opts}} -> opts[:path] end, fn {_, error} ->
-        Input.interpolate_error(error)
+        ValidationErrors.interpolate_error(error)
       end)
 
     Map.merge(changeset_fields(%{changeset | errors: other}), paths, fn _, left, right ->
@@ -80,7 +80,7 @@ defmodule MataraWeb.Rest.Errors do
   end
 
   defp changeset_fields(changeset) do
-    fields = Input.traverse_errors(changeset)
+    fields = ValidationErrors.traverse_errors(changeset)
     Map.new(fields, fn {field, messages} -> {field, error_messages(messages)} end)
   end
 

@@ -8,8 +8,8 @@ defmodule Matara.Extensions.Storage do
 
   alias Matara.Encryption
   alias Matara.Extensions.StorageEntry
-  alias Matara.Input
   alias Matara.Repo
+  alias Matara.ValidationErrors
 
   @salt "extension-storage:v1"
   @private_query [log: false, telemetry_event: nil]
@@ -149,5 +149,6 @@ defmodule Matara.Extensions.Storage do
   defp invalid_params, do: {:error, -32_602, "Invalid params"}
 
   defp invalid_params(changeset),
-    do: {:error, -32_602, "Invalid params", %{errors: Input.traverse_errors(changeset)}}
+    do:
+      {:error, -32_602, "Invalid params", %{errors: ValidationErrors.traverse_errors(changeset)}}
 end

@@ -2,6 +2,7 @@ defmodule MataraWeb.CustomerMcp.ToolResponse do
   @moduledoc false
 
   alias Anubis.Server.Response
+  alias Matara.ValidationErrors
 
   @messages %{
     forbidden: "Forbidden",
@@ -40,13 +41,7 @@ defmodule MataraWeb.CustomerMcp.ToolResponse do
     Enum.group_by(
       errors,
       fn {field, {_message, opts}} -> opts[:path] || field end,
-      fn {_field, {message, opts}} -> interpolate(message, opts) end
+      fn {_field, error} -> ValidationErrors.interpolate_error(error) end
     )
-  end
-
-  defp interpolate(message, opts) do
-    Regex.replace(~r/%{(\w+)}/, message, fn _, key ->
-      opts |> Keyword.get(String.to_existing_atom(key), key) |> to_string()
-    end)
   end
 end
