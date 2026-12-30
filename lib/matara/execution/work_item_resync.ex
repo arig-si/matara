@@ -1,11 +1,19 @@
 defmodule Matara.Execution.WorkItemResync do
-  @moduledoc "Lists the Work Items that still hold a Workbench: not accepted and not cancelled."
+  @moduledoc "Lists the Work Items the Dispatcher looks at: those not accepted and not cancelled, and those with a recorded Workbench."
 
   alias Matara.Access.Scope
+  alias Matara.Execution.Workbenches
   alias Matara.Floors
   alias Matara.Work
 
-  def running_work_item_ids do
+  def work_item_ids do
+    with {:ok, running} <- running_work_item_ids() do
+      recorded = Enum.map(Workbenches.list(), &to_string(&1.work_item_id))
+      {:ok, Enum.uniq(running ++ recorded)}
+    end
+  end
+
+  defp running_work_item_ids do
     with {:ok, floor_ids} <- floor_ids(nil, []) do
       Enum.reduce_while(floor_ids, {:ok, []}, fn floor_id, {:ok, acc} ->
         case running_on(floor_id, nil, acc) do
