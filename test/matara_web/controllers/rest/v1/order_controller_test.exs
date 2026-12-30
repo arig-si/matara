@@ -43,15 +43,16 @@ defmodule MataraWeb.Rest.V1.OrderControllerTest do
       assert_operation_response(conn, "get_order")
     end
 
-    test "rejects a budget one nanodollar above the safe limit", %{conn: conn} do
-      attrs =
-        Map.merge(@create_attrs, %{
-          "floor_id" => floor_fixture().id,
-          "budget_nano" => 9_007_199_254_740_992
-        })
+    test "rejects distinct nanodollar budgets that JavaScript parses as the same number", %{
+      conn: conn
+    } do
+      attrs = Map.put(@create_attrs, "floor_id", floor_fixture().id)
 
-      conn = post(conn, ~p"/rest/v1/orders", JSON.encode!(attrs))
-      assert %{"budget_nano" => [_]} = json_response(conn, 422)["errors"]
+      for budget <- [9_007_199_254_740_992, 9_007_199_254_740_993] do
+        body = JSON.encode!(%{attrs | "budget_nano" => budget})
+        response = post(conn, ~p"/rest/v1/orders", body)
+        assert %{"budget_nano" => [_]} = json_response(response, 422)["errors"]
+      end
     end
 
     test "renders errors when data is invalid", %{conn: conn} do

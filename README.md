@@ -272,17 +272,6 @@ just those tests or `mise exec -- mix test --include slow` to run the full suite
 - Connect an MCP client to `/mcp` with a User's bearer token to submit, monitor, and review Work Orders.
 - [Writing an Extension](docs/writing-an-extension.md) and the [Extension protocol](docs/extension-protocol.md) describe the programs Matara connects to.
 
-REST and MCP represent money as JSON integers in nanodollars (1 USD = 1,000,000,000
-nanodollars). The maximum is 9,007,199,254,740,991 nanodollars, JavaScript's largest
-safe integer. Budgets must stay positive. A signed budget change must be nonzero
-and its magnitude cannot exceed the maximum. Spend is nonnegative. Matara rejects
-a report if it would push the Work Item's own spend or total spend, or any
-ancestor's total spend, above the maximum. The MCP budget tool returns an error
-if the calculated allocation falls outside the safe range.
-
-Older Work Orders and their history may still contain larger numbers. Clients
-that read those records need a JSON parser that preserves large integers.
-
 List Asks with `GET /rest/v1/orders/{id}/asks`. Use `state` and
 `addressed_to=me` to filter results, and `after` and `limit` to paginate.
 Answer with `PUT /rest/v1/asks/{id}/answer` and an `answer` string in the
