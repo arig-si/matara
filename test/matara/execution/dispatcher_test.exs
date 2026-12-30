@@ -2,6 +2,7 @@ defmodule Matara.Execution.DispatcherTest do
   use Matara.DataCase, async: true
 
   import Matara.ExecutionFixtures
+  import MataraWeb.ScriptedWorkbenchProvider, only: [workbench: 4]
 
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
@@ -20,12 +21,31 @@ defmodule Matara.Execution.DispatcherTest do
   alias Matara.WorkFixtures
   alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedExtension
+  alias MataraWeb.ScriptedWorkbenchProvider
 
   @owner %Scope{kind: :user, role: :owner}
 
   setup do
     setup_execution()
   end
+
+  defp record(provider, id) do
+    wb = Ids.new_workbench_id()
+    :ok = WorkerScope.assign(id)
+
+    {:ok, _} =
+      Workbenches.insert(
+        id: wb,
+        work_item_id: TypeID.from_string!(id),
+        provider_id: provider.id,
+        offer: "general",
+        state: :ready
+      )
+
+    to_string(wb)
+  end
+
+  defp lists(wb), do: {:ok, %{"workbenches" => [workbench(wb, "general", "ready", "r")]}}
 
   test "a Work Item that is not projected yet is placed once it is", ctx do
     id = work_item(ctx.provider, %{}, %{"model" => "m"}, project: false)
@@ -106,43 +126,39 @@ defmodule Matara.Execution.DispatcherTest do
     assert to_string(placed) == id
   end
 
-  test "a Workbench recorded for a Work Item that ended while Matara was down is destroyed",
-       ctx do
+  test "a Workbench with no process whose Work Item ended is destroyed by its lifecycle", ctx do
     id = work_item(ctx.provider)
-
-    Matara.ExecutionEvents.watch([:workbench_cleanup, :stop], %{
-      provider_id: to_string(ctx.provider.id)
-    })
-
-    Matara.ExecutionEvents.watch([:workbench, :destroyed], %{work_item_id: id})
-    wb = Ids.new_workbench_id()
-
-    {:ok, _} =
-      Workbenches.insert(
-        id: wb,
-        work_item_id: TypeID.from_string!(id),
-        provider_id: ctx.provider.id,
-        offer: "general",
-        state: :ready
-      )
-
+    wb = record(ctx.provider, id)
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     WorkFixtures.cancel_work_item(member, id, %{})
 
-    shutdown_dispatcher(ctx.options)
+    Matara.ExecutionEvents.watch([:workbench, :destroyed], %{work_item_id: id})
+    {_agent, _provider} = start_agent(ctx, script: %{"workbench/list" => lists(wb)})
 
-    {_agent, _provider} = start_agent(ctx, [])
-    Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
+    Dispatcher.resync(ctx.options)
 
-    wb = to_string(wb)
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 1_000
     assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 1_000
-
-    assert_receive {:telemetry, [:workbench, :destroyed], %{lifetime: _},
-                    %{by: :workbench_cleanup}}
-
-    assert_receive {:telemetry, [:workbench_cleanup, :stop], _, %{destroyed: 1}}, 3_000
+    assert_receive {:telemetry, [:workbench, :destroyed], %{lifetime: _}, _}
+    refute_received {:from_matara, "agent/start", _}
+    refute_received {:from_matara, "agent/attach", _}
     assert {:ok, []} = Execution.list_workbenches(@owner)
+  end
+
+  test "a Workbench with no process whose Work Item is blocked is destroyed, not rejoined", ctx do
+    id = work_item(ctx.provider)
+    wb = record(ctx.provider, id)
+    :ok = WorkerScope.raise_blocker(id, "agent_failed", "boom")
+    assert [_blocker] = blockers(id)
+
+    {_agent, _provider} = start_agent(ctx, script: %{"workbench/list" => lists(wb)})
+    Dispatcher.resync(ctx.options)
+
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 1_000
+    assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 1_000
+    refute_received {:from_matara, "agent/start", _}
+    refute_received {:from_matara, "agent/attach", _}
+    assert [_still_one] = blockers(id)
   end
 
   test "a Work Item that ends after a restart, with the provider connected, has its Workbench destroyed",
@@ -154,6 +170,7 @@ defmodule Matara.Execution.DispatcherTest do
     assert_receive {:prompt, _}
     assert {:ok, %{state: :attached}} = WorkbenchLifecycle.status(ctx.options, id)
 
+    ScriptedWorkbenchProvider.script(provider, "workbench/list", lists(wb))
     shutdown_dispatcher(ctx.options)
 
     shutdown_workers(ctx.options)
@@ -166,35 +183,5 @@ defmodule Matara.Execution.DispatcherTest do
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 1_000
     assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 1_000
     assert {:ok, []} = Execution.list_workbenches(@owner)
-  end
-
-  test "a hold of a cleanup task that is killed is dropped", ctx do
-    id = work_item(ctx.provider)
-    wb = Ids.new_workbench_id()
-
-    {:ok, _} =
-      Workbenches.insert(
-        id: wb,
-        work_item_id: TypeID.from_string!(id),
-        provider_id: ctx.provider.id,
-        offer: "general",
-        state: :ready
-      )
-
-    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-    WorkFixtures.cancel_work_item(member, id, %{})
-
-    {_agent, _provider} = start_agent(ctx, script: %{"workbench/destroy" => {:hold, "destroy"}})
-
-    wb = to_string(wb)
-    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
-    assert %{^id => task} = :sys.get_state(ctx.options.dispatcher).releasing
-
-    down = Process.monitor(task)
-    Process.exit(task, :kill)
-    assert_receive {:DOWN, ^down, :process, ^task, :killed}
-    Dispatcher.settle(ctx.options)
-
-    assert :sys.get_state(ctx.options.dispatcher).releasing == %{}
   end
 end

@@ -61,7 +61,7 @@ defmodule Matara.Execution.EventsTest do
 
     assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 3_000
 
-    assert_receive {:telemetry, [:workbench, :destroyed], %{lifetime: _}, %{by: :worker}}
+    assert_receive {:telemetry, [:workbench, :destroyed], %{lifetime: _}, _}
     refute_received {:execution_work_item, ^id, {:blocker_raised, _}}
   end
 
