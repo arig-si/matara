@@ -10,8 +10,7 @@ defmodule Matara.Extensions.TimersTest do
 
   @identifier "com.example.timers"
   @other "com.example.timers-other"
-  @unknown {:error, -32_013, "Unknown timer"}
-  @invalid {:error, -32_602, "Invalid params"}
+  @unknown {:error, :unknown_timer}
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -28,26 +27,24 @@ defmodule Matara.Extensions.TimersTest do
       })
   end
 
-  defp create(params, identifier \\ @identifier),
-    do: Timers.handle_request(identifier, "timer/create", params)
+  defp create(params, identifier \\ @identifier), do: Timers.create(identifier, params)
 
   defp create!(identifier \\ @identifier) do
-    {:ok, %{"timerId" => timer_id}} =
+    {:ok, timer_id} =
       create(%{"at" => "2099-01-01T12:00:00Z", "payload" => %{}}, identifier)
 
     timer_id
   end
 
-  defp cancel(timer_id, identifier \\ @identifier),
-    do: Timers.handle_request(identifier, "timer/cancel", %{"timerId" => timer_id})
+  defp cancel(timer_id), do: Timers.cancel(@identifier, timer_id)
 
   defp states, do: Oban.Job |> Matara.Repo.all() |> Enum.map(& &1.state) |> Enum.sort()
 
-  describe "timer/create" do
+  describe "create/2" do
     test "schedules the timer at its time and answers its ID" do
       payload = %{"workbenchId" => "wb_1", "repositories" => ["arig-si/matara"], "nul" => <<0>>}
 
-      assert {:ok, %{"timerId" => "tmr_" <> _ = timer_id}} =
+      assert {:ok, "tmr_" <> _ = timer_id} =
                create(%{"at" => "2099-01-01T12:00:00Z", "payload" => payload})
 
       assert [job] = all_enqueued(worker: FireTimer)
@@ -81,7 +78,7 @@ defmodule Matara.Extensions.TimersTest do
             %{"at" => "2099-01-01T12:00:00", "payload" => %{}},
             %{"at" => at, "payload" => too_large}
           ] do
-        assert create(params) == @invalid
+        assert create(params) == {:error, :invalid_timer}
       end
 
       assert all_enqueued(worker: FireTimer) == []
@@ -94,11 +91,11 @@ defmodule Matara.Extensions.TimersTest do
     end
   end
 
-  describe "timer/cancel" do
+  describe "cancel/2" do
     test "cancels a timer once" do
       timer_id = create!()
 
-      assert cancel(timer_id) == {:ok, %{}}
+      assert cancel(timer_id) == :ok
       assert states() == ["cancelled"]
       assert cancel(timer_id) == @unknown
     end
@@ -107,7 +104,7 @@ defmodule Matara.Extensions.TimersTest do
       timer_id = create!()
       Matara.Repo.update_all(Oban.Job, set: [state: "retryable"])
 
-      assert cancel(timer_id) == {:ok, %{}}
+      assert cancel(timer_id) == :ok
     end
 
     test "does not know a fired, a foreign or a missing timer" do
@@ -119,10 +116,6 @@ defmodule Matara.Extensions.TimersTest do
       assert cancel(foreign) == @unknown
       assert cancel("tmr_01kd5qrfm4f8ksy2ay7x1c9v3h") == @unknown
       assert states() == ["completed", "scheduled"]
-    end
-
-    test "refuses params that do not fit" do
-      assert Timers.handle_request(@identifier, "timer/cancel", %{}) == @invalid
     end
   end
 
@@ -142,7 +135,7 @@ defmodule Matara.Extensions.TimersTest do
     assert [%{args: %{"identifier" => @other}}] = all_enqueued(worker: FireTimer)
     assert states() == ["cancelled", "scheduled"]
 
-    assert {:error, -32_603, "Internal error"} =
+    assert {:error, :unregistered} =
              create(%{"at" => "2099-01-01T12:00:00Z", "payload" => %{}})
 
     assert states() == ["cancelled", "scheduled"]

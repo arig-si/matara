@@ -5,7 +5,7 @@ defmodule Matara.Extensions.Supervisor do
   alias Matara.Extensions.ConnectionManager
   alias Matara.Extensions.Health
   alias Matara.Extensions.Protocol.StorageHandler
-  alias Matara.Extensions.Timers
+  alias Matara.Extensions.Protocol.TimerHandler
 
   def child_spec(options),
     do: %{
@@ -15,7 +15,7 @@ defmodule Matara.Extensions.Supervisor do
     }
 
   def start_link(options) do
-    handlers = Map.merge(Timers.handlers(), StorageHandler.handlers())
+    handlers = Map.merge(TimerHandler.handlers(), StorageHandler.handlers())
 
     options =
       options

@@ -1,8 +1,6 @@
 defmodule Matara.Extensions.Timers do
   @moduledoc "The timers Extensions create. Each one is an Oban job."
 
-  @behaviour Matara.Extensions.RequestHandler
-
   import Ecto.Query
 
   alias Matara.Extensions.Extension
@@ -11,42 +9,29 @@ defmodule Matara.Extensions.Timers do
   alias Matara.Ids
   alias Matara.Repo
 
-  @invalid_params -32_602
-  @internal_error -32_603
-  @unknown_timer -32_013
-
-  def handlers, do: %{"timer/create" => __MODULE__, "timer/cancel" => __MODULE__}
-
-  @impl true
-  def handle_request(identifier, "timer/create", params) do
+  def create(identifier, params) do
     received_at = DateTime.utc_now()
 
-    case Timer.new(params) do
-      {:ok, timer} -> create(identifier, timer, received_at)
-      :error -> invalid_params()
+    with {:ok, timer} <- Timer.new(params),
+         true <- registered_since_before?(identifier, received_at) do
+      {:ok, schedule(identifier, timer)}
+    else
+      :error -> {:error, :invalid_timer}
+      false -> {:error, :unregistered}
     end
   end
 
-  def handle_request(identifier, "timer/cancel", %{"timerId" => timer_id})
-      when is_binary(timer_id) do
+  def cancel(identifier, timer_id) do
     with {:ok, _timer_id} <- Ids.parse_timer_id(timer_id),
          cancelled when cancelled > 0 <-
            cancel_jobs(%{identifier: identifier, timer_id: timer_id}) do
-      {:ok, %{}}
+      :ok
     else
-      _unknown -> {:error, @unknown_timer, "Unknown timer"}
+      _unknown -> {:error, :unknown_timer}
     end
   end
 
-  def handle_request(_identifier, "timer/cancel", _params), do: invalid_params()
-
   def cancel_all(identifier), do: cancel_jobs(%{identifier: identifier})
-
-  defp create(identifier, %Timer{} = timer, received_at) do
-    if registered_since_before?(identifier, received_at),
-      do: {:ok, %{"timerId" => schedule(identifier, timer)}},
-      else: {:error, @internal_error, "Internal error"}
-  end
 
   defp registered_since_before?(identifier, time) do
     Repo.exists?(
@@ -79,6 +64,4 @@ defmodule Matara.Extensions.Timers do
 
     cancelled
   end
-
-  defp invalid_params, do: {:error, @invalid_params, "Invalid params"}
 end
