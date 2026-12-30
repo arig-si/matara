@@ -97,6 +97,7 @@
       "Matara.Extensions.ConnectionManager",
       "Matara.Extensions.Connection",
       "Matara.Extensions.Protocol.StorageHandler",
+      "Matara.Extensions.Protocol.TimerHandler",
       "Matara.Extensions.Timers",
       "Matara.Extensions.Storage",
       "Matara.Extensions.Workers.*"
