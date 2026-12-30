@@ -3,10 +3,8 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
 
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
-  alias Matara.Execution.Workbenches
   alias Matara.Extensions
   alias Matara.Extensions.Extension
-  alias Matara.Ids
   alias Matara.Repo
   alias MataraWeb.ScriptedExtension
   alias MataraWeb.WorkItemMcp.InProcess
@@ -19,25 +17,7 @@ defmodule MataraWeb.WorkItemMcp.Tools.MediaToolsTest do
   @input_schema %{"type" => "object", "required" => ["prompt"]}
   @details %{"inputSchema" => @input_schema, "returns" => "One PNG."}
 
-  setup do
-    Extensions.subscribe_to_faults()
-    start_supervised!({MataraWeb.ExtensionAPI.Endpoint, callers: [self()]})
-    assert_receive {:extension_faults, []}, 2_000
-
-    ctx = supplier_fixture()
-    workbench_id = Ids.new_workbench_id()
-
-    {:ok, _workbench} =
-      Workbenches.insert(
-        id: workbench_id,
-        work_item_id: ctx.item_id,
-        provider_id: Ids.new_workbench_provider_id(),
-        offer: "general",
-        state: :ready
-      )
-
-    Map.put(ctx, :workbench_id, to_string(workbench_id))
-  end
+  setup :with_extension_api_and_workbench
 
   defp connect_extension(identifier \\ @identifier) do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
