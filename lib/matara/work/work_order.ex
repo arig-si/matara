@@ -1,7 +1,6 @@
 defmodule Matara.Work.WorkOrder do
   @moduledoc false
 
-  alias Matara.Input
   alias Matara.Money
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
@@ -364,19 +363,23 @@ defmodule Matara.Work.WorkOrder do
   defp check_budget_increase(_work_order, _item, _delta), do: :ok
 
   defp check_new_budget(item, delta) do
-    if (item.budget_nano + delta) in 1..Input.max_bigint(),
+    max = Money.max_nano()
+
+    if (item.budget_nano + delta) in 1..max,
       do: :ok,
-      else: {:error, {:rule, "delta_nano must change the budget to a positive 64-bit value"}}
+      else: {:error, {:rule, "delta_nano must leave a budget between 1 and #{max} nanodollars"}}
   end
 
   defp check_spend(work_order, item, amount) do
-    max = Input.max_bigint()
+    max = Money.max_nano()
 
     if item.own_spend_nano + amount <= max and
          Enum.all?(lineage(work_order, item.id), &(&1.spent_nano + amount <= max)),
        do: :ok,
        else:
-         {:error, {:rule, "amount_nano would exceed 64-bit spend for this item or an ancestor"}}
+         {:error,
+          {:rule,
+           "amount_nano would raise spend above #{max} nanodollars on this Work Item or an ancestor"}}
   end
 
   defp check_budget(work_order, item, events, at, opts \\ []) do

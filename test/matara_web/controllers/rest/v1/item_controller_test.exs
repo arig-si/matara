@@ -99,6 +99,20 @@ defmodule MataraWeb.Rest.V1.ItemControllerTest do
   end
 
   describe "change item budget" do
+    test "rejects an unsafe delta in either direction", %{conn: conn, item: item} do
+      for delta <- [9_007_199_254_740_992, -9_007_199_254_740_992] do
+        body = JSON.encode!(%{"delta_nano" => delta})
+        response = post(conn, ~p"/rest/v1/items/#{item}/change-budget", body)
+        assert %{"delta_nano" => [_]} = json_response(response, 422)["errors"]
+      end
+    end
+
+    test "rejects a safe delta that would make the budget unsafe", %{conn: conn, item: item} do
+      body = JSON.encode!(%{"delta_nano" => 9_007_199_254_740_991})
+      response = post(conn, ~p"/rest/v1/items/#{item}/change-budget", body)
+      assert %{"detail" => "delta_nano" <> _} = json_response(response, 409)["errors"]
+    end
+
     test "renders the Work Item when data is valid", %{conn: conn, item: item} do
       conn = post(conn, ~p"/rest/v1/items/#{item}/change-budget", %{"delta_nano" => 10})
       assert %{"id" => ^item} = json_response(conn, 200)["data"]

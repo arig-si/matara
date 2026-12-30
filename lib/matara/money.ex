@@ -1,8 +1,10 @@
 defmodule Matara.Money do
   @moduledoc "Parse dollars and cents exactly and display nanodollars as currency."
 
-  @max_nano Matara.Input.max_bigint()
+  @max_nano 9_007_199_254_740_991
   @nano_per_cent 10_000_000
+
+  def max_nano, do: @max_nano
 
   def parse(value, field, mode \\ :positive) do
     case decimal(value) do
@@ -60,7 +62,7 @@ defmodule Matara.Money do
 
   defp to_nano(_coef, _shift, field), do: overflow(field)
 
-  defp check_range(nano, _field) when nano in (-@max_nano - 1)..@max_nano//1, do: {:ok, nano}
+  defp check_range(nano, _field) when abs(nano) <= @max_nano, do: {:ok, nano}
   defp check_range(_nano, field), do: overflow(field)
 
   defp precision_error(field),

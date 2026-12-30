@@ -115,6 +115,7 @@ defmodule MataraWeb.Rest.Schemas do
   defdelegate id, to: OpenApi, as: :uuid
   defdelegate integer(minimum), to: OpenApi
   defdelegate key, to: OpenApi
+  defdelegate nanodollars(), to: OpenApi
   defdelegate nullable(schema), to: OpenApi
   defdelegate object(properties, required \\ nil), to: OpenApi
   defdelegate required_text(max), to: OpenApi
@@ -130,8 +131,6 @@ defmodule MataraWeb.Rest.Schemas do
   def work_item_id, do: work_id("wi")
   def workbench_provider_id, do: work_id("wprv")
 
-  def signed_integer, do: integer(-9_223_372_036_854_775_808)
-
   def order_owner_fields do
     %{customer_id: nullable(id()), due_on: nullable(%Schema{type: :string, format: :date})}
   end
@@ -141,7 +140,7 @@ defmodule MataraWeb.Rest.Schemas do
       title: required_text(1_000),
       request: required_text(100_000),
       acceptance: nullable(text(100_000)),
-      budget_nano: integer(1),
+      budget_nano: OpenApi.nanodollars(1),
       attachments: attachments()
     }
   end
