@@ -78,7 +78,7 @@ defmodule MataraWeb.Rest.V1.ItemController do
     command(
       :change_item_budget,
       object(%{delta_nano: Schemas.nanodollars()}),
-      "Apply a nonzero signed delta_nano. The resulting budget must be between 1 and #{Matara.Money.max_nano()} nanodollars."
+      "Increase or decrease the Work Item's budget."
     )
   end
 

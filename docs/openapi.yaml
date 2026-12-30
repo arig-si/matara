@@ -2102,7 +2102,7 @@ paths:
     post:
       callbacks: {}
       deprecated: false
-      description: Apply a nonzero signed delta_nano. The resulting budget must be between 1 and 9007199254740991 nanodollars.
+      description: Increase or decrease the Work Item's budget.
       operationId: change_item_budget
       parameters:
         - description: Resource identifier
@@ -2126,7 +2126,7 @@ paths:
               required:
                 - delta_nano
               type: object
-        description: Apply a nonzero signed delta_nano. The resulting budget must be between 1 and 9007199254740991 nanodollars.
+        description: Increase or decrease the Work Item's budget.
         required: true
       responses:
         "200":
