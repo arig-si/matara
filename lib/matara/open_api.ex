@@ -61,6 +61,9 @@ defmodule Matara.OpenApi do
       maximum: 9_223_372_036_854_775_807
     }
 
+  def nanodollars(minimum \\ -Matara.Money.max_nano()),
+    do: %{integer(minimum) | maximum: Matara.Money.max_nano()}
+
   def nullable(schema), do: %{schema | nullable: true}
 
   def object(properties, required \\ nil) do

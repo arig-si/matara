@@ -55,6 +55,14 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
     assert %{"tools" => tools, "resultType" => "complete"} =
              result(authenticated, "tools/list")
 
+    schemas = Map.new(tools, &{&1["name"], &1["inputSchema"]["properties"]})
+
+    assert %{"minimum" => 1, "maximum" => 9_007_199_254_740_991} =
+             schemas["create_work_order"]["budget_nano"]
+
+    assert %{"minimum" => -9_007_199_254_740_991, "maximum" => 9_007_199_254_740_991} =
+             schemas["add_budget"]["delta_nano"]
+
     assert %{"tools" => ^tools} = authenticated |> legacy_session() |> legacy_result("tools/list")
     assert "list_floors" in Enum.map(tools, & &1["name"])
   end
@@ -186,8 +194,9 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
 
     for {delta, result} <- [
           {oversized, :invalid_params},
-          {"9223372036854775808", :invalid_params},
-          {"9223372036854775807", :not_found}
+          {"9007199254740992", :invalid_params},
+          {"-9007199254740992", :invalid_params},
+          {"9007199254740991", :not_found}
         ] do
       body = """
       {"jsonrpc":"2.0","id":"amount","method":"tools/call","params":{

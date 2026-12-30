@@ -258,7 +258,6 @@
       "Matara.Execution.Blockers",
       "Matara.Execution.ProviderReplies",
       "Matara.Execution.WorkbenchTransitions",
-      "Matara.Execution.AgentEffects",
       "Matara.Execution.Backoff",
       "Matara.Execution.DispatcherDecisions"
     ],

@@ -5,7 +5,6 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   alias Matara.Access.Scope
   alias Matara.Execution.Acp
   alias Matara.Execution.AcpLinks
-  alias Matara.Execution.AgentEffects
   alias Matara.Execution.Backoff
   alias Matara.Execution.Blockers
   alias Matara.Execution.MessageStream
@@ -882,14 +881,14 @@ defmodule Matara.Execution.WorkbenchLifecycle do
 
   defp run_effects(effects, data, actions) do
     Enum.reduce_while(effects, {:keep_state, data, actions}, fn effect, {_kept, data, actions} ->
-      case perform(AgentEffects.command(effect), data, actions) do
+      case perform(effect, data, actions) do
         {:keep_state, _data, _actions} = kept -> {:cont, kept}
         transition -> {:halt, transition}
       end
     end)
   end
 
-  defp perform(:agent_ready, data, actions) do
+  defp perform(:ready, data, actions) do
     WorkItemEvents.publish(
       data.work_item_id,
       {:agent_started, %{restarted?: data.stream.link.generation > 0}}
@@ -898,20 +897,20 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     continue(decide(agent_started(data, :fresh)), actions)
   end
 
-  defp perform(:start_unprompted_turn, data, actions) do
+  defp perform(:unprompted_started, data, actions) do
     Timekeeping.turn_started(data.timesheet)
     {:keep_state, data, actions}
   end
 
-  defp perform(:end_unprompted_turn, data, actions) do
+  defp perform(:unprompted_ended, data, actions) do
     Timekeeping.turn_ended(data.timesheet)
     {:keep_state, data, actions}
   end
 
-  defp perform({:start_tool, key, request}, data, actions),
+  defp perform({:tool_request, key, request}, data, actions),
     do: {:keep_state, start_tool(data, key, request), actions}
 
-  defp perform({:report_cost, cost}, data, actions) do
+  defp perform({:cost, cost}, data, actions) do
     reported =
       Spend.observe(
         data.work_item_id,
@@ -930,13 +929,14 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     end
   end
 
-  defp perform({:end_turn, outcome}, data, actions) do
+  defp perform({:turn_ended, outcome}, data, actions) do
     Timekeeping.turn_ended(data.timesheet)
     WorkItemEvents.publish(data.work_item_id, {:turn_ended, outcome})
     continue(turn_ended(stop_turn_span(data, outcome), outcome), actions)
   end
 
-  defp perform({:close, blocker}, data, actions), do: close(data, blocker, actions)
+  defp perform({:failed, reason}, data, actions),
+    do: close(data, Blockers.from_failure(reason), actions)
 
   defp continue({:keep_state, data, more}, actions), do: {:keep_state, data, actions ++ more}
 

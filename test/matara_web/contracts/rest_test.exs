@@ -21,6 +21,34 @@ defmodule MataraWeb.Contracts.RestTest do
              document["paths"]["/rest/v1/tokens/{id}"]
   end
 
+  test "OpenAPI limits monetary integers on requests and responses" do
+    document = build_conn() |> get("/rest/v1/openapi.json") |> json_response(200)
+
+    fields = fn path ->
+      body = document["paths"][path]["post"]["requestBody"]
+      body["content"]["application/json"]["schema"]["properties"]
+    end
+
+    assert_money(fields.("/rest/v1/orders")["budget_nano"], 1)
+
+    assert_money(
+      fields.("/rest/v1/items/{id}/change-budget")["delta_nano"],
+      -9_007_199_254_740_991
+    )
+
+    for name <- ~w(ChildWorkItem WorkItem WorkItemDetail WorkItemListEntry) do
+      properties = document["components"]["schemas"][name]["properties"]
+      assert_money(properties["budget_nano"], 1)
+      assert_money(properties["spent_nano"], 0)
+      if name != "ChildWorkItem", do: assert_money(properties["own_spend_nano"], 0)
+    end
+  end
+
+  defp assert_money(property, minimum) do
+    assert %{"type" => "integer", "minimum" => ^minimum, "maximum" => 9_007_199_254_740_991} =
+             property
+  end
+
   test "refuses a Worker's token" do
     principal = %Principal{kind: "worker", id: "wi_1"}
     {:ok, %{token: token}} = Access.create_token(%{principal: principal})
