@@ -13,7 +13,7 @@ defmodule Matara.Execution.Telemetry do
     end)
   end
 
-  def workbench_destroyed(workbench, by) do
+  def workbench_destroyed(workbench) do
     emit(
       %{
         work_item_id: workbench.work_item_id,
@@ -21,8 +21,7 @@ defmodule Matara.Execution.Telemetry do
         provider_id: workbench.provider_id
       },
       [:workbench, :destroyed],
-      %{lifetime: since_recorded(workbench.inserted_at)},
-      %{by: by}
+      %{lifetime: since_recorded(workbench.inserted_at)}
     )
   end
 

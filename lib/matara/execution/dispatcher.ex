@@ -39,7 +39,6 @@ defmodule Matara.Execution.Dispatcher do
       timers: %{},
       cleaning_up: %{},
       again: MapSet.new(),
-      releasing: %{},
       closed: %{},
       resyncing: nil,
       settlers: []
@@ -56,15 +55,6 @@ defmodule Matara.Execution.Dispatcher do
     do: GenServer.cast(options.dispatcher, {:ensure, to_string(work_item_id)})
 
   def resync(%TreeConfig{} = options), do: GenServer.call(options.dispatcher, :resync, :infinity)
-
-  def hold(%TreeConfig{} = options, work_item_id) do
-    GenServer.call(options.dispatcher, {:hold, to_string(work_item_id)})
-  catch
-    :exit, _reason -> :busy
-  end
-
-  def release(%TreeConfig{} = options, work_item_id),
-    do: GenServer.cast(options.dispatcher, {:release, to_string(work_item_id)})
 
   def settle(%TreeConfig{} = options), do: GenServer.call(options.dispatcher, :settle, :infinity)
 
@@ -90,26 +80,12 @@ defmodule Matara.Execution.Dispatcher do
   def handle_call(:resync, from, state),
     do: {:noreply, %{state | settlers: [from | state.settlers]} |> start_resync() |> release()}
 
-  def handle_call({:hold, work_item_id}, {pid, _tag}, state) do
-    if not running?(state, work_item_id) and not is_map_key(state.releasing, work_item_id) and
-         cleaning_up?(state, pid) do
-      {:reply, :ok, %{state | releasing: Map.put(state.releasing, work_item_id, pid)}}
-    else
-      {:reply, :busy, state}
-    end
-  end
-
   def handle_call(:settle, from, state),
     do: {:noreply, release(%{state | settlers: [from | state.settlers]})}
 
   @impl true
   def handle_cast({:ensure, work_item_id}, state),
     do: {:noreply, state |> prepare(work_item_id) |> release()}
-
-  def handle_cast({:release, work_item_id}, state) do
-    state = %{state | releasing: Map.delete(state.releasing, work_item_id)}
-    {:noreply, state |> prepare(work_item_id) |> release()}
-  end
 
   @impl true
   def handle_info({:extension_faults, []}, state),
@@ -182,8 +158,7 @@ defmodule Matara.Execution.Dispatcher do
   def handle_info({ref, _result}, %State{cleaning_up: cleaning_up} = state)
       when is_map_key(cleaning_up, ref) do
     Process.demonitor(ref, [:flush])
-    {_provider_id, pid} = cleaning_up[ref]
-    {:noreply, state |> cleanup_finished(ref, pid) |> release()}
+    {:noreply, state |> cleanup_finished(ref) |> release()}
   end
 
   def handle_info({:DOWN, ref, :process, _pid, reason}, %State{preparing: preparing} = state)
@@ -199,8 +174,8 @@ defmodule Matara.Execution.Dispatcher do
     {:noreply, release(%{state | resyncing: nil})}
   end
 
-  def handle_info({:DOWN, ref, :process, pid, _reason}, %State{cleaning_up: rec} = state)
-      when is_map_key(rec, ref), do: {:noreply, state |> cleanup_finished(ref, pid) |> release()}
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %State{cleaning_up: rec} = state)
+      when is_map_key(rec, ref), do: {:noreply, state |> cleanup_finished(ref) |> release()}
 
   def handle_info({:DOWN, ref, :process, _pid, reason}, %State{monitors: monitors} = state)
       when is_map_key(monitors, ref) do
@@ -261,7 +236,17 @@ defmodule Matara.Execution.Dispatcher do
   defp prepared(state, work_item_id, {:ok, need}),
     do: state |> drop_need(work_item_id) |> place(need)
 
-  defp prepared(state, work_item_id, :unwanted), do: forget(state, work_item_id)
+  defp prepared(state, work_item_id, :unwanted),
+    do: state |> forget(work_item_id) |> resume(work_item_id)
+
+  defp resume(state, work_item_id) do
+    with false <- running?(state, work_item_id),
+         {:ok, workbench} <- recorded_workbench(state.options, work_item_id) do
+      launch(state, workbench, true)
+    else
+      _running_or_none -> state
+    end
+  end
 
   defp forget(state, work_item_id) do
     with {timesheet, _reason} <- state.waits[work_item_id],
@@ -309,18 +294,9 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   defp place(state, need) do
-    work_item_id = need.work_item_id
-
-    cond do
-      running?(state, work_item_id) ->
-        forget(state, work_item_id)
-
-      is_map_key(state.releasing, work_item_id) ->
-        explain(state, need, "its Workbench is being released")
-
-      true ->
-        place_free(state, need)
-    end
+    if running?(state, need.work_item_id),
+      do: forget(state, need.work_item_id),
+      else: place_free(state, need)
   end
 
   defp running?(state, work_item_id),
@@ -424,21 +400,8 @@ defmodule Matara.Execution.Dispatcher do
     end)
   end
 
-  defp cleaning_up?(state, pid),
-    do: Enum.any?(state.cleaning_up, fn {_ref, {_provider_id, task_pid}} -> task_pid == pid end)
-
-  defp cleanup_finished(state, ref, pid) do
-    {held, releasing} =
-      Enum.split_with(state.releasing, fn {_id, task_pid} -> task_pid == pid end)
-
-    state = %{
-      state
-      | cleaning_up: Map.delete(state.cleaning_up, ref),
-        releasing: Map.new(releasing)
-    }
-
-    Enum.reduce(held, state, fn {work_item_id, _pid}, state -> prepare(state, work_item_id) end)
-  end
+  defp cleanup_finished(state, ref),
+    do: %{state | cleaning_up: Map.delete(state.cleaning_up, ref)}
 
   defp closed(state, work_item_id),
     do: %{
@@ -456,7 +419,7 @@ defmodule Matara.Execution.Dispatcher do
   defp start_resync(%State{resyncing: nil} = state) do
     task =
       Task.Supervisor.async_nolink(state.options.tasks, fn ->
-        WorkItemResync.running_work_item_ids()
+        WorkItemResync.work_item_ids()
       end)
 
     %{state | resyncing: task.ref}
@@ -487,17 +450,15 @@ defmodule Matara.Execution.Dispatcher do
   defp cleanup_all(state), do: Enum.reduce(Map.keys(state.offers), state, &cleanup(&2, &1))
 
   defp cleanup(state, provider_id) do
-    if Enum.any?(state.cleaning_up, fn {_ref, {id, _pid}} -> id == provider_id end) do
+    if provider_id in Map.values(state.cleaning_up) do
       state
     else
-      options = state.options
-
       task =
-        Task.Supervisor.async_nolink(options.tasks, fn ->
-          WorkbenchCleanup.run(options, provider_id)
+        Task.Supervisor.async_nolink(state.options.tasks, fn ->
+          WorkbenchCleanup.run(provider_id)
         end)
 
-      %{state | cleaning_up: Map.put(state.cleaning_up, task.ref, {provider_id, task.pid})}
+      %{state | cleaning_up: Map.put(state.cleaning_up, task.ref, provider_id)}
     end
   end
 

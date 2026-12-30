@@ -366,15 +366,14 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       end)
 
   defp go(:preparing, data) do
-    with {:ok, data} <- ensure_station(data),
-         {:ok, data} <- ensure_system(data),
-         {:ok, data} <- ensure_subscribed(data) do
-      case Work.fetch_worker_wake(WorkerScope.scope(data.work_item_id), data.work_item_id) do
-        {:ok, %{ended: true}} -> close(data, :done)
-        _other -> load_link(data)
-      end
-    else
-      {:error, _reason} -> retry(data)
+    case ensure_subscribed(data) do
+      {:ok, data} ->
+        if ended?(data) or Work.work_item_blocked?(data.work_item_id),
+          do: close(data, :done),
+          else: prepare(data)
+
+      {:error, _reason} ->
+        retry(data)
     end
   end
 
@@ -582,7 +581,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
 
   defp apply_decision(:destroyed, data) do
     with {:ok, workbench} <- delete_workbench(data),
-         do: Telemetry.workbench_destroyed(workbench, :worker)
+         do: Telemetry.workbench_destroyed(workbench)
 
     closing_step(%{data | destroyed?: true})
   end
@@ -721,6 +720,15 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     end
   end
 
+  defp prepare(data) do
+    with {:ok, data} <- ensure_station(data),
+         {:ok, data} <- ensure_system(data) do
+      load_link(data)
+    else
+      {:error, _reason} -> retry(data)
+    end
+  end
+
   defp ensure_station(%Data{harness: harness} = data) when is_binary(harness), do: {:ok, data}
 
   defp ensure_station(data) do
@@ -757,6 +765,20 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     with :ok <- Work.subscribe_inbox(WorkerScope.scope(data.work_item_id), data.work_item_id),
          :ok <- Work.subscribe_work_item_ended(data.work_item_id) do
       {:ok, %{data | subscribed?: true}}
+    end
+  end
+
+  defp ended?(data) do
+    scope = WorkerScope.scope(data.work_item_id)
+
+    item_ended?(data.work_item_id) or
+      match?({:ok, %{ended: true}}, Work.fetch_worker_wake(scope, data.work_item_id))
+  end
+
+  defp item_ended?(work_item_id) do
+    case Work.fetch_work_item(work_item_id) do
+      {:ok, item} -> Work.work_item_ended?(item)
+      {:error, :not_found} -> false
     end
   end
 
