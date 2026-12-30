@@ -38,6 +38,12 @@ defmodule Matara.MoneyTest do
       assert Money.parse("1e999", "Budget") == {:error, message}
     end
 
+    test "accepts the last whole cent in range and rejects the next in either direction" do
+      assert Money.parse("9007199.25", "Budget") == {:ok, 9_007_199_250_000_000}
+      assert Money.parse("9007199.26", "Budget") == {:error, "Budget is too large"}
+      assert Money.parse("-9007199.26", "Change", :signed) == {:error, "Change is too large"}
+    end
+
     test "rejects an amount that does not fit the nanodollar range" do
       assert Money.parse("$9999999999999999999", "Budget") == {:error, "Budget is too large"}
       assert Money.parse("1e40", "Budget") == {:error, "Budget is too large"}

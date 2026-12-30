@@ -17,10 +17,10 @@ defmodule MataraWeb.WorkItemMcp.Tools.AddBudgetTest do
              })
   end
 
-  test "its schema refuses an amount that is not a positive integer" do
+  test "its schema requires a positive safe integer amount" do
     id = "wi_01h2xcejqtf2nbrexx3vqjhp41"
 
-    for amount <- [0, -1, "5", 0.5] do
+    for amount <- [0, -1, "5", 0.5, 9_007_199_254_740_992] do
       assert {:error, [_ | _]} =
                AddBudget.mcp_schema(%{"work_item_id" => id, "amount_nano" => amount})
     end

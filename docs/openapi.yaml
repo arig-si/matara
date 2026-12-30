@@ -2102,7 +2102,7 @@ paths:
     post:
       callbacks: {}
       deprecated: false
-      description: Change budget takes a signed delta_nano.
+      description: Increase or decrease the Work Item's budget.
       operationId: change_item_budget
       parameters:
         - description: Resource identifier
@@ -2120,13 +2120,13 @@ paths:
               properties:
                 delta_nano:
                   format: int64
-                  maximum: 9223372036854775807
-                  minimum: -9223372036854775808
+                  maximum: 9007199254740991
+                  minimum: -9007199254740991
                   type: integer
               required:
                 - delta_nano
               type: object
-        description: Change budget takes a signed delta_nano.
+        description: Increase or decrease the Work Item's budget.
         required: true
       responses:
         "200":
@@ -2783,7 +2783,7 @@ paths:
                   type: array
                 budget_nano:
                   format: int64
-                  maximum: 9223372036854775807
+                  maximum: 9007199254740991
                   minimum: 1
                   type: integer
                 customer_email:
@@ -6525,7 +6525,7 @@ components:
       properties:
         budget_nano:
           format: int64
-          maximum: 9223372036854775807
+          maximum: 9007199254740991
           minimum: 1
           type: integer
         id:
@@ -6537,7 +6537,7 @@ components:
           type: string
         spent_nano:
           format: int64
-          maximum: 9223372036854775807
+          maximum: 9007199254740991
           minimum: 0
           type: integer
         state:
@@ -7407,7 +7407,7 @@ components:
           type: array
         budget_nano:
           format: int64
-          maximum: 9223372036854775807
+          maximum: 9007199254740991
           minimum: 1
           type: integer
         commitment:
@@ -7423,7 +7423,7 @@ components:
           type: string
         own_spend_nano:
           format: int64
-          maximum: 9223372036854775807
+          maximum: 9007199254740991
           minimum: 0
           type: integer
         parent_id:
@@ -7451,7 +7451,7 @@ components:
           type: integer
         spent_nano:
           format: int64
-          maximum: 9223372036854775807
+          maximum: 9007199254740991
           minimum: 0
           type: integer
         state:
@@ -7607,7 +7607,7 @@ components:
           type: array
         budget_nano:
           format: int64
-          maximum: 9223372036854775807
+          maximum: 9007199254740991
           minimum: 1
           type: integer
         commitment:
@@ -7623,7 +7623,7 @@ components:
           type: string
         own_spend_nano:
           format: int64
-          maximum: 9223372036854775807
+          maximum: 9007199254740991
           minimum: 0
           type: integer
         parent_id:
@@ -7655,7 +7655,7 @@ components:
           type: integer
         spent_nano:
           format: int64
-          maximum: 9223372036854775807
+          maximum: 9007199254740991
           minimum: 0
           type: integer
         state:
@@ -7783,7 +7783,7 @@ components:
           type: array
         budget_nano:
           format: int64
-          maximum: 9223372036854775807
+          maximum: 9007199254740991
           minimum: 1
           type: integer
         commitment:
@@ -7802,7 +7802,7 @@ components:
           type: string
         own_spend_nano:
           format: int64
-          maximum: 9223372036854775807
+          maximum: 9007199254740991
           minimum: 0
           type: integer
         parent_id:
@@ -7830,7 +7830,7 @@ components:
           type: integer
         spent_nano:
           format: int64
-          maximum: 9223372036854775807
+          maximum: 9007199254740991
           minimum: 0
           type: integer
         state:

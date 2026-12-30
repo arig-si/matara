@@ -6,6 +6,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   alias Matara.Access.Scope
   alias Matara.Floors
   alias Matara.Ids
+  alias Matara.Money
   alias Matara.Page
   alias Matara.Repo
   alias Matara.Repositories
@@ -52,8 +53,14 @@ defmodule Matara.Work.UseCases.WorkItems do
   end
 
   def fetch_budget(scope, work_item_id) do
-    with {:ok, item} <- authorize_read(scope, :fetch_budget, work_item_id),
-         do: {:ok, budget(item)}
+    with {:ok, item} <- authorize_read(scope, :fetch_budget, work_item_id) do
+      allocation = budget(item)
+      max = Money.max_nano()
+
+      if abs(allocation.unallocated_nano) <= max and allocation.held_nano <= max,
+        do: {:ok, allocation},
+        else: {:error, {:rule, "Budget allocation exceeds the safe range in nanodollars."}}
+    end
   end
 
   defp budget(item) do

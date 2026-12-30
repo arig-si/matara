@@ -77,8 +77,8 @@ defmodule MataraWeb.Rest.V1.ItemController do
   def open_api_operation(:change_budget) do
     command(
       :change_item_budget,
-      object(%{delta_nano: Schemas.signed_integer()}),
-      "Change budget takes a signed delta_nano."
+      object(%{delta_nano: Schemas.nanodollars()}),
+      "Increase or decrease the Work Item's budget."
     )
   end
 

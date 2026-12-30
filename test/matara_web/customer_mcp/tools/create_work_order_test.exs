@@ -67,8 +67,8 @@ defmodule MataraWeb.CustomerMcp.Tools.CreateWorkOrderTest do
     assert {:error, %{"code" => "forbidden"}} = call_tool(CreateWorkOrder, user(:viewer), args)
   end
 
-  test "its schema refuses a budget that is not a positive integer", %{args: args} do
-    for budget <- [0, "100", 10.5] do
+  test "its schema requires a positive safe integer budget", %{args: args} do
+    for budget <- [0, "100", 10.5, 9_007_199_254_740_992] do
       assert {:error, [_ | _]} = CreateWorkOrder.mcp_schema(%{args | "budget_nano" => budget})
     end
   end

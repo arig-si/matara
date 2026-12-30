@@ -22,7 +22,7 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
         "floor_id" => floor,
         "title" => "MCP walkthrough",
         "request" => "Deliver the change.",
-        "budget_nano" => 9_223_372_036_854_775_807
+        "budget_nano" => 9_007_199_254_740_991
       })
 
     scope = worker_scope(item)
@@ -34,6 +34,11 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
     assert descriptions["answer"] =~ both_meanings
 
     schemas = Map.new(tools, &{&1["name"], &1["inputSchema"]})
+
+    assert schemas["create_work_item"]["properties"]["budget_nano"]["maximum"] ==
+             9_007_199_254_740_991
+
+    assert schemas["add_budget"]["properties"]["amount_nano"]["maximum"] == 9_007_199_254_740_991
     assert %{"required" => ["text"], "properties" => ask_fields} = schemas["ask"]
     assert Enum.sort(Map.keys(ask_fields)) == ~w(regarding text wait work_item_id)
 
@@ -57,7 +62,7 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
 
     assert %{"id" => ^order} = call.("work_order", "{}", false)
 
-    assert %{"request" => "Deliver the change.", "budget_nano" => 9_223_372_036_854_775_807} =
+    assert %{"request" => "Deliver the change.", "budget_nano" => 9_007_199_254_740_991} =
              call.("work_item", "{}", false)
 
     assert %{"state" => "in_work"} =
@@ -66,14 +71,14 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
     assert %{"code" => "rule"} = call.("commit_work_item", ~s({"understanding":"Again"}), true)
 
     child =
-      ~s({"supplier":"build","title":"Child","request":"Build","acceptance":"Works","budget_nano":9007199254740991})
+      ~s({"supplier":"build","title":"Child","request":"Build","acceptance":"Works","budget_nano":9007199254740990})
 
-    assert %{"id" => child_id, "budget_nano" => 9_007_199_254_740_991} =
+    assert %{"id" => child_id, "budget_nano" => 9_007_199_254_740_990} =
              call.("create_work_item", child, false)
 
-    amount = ~s({"work_item_id":"#{child_id}","amount_nano":30000000})
+    amount = ~s({"work_item_id":"#{child_id}","amount_nano":1})
 
-    assert %{"budget_nano" => 9_007_199_284_740_991} =
+    assert %{"budget_nano" => 9_007_199_254_740_991} =
              call.("add_budget", amount, false)
 
     assert %{"data" => [%{"name" => "build"}]} = call.("stations", "{}", false)

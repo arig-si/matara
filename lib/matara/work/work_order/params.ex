@@ -6,6 +6,7 @@ defmodule Matara.Work.WorkOrder.Params do
 
   alias Matara.Ids
   alias Matara.Input
+  alias Matara.Money
 
   @submit_work_order %{
     floor_id: :any,
@@ -37,7 +38,7 @@ defmodule Matara.Work.WorkOrder.Params do
     |> validate(:acceptance, 100_000)
     |> validate_number(:budget_nano,
       greater_than: 0,
-      less_than_or_equal_to: Input.max_bigint()
+      less_than_or_equal_to: Money.max_nano()
     )
     |> validate_one_customer()
     |> apply_action(:submit_work_order)
@@ -107,7 +108,7 @@ defmodule Matara.Work.WorkOrder.Params do
     |> validate(:acceptance, 100_000)
     |> validate_number(:budget_nano,
       greater_than: 0,
-      less_than_or_equal_to: Input.max_bigint()
+      less_than_or_equal_to: Money.max_nano()
     )
     |> validate(:supplier, 64, :nonempty_string)
     |> update_change(:id, &parse_work_item_id/1)
@@ -192,7 +193,7 @@ defmodule Matara.Work.WorkOrder.Params do
     |> validate_required([:amount_nano])
     |> validate_number(:amount_nano,
       greater_than_or_equal_to: 0,
-      less_than_or_equal_to: Input.max_bigint()
+      less_than_or_equal_to: Money.max_nano()
     )
     |> apply_action(:report_spend)
     |> case do
@@ -203,20 +204,16 @@ defmodule Matara.Work.WorkOrder.Params do
 
   def change_budget(attrs) do
     types = %{delta_nano: :integer}
-    max = Input.max_bigint()
+    max = Money.max_nano()
 
     {blank(types), types}
     |> cast(attrs, Map.keys(types), empty_values: [])
     |> validate_required([:delta_nano])
     |> validate_number(:delta_nano,
-      greater_than_or_equal_to: -max - 1,
+      greater_than_or_equal_to: -max,
       less_than_or_equal_to: max
     )
-    |> validate_change(:delta_nano, fn _, delta ->
-      if delta == 0,
-        do: [delta_nano: "must change the budget to a positive 64-bit value"],
-        else: []
-    end)
+    |> validate_exclusion(:delta_nano, [0], message: "must be nonzero")
     |> apply_action(:change_budget)
   end
 

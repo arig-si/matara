@@ -63,9 +63,9 @@ defmodule Matara.Work.Views.WorkItem do
     source: [:acceptance_text, :body]
   )
 
-  open_api_property(key: :budget_nano, schema: integer(1))
-  open_api_property(key: :own_spend_nano, schema: integer(0))
-  open_api_property(key: :spent_nano, schema: integer(0))
+  open_api_property(key: :budget_nano, schema: nanodollars(1))
+  open_api_property(key: :own_spend_nano, schema: nanodollars(0))
+  open_api_property(key: :spent_nano, schema: nanodollars(0))
   open_api_property(key: :state, schema: enum(Enum.map(WorkItemState.values(), &to_string/1)))
   open_api_property(key: :attempt, schema: integer(1))
   open_api_property(key: :push_back_count, schema: integer(0))

@@ -248,6 +248,18 @@ defmodule Matara.Execution.ReviewTest do
     assert spent(id) == 800_000_000
   end
 
+  @tag capture_log: true
+  test "an unsafe cumulative cost leaves the last spend report intact", ctx do
+    run = running_agent(ctx, cost: %{"amount" => 0.5, "currency" => "USD"})
+    await_cost(run.id, 500_000_000)
+    ScriptedAgent.set_cost(run.agent, %{"amount" => 1.0e308, "currency" => "USD"})
+    amend_committed_work_item(run.id)
+    assert_receive {:prompt, _}
+    await_turn_end(run.id)
+    assert %{reported_nano: 500_000_000} = AcpLinks.fetch(run.wb)
+    assert spent(run.id) == 500_000_000
+  end
+
   test "what was reported is stored at once", ctx do
     run = running_agent(ctx, cost: %{"amount" => 0.5, "currency" => "USD"})
     await_cost(run.id, 500_000_000)
