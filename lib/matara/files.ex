@@ -13,9 +13,12 @@ defmodule Matara.Files do
 
   alias Elixir.File.Error
   alias Matara.Files.File
+  alias Matara.Files.Release
   alias Matara.Files.Storage
   alias Matara.Files.Upload
   alias Matara.Repo
+
+  @registration_timeout to_timeout(minute: 3)
 
   defdelegate authorize(action, scope, params), to: Matara.Files.Policy
 
@@ -102,19 +105,22 @@ defmodule Matara.Files do
   @doc """
   Deletes the Files and removes the bytes of each digest no remaining row uses.
 
-  Takes Files as `get_files/2` returned them. The owner deletes its rows first:
-  a File an owner row still holds is refused with `{:error, :held}`. Call it
-  after the owner's transaction commits.
+  Takes File IDs and digests, or digests alone for unowned bytes. Keep both
+  for retries, even if the File rows
+  are already gone. A File an owner row still holds is refused with
+  `{:error, :held}`. Call it after the owner's transaction commits.
   """
   def delete_files(scope, files) do
     with :ok <- Bodyguard.permit(__MODULE__, :delete_files, scope),
-         :ok <- delete_rows(Enum.map(files, & &1.id)) do
+         :ok <- delete_rows(for %{id: id} <- files, do: id) do
       files
       |> Enum.map(& &1.sha256)
       |> Enum.uniq()
       |> Enum.each(&remove_unused/1)
     end
   end
+
+  defp delete_rows([]), do: :ok
 
   defp delete_rows(ids) do
     Repo.transact(fn ->
@@ -191,12 +197,60 @@ defmodule Matara.Files do
 
   @doc "Stores one upload and records it with `record`."
   def with_upload(scope, path, content_type, record) do
-    case with_uploads(scope, [%{path: path, content_type: content_type}], record) do
-      {:error, {:upload, _, %Error{reason: :efbig}}} -> Upload.size_error()
-      {:error, {:upload, _, error}} -> raise error
-      result -> result
+    scope
+    |> with_uploads([%{path: path, content_type: content_type}], record)
+    |> single_upload_result()
+  end
+
+  @doc "Runs deferred publication and owner registration in a new transaction."
+  def with_deferred_upload(scope, path, record) do
+    if Repo.in_transaction?(),
+      do: raise(ArgumentError, "deferred upload requires a new transaction")
+
+    with :ok <- Bodyguard.permit(__MODULE__, :with_uploads, scope) do
+      {backend, config} = Storage.backend()
+
+      [%{path: path}]
+      |> backend.with_uploads([{:defer_publish, true} | config], fn batch ->
+        register_deferred(batch, record)
+      end)
+      |> single_upload_result()
     end
   end
+
+  defp register_deferred({uploads, publish}, record) do
+    publication = make_ref()
+
+    track_publish = fn upload ->
+      with :ok <- publish.(upload) do
+        Process.put(publication, upload.metadata.sha256)
+        :ok
+      end
+    end
+
+    try do
+      case Repo.transact(fn -> record.({uploads, track_publish}) end,
+             timeout: @registration_timeout
+           ) do
+        {:ok, _} = registered ->
+          Process.delete(publication)
+          registered
+
+        error ->
+          error
+      end
+    after
+      if digest = Process.delete(publication) do
+        Oban.insert!(Release.new(%{files: [%{sha256: digest}]}))
+      end
+    end
+  end
+
+  defp single_upload_result({:error, {:upload, _, %Error{reason: :efbig}}}),
+    do: Upload.size_error()
+
+  defp single_upload_result({:error, {:upload, _, error}}), do: raise(error)
+  defp single_upload_result(result), do: result
 
   defp fields, do: [:sha256, :size, :media_type]
   defp metadata(file), do: Map.take(file, [:id, :sha256, :media_type, :size])

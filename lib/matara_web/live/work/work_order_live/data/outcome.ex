@@ -12,6 +12,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Outcome do
       status: :none,
       result: nil,
       attachments: [],
+      files: [],
       cancel_reason: nil,
       attempt: nil,
       delivered_at: nil,
@@ -30,6 +31,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Outcome do
           status: if(state == "accepted", do: :accepted, else: :delivered),
           result: root.result,
           attachments: for(a <- root.returned_attachments, do: Attachment.link(a, floor)),
+          files: source.files,
           attempt: current && current.attempt,
           delivered_at: current && current.at,
           decided_at: current && current.decision && current.decision.at

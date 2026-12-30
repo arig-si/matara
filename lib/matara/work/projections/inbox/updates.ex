@@ -94,7 +94,7 @@ defmodule Matara.Work.Projections.Inbox.Updates do
         kind: Map.fetch!(@kinds, type),
         actor: actor,
         from_state: item.state,
-        detail: stringify(detail)
+        detail: stringify(Map.drop(detail, [:attachments, :bundles]))
       })
 
     [{:add_entry, item.id, entry}]

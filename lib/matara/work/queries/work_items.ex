@@ -5,12 +5,11 @@ defmodule Matara.Work.Queries.WorkItems do
 
   alias Matara.Access.Principal
   alias Matara.Access.Scope
+  alias Matara.Work.Queries.Attachments
   alias Matara.Work.Views.WorkItem
 
   @texts [:request_text, :acceptance_text, :commitment_text, :result_text]
-  @preloads [:attachments, :blockers | @texts]
-
-  def preloads, do: @preloads
+  def preloads, do: [:blockers | @texts] ++ [attachments: Attachments.generic()]
 
   def readable_by(queryable, %Scope{kind: :user}), do: queryable
 

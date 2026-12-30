@@ -15,6 +15,7 @@ defmodule Matara.Work.Views.WorkItemAttachment do
     field :attempt, :integer, primary_key: true
     field :position, :integer, primary_key: true
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
+    field :bundle, :boolean, default: false
     field :label, :string
     field :url, :string
     field :file_sha256, :string

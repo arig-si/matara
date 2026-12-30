@@ -270,6 +270,7 @@ just those tests or `mise exec -- mix test --include slow` to run the full suite
   Order lists and detail include `blocked`, whether the root Work Item has an open Blocker, alongside its lifecycle `state`.
   Regenerate the file from the repository root with `mise exec -- mix matara.openapi`; CI runs it with `--check`.
 - Connect an MCP client to `/mcp` with a User's bearer token to submit, monitor, and review Work Orders.
+- [Return Files with a Work Item](docs/return-files.md) explains the Worker upload and one-hop delivery workflow.
 - [Writing an Extension](docs/writing-an-extension.md) and the [Extension protocol](docs/extension-protocol.md) describe the programs Matara connects to.
 
 List Asks with `GET /rest/v1/orders/{id}/asks`. Use `state` and

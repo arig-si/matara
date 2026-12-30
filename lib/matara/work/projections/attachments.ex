@@ -19,16 +19,24 @@ defmodule Matara.Work.Projections.Attachments do
   end
 
   defp project(multi, %WorkItemCreated{} = event),
-    do: insert(multi, event, event.attachments, "input", 1)
+    do: insert(multi, event, event.attachments, "input", 1, nil)
 
   defp project(multi, %WorkItemReturned{} = event),
-    do: insert(multi, event, event.attachments ++ event.bundles, "returned", event.attempt)
+    do:
+      insert(
+        multi,
+        event,
+        event.attachments ++ event.bundles,
+        "returned",
+        event.attempt,
+        length(event.attachments)
+      )
 
   defp project(multi, _event), do: multi
 
-  defp insert(multi, _event, [], _kind, _attempt), do: multi
+  defp insert(multi, _event, [], _kind, _attempt, _first_bundle), do: multi
 
-  defp insert(multi, event, attachments, kind, attempt) do
+  defp insert(multi, event, attachments, kind, attempt, first_bundle) do
     rows =
       attachments
       |> Enum.with_index()
@@ -38,6 +46,7 @@ defmodule Matara.Work.Projections.Attachments do
           kind: kind,
           attempt: attempt,
           position: position,
+          bundle: not is_nil(first_bundle) and position >= first_bundle,
           work_order_id: event.work_order_id,
           label: attachment.label,
           url: attachment.url,

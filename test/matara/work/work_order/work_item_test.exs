@@ -3,6 +3,7 @@ defmodule Matara.Work.WorkOrder.WorkItemTest do
 
   alias Matara.Ids
   alias Matara.Work.Events.Attachment
+  alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.WorkOrder.WorkItem
 
@@ -145,17 +146,47 @@ defmodule Matara.Work.WorkOrder.WorkItemTest do
   end
 
   describe "apply_event/2" do
-    test "keeps the Files a Work Item returned readable in every attempt" do
+    test "keeps input Files separate from the current attempt's returned Files" do
       item = %WorkItem{id: Ids.new_work_item_id(), file_sha256s: [@input]}
 
       returned = %WorkItemReturned{
         work_item_id: item.id,
         attempt: 1,
         state: :in_review,
-        attachments: [%Attachment{label: "Photo", file_sha256: @returned}]
+        attachments: [%Attachment{label: "Photo", file_sha256: @returned}],
+        bundles: [%Attachment{label: "Repository", file_sha256: @other}]
       }
 
-      assert %WorkItem{file_sha256s: [@input, @returned]} = WorkItem.apply_event(item, returned)
+      first_return = WorkItem.apply_event(item, returned)
+
+      assert %WorkItem{
+               file_sha256s: [@input],
+               returned_file_sha256s: [@returned],
+               returned_attempt: 1
+             } = first_return
+
+      assert WorkItem.current_return?(first_return)
+
+      rejected =
+        WorkItem.apply_event(first_return, %WorkItemRejected{
+          work_item_id: item.id,
+          attempt: 1,
+          state: :in_work
+        })
+
+      assert %WorkItem{attempt: 2, file_sha256s: [@input]} = rejected
+      refute WorkItem.current_return?(rejected)
+
+      second_return =
+        WorkItem.apply_event(rejected, %{returned | attempt: 2, attachments: [], bundles: []})
+
+      assert %WorkItem{
+               file_sha256s: [@input],
+               returned_file_sha256s: [],
+               returned_attempt: 2
+             } = second_return
+
+      assert WorkItem.current_return?(second_return)
     end
   end
 end

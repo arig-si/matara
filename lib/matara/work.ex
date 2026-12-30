@@ -93,7 +93,22 @@ defmodule Matara.Work do
 
   defdelegate fetch_input_file(scope, work_item_id, sha256), to: UseCases.Attachments
   defdelegate attached_files(scope), to: Queries.Attachments
+  defdelegate stage_return_upload(scope, upload), to: UseCases.ReturnUploads, as: :stage
+
+  defdelegate returned_root_files(scope, order_id, attempt),
+    to: UseCases.ReturnedFiles,
+    as: :root_files
+
+  defdelegate fetch_root_return_file(scope, order_id, attempt, position),
+    to: UseCases.ReturnedFiles,
+    as: :fetch_root_file
+
+  defdelegate fetch_child_return_file(scope, child_id, attempt, position),
+    to: UseCases.ReturnedFiles,
+    as: :fetch_child_file
+
   defdelegate await_attachments(work_order_id, version), to: UseCases.Subscriptions
+  defdelegate await_inbox(work_order_id, version), to: UseCases.Subscriptions
 
   defdelegate authorize_repository_creation(scope, work_item_id), to: UseCases.Repositories
 

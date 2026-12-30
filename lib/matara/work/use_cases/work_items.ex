@@ -120,11 +120,20 @@ defmodule Matara.Work.UseCases.WorkItems do
           work_item_id: item.id,
           attachments: attachments,
           bundles: bundles,
+          supplier: {item.attempt, Worker.principal(scope)},
           at: DateTime.utc_now()
         })
         |> Text.refer(item.work_order_id, [:result])
 
-      append(item.work_order_id, &WorkOrder.return_work_item(&1, params), texts, opts)
+      append(
+        item.work_order_id,
+        fn order ->
+          digests = UseCases.ReturnUploads.digests(item.work_order_id, item.id, item.attempt)
+          WorkOrder.return_work_item(order, Map.put(params, :uploaded_digests, digests))
+        end,
+        texts,
+        opts
+      )
     end
   end
 
@@ -132,6 +141,7 @@ defmodule Matara.Work.UseCases.WorkItems do
     with {:ok, params} <- Params.accept_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :accept, work_item_id, params) do
       params = Map.put(params, :accepted_by_user_id, user_id(scope))
+
       append(params.work_order_id, &WorkOrder.accept_work_item(&1, params), %{}, opts)
     end
   end

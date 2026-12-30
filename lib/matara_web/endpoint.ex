@@ -119,6 +119,7 @@ defmodule MataraWeb.Endpoint do
 
   defp private_body_route?(%Plug.Conn{method: method, path_info: path_info}) do
     case {method, Enum.map(path_info, &URI.decode/1)} do
+      {"POST", ["worker", "v1", "return_files"]} -> true
       {"POST", ["rest", "v1", "revisions", _id, "stations"]} -> true
       {"PATCH", ["rest", "v1", "stations", _id]} -> true
       _ -> false

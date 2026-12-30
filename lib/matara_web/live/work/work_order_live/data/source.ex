@@ -4,6 +4,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   alias Matara.CrossContext
   alias Matara.Revisions
   alias Matara.Work
+  alias MataraWeb.ReturnFiles
   alias MataraWeb.Work.WorkOrderLive.Data.EventFacts
 
   def load(scope, view, selected_work_item_id) do
@@ -19,13 +20,14 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
     asks = Enum.map(ask_views, &ask(&1, scope))
     order = order(view, items)
     stretches = EventFacts.stretches(events)
+    root = Enum.find(items, &(&1.id == order.root_item_id))
 
     %{
       order: order,
       floor: topology.floor,
       station_names: topology.names,
       items: items,
-      root: Enum.find(items, &(&1.id == order.root_item_id)),
+      root: root,
       asks: asks,
       actionable?:
         Bodyguard.permit?(Work, :change_budget, scope, %{
@@ -46,9 +48,19 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
       push_backs: EventFacts.push_backs(events, order.root_item_id),
       blocks: blocks,
       deliveries: EventFacts.deliveries(events, order.root_item_id),
+      files: root_files(scope, view.id, root),
       selected: selected(items, selected_work_item_id)
     }
   end
+
+  defp root_files(scope, order_id, %{state: state, attempt: attempt})
+       when state in ["accepted", "in_review"] do
+    scope
+    |> Work.returned_root_files(order_id, attempt)
+    |> Enum.map(&ReturnFiles.props(order_id, &1))
+  end
+
+  defp root_files(_scope, _order_id, _root), do: []
 
   def put_timesheets(source, timesheets),
     do: %{source | lines: Map.new(timesheets, &{to_string(&1.work_item_id), &1.lines})}

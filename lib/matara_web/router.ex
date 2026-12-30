@@ -152,6 +152,8 @@ defmodule MataraWeb.Router do
     pipe_through :require_worker
 
     get "/files/:sha256", FileController, :show
+    post "/return_files", ReturnFileController, :create
+    get "/returns/:child_id/:attempt/:position", ReturnFileController, :show
   end
 
   scope "/workbench-provider/v1", MataraWeb.WorkbenchProviderApi.V1, log: false do
@@ -202,6 +204,8 @@ defmodule MataraWeb.Router do
     end
 
     get "/floors/:id/files/:sha256", Floors.FileController, :show
+    get "/orders/:id/returns/:attempt/:position/download", Work.ReturnFileController, :download
+    get "/orders/:id/returns/:attempt/:position/preview", Work.ReturnFileController, :preview
     post "/users/update-password", UserSessionController, :update_password
   end
 

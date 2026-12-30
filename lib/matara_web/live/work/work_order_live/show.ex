@@ -310,6 +310,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
       decided: Moment.props(outcome.decided_at, now),
       resultSanitizedHtml: sanitized_html(outcome.result),
       attachments: outcome.attachments,
+      files: outcome.files,
       cancelReason: outcome.cancel_reason,
       rejected:
         for delivery <- outcome.rejected do

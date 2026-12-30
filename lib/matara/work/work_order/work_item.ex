@@ -36,6 +36,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     field :own_spend_nano, :integer, default: 0
     field :spent_nano, :integer, default: 0
     field :returned_attempt, :integer
+    field :returned_file_sha256s, {:array, :string}, default: []
     field :file_sha256s, {:array, :string}, default: []
 
     field :state, Ecto.Enum, values: WorkItemState.values()
@@ -82,8 +83,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     update(item,
       state: event.state,
       returned_attempt: event.attempt,
-      file_sha256s:
-        Enum.uniq(item.file_sha256s ++ file_sha256s(event.attachments ++ event.bundles))
+      returned_file_sha256s: file_sha256s(event.attachments)
     )
   end
 
@@ -214,15 +214,22 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def check(item, :raise_blocker), do: require_state(item, "raise a Blocker", @open_states)
   def check(_item, _action), do: :ok
 
-  def check_attachments(item, attachments) do
+  def current_return?(%__MODULE__{} = item),
+    do: item.state in [:in_review, :accepted] and item.attempt == item.returned_attempt
+
+  def current_return?(_item), do: false
+
+  def check_attachments(item, attachments, extra_digests \\ []) do
+    allowed = MapSet.new(item.file_sha256s ++ extra_digests)
+
     attachments
     |> Enum.with_index()
     |> Enum.find_value(:ok, fn {attachment, index} ->
-      if attachment.file_sha256 && attachment.file_sha256 not in item.file_sha256s,
+      if attachment.file_sha256 && not MapSet.member?(allowed, attachment.file_sha256),
         do:
           rule(
             "attachments[#{index}].file_sha256 must be the SHA-256 digest of a File you can attach. " <>
-              "You can attach the Files attached to Work Item #{item.id} and the Files it returned."
+              "The File must be available to Work Item #{item.id} for this action."
           )
     end)
   end

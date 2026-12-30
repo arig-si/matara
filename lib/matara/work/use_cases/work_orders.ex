@@ -179,11 +179,13 @@ defmodule Matara.Work.UseCases.WorkOrders do
         partition: Partition.name(),
         stream_type: "work_order",
         attempts: 3,
-        projections: [&Text.insert(&1, &2, texts)]
+        projections: [&UseCases.ReturnUploads.record_close/2, &Text.insert(&1, &2, texts)]
       )
 
     EventStore.execute(to_string(id), work_order(id), action, opts)
   end
+
+  def rebuild(id), do: EventStore.rebuild(to_string(id), work_order(id))
 
   defp work_order(id) do
     %Aggregate{

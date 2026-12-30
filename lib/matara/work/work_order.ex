@@ -95,9 +95,27 @@ defmodule Matara.Work.WorkOrder do
   def return_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :return),
-         :ok <- WorkItem.check_attachments(item, attachments(params)) do
+         :ok <- check_return_supplier(item, params),
+         digests =
+           Map.get(params, :uploaded_digests, []) ++ child_return_digests(work_order, item),
+         :ok <- WorkItem.check_attachments(item, attachments(params), digests) do
       {:ok, [work_item_returned(work_order, item, params)]}
     end
+  end
+
+  defp check_return_supplier(%{attempt: attempt, worker: worker}, %{supplier: {attempt, worker}}),
+    do: :ok
+
+  defp check_return_supplier(_item, %{supplier: _supplier}),
+    do: {:error, {:rule, "The assigned Worker or Attempt changed. Please retry the return."}}
+
+  defp check_return_supplier(_item, _params), do: :ok
+
+  defp child_return_digests(work_order, item) do
+    Enum.flat_map(item.child_ids, fn id ->
+      child = work_order.work_items[id]
+      if WorkItem.current_return?(child), do: child.returned_file_sha256s, else: []
+    end)
   end
 
   def assign_worker(%__MODULE__{} = work_order, params) do

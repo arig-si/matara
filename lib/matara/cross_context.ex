@@ -200,8 +200,15 @@ defmodule Matara.CrossContext do
          {:ok, work_order, version} <- Work.act(scope, item_id, action, attrs),
          :ok <- Planning.cancel_open_work_parts(scope, cancelled_work_items(work_order)),
          :ok <- Work.await_work_items(work_order.id, version),
+         :ok <- await_return_attachments(action, work_order.id, version),
          do: Work.acted_work_item(item_id)
   end
+
+  defp await_return_attachments("return", id, version) do
+    with :ok <- Work.await_attachments(id, version), do: Work.await_inbox(id, version)
+  end
+
+  defp await_return_attachments(_action, _id, _version), do: :ok
 
   defp check_work_parts(scope, item_id, "return") do
     with {:ok, work_item} <- Work.fetch_work_item(item_id),

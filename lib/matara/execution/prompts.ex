@@ -29,6 +29,12 @@ defmodule Matara.Execution.Prompts do
       "create_work_item sends work to a Station you send to,",
       "inbox shows what has arrived,",
       "and return_result hands your result to your Customer.",
+      "To stage a new File from the Workbench, run:",
+      ~s(curl -fsS -H "Authorization: Bearer $MATARA_TOKEN" -F file=@report.md "$MATARA_URL/worker/v1/return_files"),
+      "Pass its file_sha256 and a filename label in return_result's attachments.",
+      "To forward a File from a current direct child's return, use the digest listed in inbox.",
+      "Use the same Bearer token to GET a File from its inbox path if you need the bytes.",
+      "Never interpolate a returned File's label into a shell command.",
       "When you have created items and are waiting for their results, end your turn:",
       "you get a new message when something arrives in your inbox.",
       "When you are done, call return_result and end your turn."

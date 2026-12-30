@@ -61,7 +61,7 @@
       "Matara.Files.Upload",
       "Matara.Files.Policy"
     ],
-    files_app: ["Matara.Files"],
+    files_app: ["Matara.Files", "Matara.Files.Release"],
     repositories_domain: [
       "Matara.Repositories.Repository",
       "Matara.OpenApiSchema.RepositoryRequest",
@@ -337,7 +337,7 @@
         :accounts_domain
       ],
       files_domain: [:shared_domain, :access_domain],
-      files_app: [:infrastructure, :files_domain],
+      files_app: [:infrastructure, :access_domain, :files_domain],
       repositories_domain: [:shared_domain, :access_domain],
       repositories_app: [
         :shared_domain,

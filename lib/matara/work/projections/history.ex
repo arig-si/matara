@@ -100,7 +100,15 @@ defmodule Matara.Work.Projections.History do
   defp user_or(nil, station_id), do: {:station, station_id}
   defp user_or(user_id, _station_id), do: {:user, user_id}
 
-  defp detail(%module{} = event) do
+  defp detail(%WorkItemReturned{} = event),
+    do:
+      event
+      |> Map.update!(:attachments, &Enum.reject(&1, fn a -> a.file_sha256 end))
+      |> event_detail()
+
+  defp detail(event), do: event_detail(event)
+
+  defp event_detail(%module{} = event) do
     event
     |> Ecto.embedded_dump(:json)
     |> Map.drop(@omitted ++ Enum.flat_map(@omitted_suffixes, &by_fields(module, &1)))

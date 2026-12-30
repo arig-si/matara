@@ -6,7 +6,15 @@ defmodule Matara.Files.Storage.S3 do
   alias Matara.Files.Upload
   alias Matara.Repo
 
+  @publish_timeout to_timeout(minute: 2)
+
   @impl true
+  def with_uploads(uploads, [{:defer_publish, true} | config], record) do
+    with {:ok, measured} <- Upload.map_uploads(uploads, &Storage.measure/1) do
+      record.({measured, &bounded_put(&1, config)})
+    end
+  end
+
   def with_uploads(uploads, config, record) do
     with {:ok, measured} <- Upload.map_uploads(uploads, &Storage.measure/1) do
       digests = measured |> Enum.map(& &1.metadata.sha256) |> Enum.uniq() |> Enum.sort()
@@ -14,7 +22,7 @@ defmodule Matara.Files.Storage.S3 do
       Repo.checkout(
         fn ->
           with_upload_locks(digests, fn ->
-            with {:ok, uploaded} <- Upload.map_uploads(measured, &put(&1, config)) do
+            with {:ok, uploaded} <- Upload.map_uploads(measured, &upload(&1, config)) do
               record.({uploaded, fn _ -> :ok end})
             end
           end)
@@ -36,14 +44,27 @@ defmodule Matara.Files.Storage.S3 do
     end
   end
 
-  defp put(%{path: path, metadata: metadata} = upload, config) do
+  defp upload(upload, config) do
+    with :ok <- put(upload, config), do: {:ok, upload}
+  end
+
+  defp bounded_put(upload, config) do
+    task = Task.async(fn -> put(upload, config) end)
+
+    case Task.yield(task, @publish_timeout) || Task.shutdown(task, :brutal_kill) do
+      {:ok, result} -> result
+      _ -> {:error, :etimedout}
+    end
+  end
+
+  defp put(%{path: path, metadata: metadata}, config) do
     options = [
       body: File.stream!(path, 65_536),
       headers: [{"content-length", to_string(metadata.size)}]
     ]
 
     case request(:put, "files/#{metadata.sha256}", config, options) do
-      {:ok, %{status: status}} when status in 200..299 -> {:ok, upload}
+      {:ok, %{status: status}} when status in 200..299 -> :ok
       _failure -> {:error, :eio}
     end
   end

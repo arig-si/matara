@@ -16,9 +16,16 @@ defmodule Matara.Work.Queries.Attachments do
     from attachment in visible(scope),
       join: work_order in Views.WorkOrder,
       on: work_order.id == attachment.work_order_id,
+      where: attachment.kind == "input" or attachment.bundle,
       where: attachment.file_sha256 == parent_as(:file).sha256,
       where: work_order.floor_id == parent_as(:file).floor_id,
       select: 1
+  end
+
+  def generic do
+    from attachment in Views.WorkItemAttachment,
+      where: attachment.kind == "input" or attachment.bundle or is_nil(attachment.file_sha256),
+      order_by: [asc: attachment.kind, asc: attachment.attempt, asc: attachment.position]
   end
 
   def input_attachments(work_item_id, sha256) do

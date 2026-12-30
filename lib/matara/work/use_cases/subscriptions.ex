@@ -17,6 +17,9 @@ defmodule Matara.Work.UseCases.Subscriptions do
   def await_attachments(work_order_id, version),
     do: await(Projections.Attachments.projection(), work_order_id, version)
 
+  def await_inbox(work_order_id, version),
+    do: await(Projections.Inbox.projection(), work_order_id, version)
+
   def await_blockers(work_order_id, version),
     do: await(Projections.Blockers.projection(), work_order_id, version)
 

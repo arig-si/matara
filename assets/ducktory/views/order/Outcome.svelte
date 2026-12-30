@@ -1,6 +1,7 @@
 <script lang="ts" module>
   import type { Moment, SanitizedHtml } from '../../design-system'
   import type { AttachmentProps } from './Attachments.svelte'
+  import type { ReturnedFile } from './ReturnedFiles.svelte'
 
   export interface OutcomeProps {
     status: 'none' | 'delivered' | 'accepted' | 'cancelled'
@@ -9,6 +10,7 @@
     decided: Moment | null
     resultSanitizedHtml: SanitizedHtml | null
     attachments: AttachmentProps[]
+    files: ReturnedFile[]
     cancelReason: string | null
     rejected: {
       attempt: number
@@ -60,7 +62,7 @@
     {:else}
       <SecondaryText>No result was written.</SecondaryText>
     {/if}
-    <Attachments label="Attachments" attachments={outcome.attachments} />
+    <Attachments label="Attachments" attachments={outcome.attachments} files={outcome.files} attempt={outcome.attempt} />
   {/if}
 
   {#if outcome.status === 'cancelled'}
