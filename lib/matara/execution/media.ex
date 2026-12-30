@@ -1,13 +1,9 @@
 defmodule Matara.Execution.Media do
   @moduledoc "The images, videos, audio and 3D models Extensions generate for the agent of a Work Item."
 
-  import Matara.Execution.ExtensionFailure, only: [failed: 2]
-
   alias Matara.Execution.Workbenches
   alias Matara.Extensions
 
-  @lookup_timeout_ms to_timeout(second: 30)
-  @generate_timeout_ms to_timeout(minute: 10)
   @page_size 25
 
   @doc "A page of the Media Models of every Extension, taking one from each in turn, the best first."
@@ -56,26 +52,16 @@ defmodule Matara.Execution.Media do
   defp cursor(positions), do: positions |> JSON.encode!() |> Base.url_encode64(padding: false)
 
   defp page([identifier, handle, cursor, shown], params) do
-    params = if cursor, do: Map.put(params, :cursor, cursor), else: params
-
-    case Extensions.request(identifier, "mediaModel/list", params, @lookup_timeout_ms) do
-      {:ok, %{"models" => models} = result} when is_list(models) ->
-        models =
-          for %{"name" => name, "kind" => kind, "description" => description} <- models do
-            %{model: "#{handle}/#{name}", kind: kind, description: description}
-          end
-
-        %{
-          identifier: identifier,
-          handle: handle,
-          cursor: cursor,
-          shown: shown,
-          models: Enum.drop(models, shown),
-          next_cursor: result["nextCursor"]
-        }
-
-      other ->
-        failed(other, identifier)
+    with {:ok, models, next_cursor} <-
+           Extensions.list_media_models(identifier, handle, cursor, params) do
+      %{
+        identifier: identifier,
+        handle: handle,
+        cursor: cursor,
+        shown: shown,
+        models: Enum.drop(models, shown),
+        next_cursor: next_cursor
+      }
     end
   end
 
@@ -111,40 +97,19 @@ defmodule Matara.Execution.Media do
 
   def get_model(model) do
     with {:ok, identifier, name} <- find(model),
-         do: get_model(identifier, name)
-  end
-
-  defp get_model(identifier, name) do
-    case Extensions.request(identifier, "mediaModel/get", %{model: name}, @lookup_timeout_ms) do
-      {:ok, %{"inputSchema" => %{} = input_schema, "returns" => returns}} ->
-        {:ok, %{input_schema: input_schema, returns: returns}}
-
-      other ->
-        failed(other, identifier)
-    end
+         do: Extensions.get_media_model(identifier, name)
   end
 
   def generate(work_item_id, %{model: model, input: input} = request) do
     with {:ok, identifier, name} <- find(model),
          {:ok, workbench} <- Workbenches.fetch_for_work_item(work_item_id) do
-      params = %{
-        workbenchId: to_string(workbench.id),
-        model: name,
-        input: input,
-        folder: request[:folder] || default_folder()
-      }
-
-      case Extensions.request(identifier, "media/generate", params, @generate_timeout_ms) do
-        {:ok, %{"files" => files} = result} when is_list(files) ->
-          files =
-            for %{"path" => path, "mediaType" => media_type} <- files,
-                do: %{path: path, media_type: media_type}
-
-          {:ok, %{files: files, data: result["data"] || %{}}}
-
-        other ->
-          failed(other, identifier)
-      end
+      Extensions.generate_media(
+        identifier,
+        to_string(workbench.id),
+        name,
+        input,
+        request[:folder] || default_folder()
+      )
     end
   end
 

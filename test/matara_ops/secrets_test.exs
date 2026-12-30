@@ -59,7 +59,7 @@ defmodule MataraOps.SecretsTest do
     assert stored_key() == key
 
     Application.put_env(:matara, :secrets_key, String.duplicate("n", 40))
-    assert [%{key: nil}] = Extensions.connection_targets()
+    assert [%{key: nil}] = Extensions.Registrations.connection_targets()
 
     Application.put_env(:matara, :secrets_key_previous, original)
     assert {:ok, 3} = Secrets.reencrypt_all()
@@ -95,7 +95,7 @@ defmodule MataraOps.SecretsTest do
   end
 
   defp stored_key do
-    [%{key: stored}] = Extensions.connection_targets()
+    [%{key: stored}] = Extensions.Registrations.connection_targets()
     stored.()
   end
 end

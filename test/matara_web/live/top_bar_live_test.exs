@@ -59,7 +59,6 @@ defmodule MataraWeb.TopBarLiveExtensionsTest do
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.Extensions
-  alias Matara.Extensions.ConnectionManager
   alias MataraWeb.TopBarLive
 
   @unavailable "Extension com.example.clone is unavailable"
@@ -67,7 +66,7 @@ defmodule MataraWeb.TopBarLiveExtensionsTest do
   setup %{conn: conn} do
     owner = AcceptanceFixtures.user(:owner)
     Extensions.subscribe_to_faults()
-    start_supervised!({Extensions.Supervisor, callers: [self()]})
+    start_supervised!({MataraWeb.ExtensionAPI.Endpoint, callers: [self()]})
     await_faults([])
 
     %{conn: log_in_user(conn, owner), scope: Accounts.scope_for_user(owner)}
@@ -82,7 +81,7 @@ defmodule MataraWeb.TopBarLiveExtensionsTest do
 
   defp await_faults(faults) do
     assert_receive {:extension_faults, ^faults}, 2_000
-    :sys.get_state(ConnectionManager)
+    :sys.get_state(Extensions.connection_manager())
   end
 
   defp register(scope) do

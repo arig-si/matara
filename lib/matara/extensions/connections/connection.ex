@@ -1,4 +1,4 @@
-defmodule Matara.Extensions.Connection do
+defmodule Matara.Extensions.Connections.Connection do
   @moduledoc "The WebSocket Matara opens to one Extension, and the JSON-RPC spoken on it."
   use GenServer, restart: :temporary
 
@@ -6,7 +6,7 @@ defmodule Matara.Extensions.Connection do
   alias JSONRPC.Notification
   alias JSONRPC.Request
   alias JSONRPC.Result
-  alias Matara.Extensions.Protocol
+  alias Matara.Extensions.Client.Protocol
   alias Mint.WebSocket
 
   require Logger
@@ -340,7 +340,11 @@ defmodule Matara.Extensions.Connection do
       "Extension #{state.identifier} refused initialize with error #{error.code}: #{inspect(error.message)}"
     )
 
-    code = if error.code == -32_000, do: @unsupported_protocol_version, else: @protocol_error
+    code =
+      if Protocol.unsupported_version?(error),
+        do: @unsupported_protocol_version,
+        else: @protocol_error
+
     lost(state, :initialize_refused, code)
   end
 
@@ -391,11 +395,7 @@ defmodule Matara.Extensions.Connection do
     Process.send_after(self(), {:initialize_timeout, state.ref}, state.timings.initialize)
     Process.send_after(self(), {:ping, state.ref}, state.timings.ping)
 
-    request = %Request{
-      id: id,
-      method: "initialize",
-      params: Protocol.initialize_params(state.identifier)
-    }
+    request = Protocol.initialize(id, state.identifier)
 
     state = %{
       state

@@ -66,7 +66,7 @@ defmodule Matara.Execution.Workbenches do
     case deleted do
       {:ok, workbench} ->
         end_turn(workbench)
-        tell_destroyed(workbench, connection_manager)
+        Extensions.workbench_destroyed(to_string(workbench.id), connection_manager)
 
         WorkItemEvents.publish(
           workbench.work_item_id,
@@ -101,14 +101,6 @@ defmodule Matara.Execution.Workbenches do
 
   def list_for_provider(provider_id),
     do: Repo.all(from workbench in Workbench, where: workbench.provider_id == ^provider_id)
-
-  defp tell_destroyed(workbench, connection_manager) do
-    for %{identifier: identifier, events: events} <- Extensions.connected(connection_manager),
-        "workbench/destroyed" in events do
-      params = %{workbenchId: to_string(workbench.id)}
-      Extensions.notify(identifier, "workbench/destroyed", params, connection_manager)
-    end
-  end
 
   def used do
     from(workbench in Workbench,

@@ -7,8 +7,8 @@ defmodule Matara.Extensions.Workers.FireTimerTest do
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.Extensions
-  alias Matara.Extensions.Supervisor, as: ExtensionsSupervisor
   alias Matara.Extensions.Workers.FireTimer
+  alias MataraWeb.ExtensionAPI.Endpoint
   alias MataraWeb.ScriptedExtension
 
   @first "com.example.alarm"
@@ -24,7 +24,7 @@ defmodule Matara.Extensions.Workers.FireTimerTest do
     end
 
     Extensions.subscribe_to_faults()
-    start_supervised!({ExtensionsSupervisor, callers: [self()]})
+    start_supervised!({Endpoint, callers: [self()]})
     sockets = Map.new([initialized(), initialized()])
     assert_healthy()
     %{socket: sockets[@first], other: sockets[@second]}

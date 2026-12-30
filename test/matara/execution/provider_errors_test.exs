@@ -4,20 +4,20 @@ defmodule Matara.Execution.ProviderErrorsTest do
   alias Matara.Execution.ProviderErrors
   alias Matara.WorkbenchProviders.ProviderError
 
-  defp error(code), do: %ProviderError{code: code, message: "m"}
+  defp error(reason), do: %ProviderError{reason: reason, code: 1, message: "m"}
 
   test "tells a connection problem from an answer" do
     assert :connection = ProviderErrors.classify(:not_connected)
     assert :connection = ProviderErrors.classify(:timeout)
-    assert :unknown_agent = ProviderErrors.classify(error(-32_005))
-    assert :gone = ProviderErrors.classify(error(-32_006))
-    assert :gone = ProviderErrors.classify(error(-32_602))
-    assert {:fatal, :workbench_gone} = ProviderErrors.classify(error(-32_004))
+    assert :unknown_agent = ProviderErrors.classify(error(:unknown_agent))
+    assert :gone = ProviderErrors.classify(error(:messages_gone))
+    assert :gone = ProviderErrors.classify(error(:invalid_request))
+    assert {:fatal, :workbench_gone} = ProviderErrors.classify(error(:unknown_workbench))
 
-    assert {:fatal, {:agent_start_failed, %ProviderError{code: -32_003}}} =
-             ProviderErrors.classify(error(-32_003))
+    assert {:fatal, {:agent_start_failed, %ProviderError{reason: :unsupported_harness}}} =
+             ProviderErrors.classify(error(:unsupported_harness))
 
-    assert :refused = ProviderErrors.classify(error(-32_603))
+    assert :refused = ProviderErrors.classify(error(:other))
     assert :refused = ProviderErrors.classify(:invalid_request)
   end
 

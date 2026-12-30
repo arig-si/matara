@@ -4,6 +4,8 @@ defmodule Matara.Execution.ProviderRepliesTest do
   alias Matara.Execution.ProviderReplies
   alias Matara.WorkbenchProviders.ProviderError
 
+  defp error(reason, message), do: %ProviderError{reason: reason, message: message, code: 1}
+
   @ctx %{workbench_id: "wb_1", mode: :fresh, attempts: 0, silences: 0, relist?: false}
 
   defp listed(state, message \\ nil),
@@ -23,7 +25,7 @@ defmodule Matara.Execution.ProviderRepliesTest do
     end
 
     test "blocks when the provider refuses" do
-      error = %ProviderError{code: -32_002, message: "No capacity"}
+      error = error(:other, "No capacity")
 
       assert {:close, {:blocker, "workbench_failed", detail}} =
                ProviderReplies.reply(:creating, :create, {:error, error}, @ctx)
@@ -59,21 +61,21 @@ defmodule Matara.Execution.ProviderRepliesTest do
     end
 
     test "replaces a Workbench the provider does not know" do
-      error = %ProviderError{code: -32_004, message: "Unknown Workbench"}
+      error = error(:unknown_workbench, "Unknown Workbench")
 
       assert :replace =
                ProviderReplies.reply(:starting_agent, :start_agent, {:error, error}, @ctx)
     end
 
     test "blocks on an agent that could not be started" do
-      error = %ProviderError{code: -32_003, message: "Unsupported Harness"}
+      error = error(:unsupported_harness, "Unsupported Harness")
 
       assert {:close, {:blocker, "agent_start_failed", _}} =
                ProviderReplies.reply(:starting_agent, :start_agent, {:error, error}, @ctx)
     end
 
     test "gives a refusal three tries" do
-      error = %ProviderError{code: -32_603, message: "Internal error"}
+      error = error(:other, "Internal error")
 
       assert {:retry, attempts: 1} =
                ProviderReplies.reply(:stopping, :stop_agent, {:error, error}, @ctx)
@@ -107,8 +109,8 @@ defmodule Matara.Execution.ProviderRepliesTest do
     end
 
     test "restarts an agent that is unknown without stopping it, and one whose messages are gone with a stop" do
-      unknown = %ProviderError{code: -32_005, message: "Unknown agent"}
-      gone = %ProviderError{code: -32_006, message: "Messages gone"}
+      unknown = error(:unknown_agent, "Unknown agent")
+      gone = error(:messages_gone, "Messages gone")
 
       assert {:restart, :no_stop} =
                ProviderReplies.reply(:attaching, :attach, {:error, unknown}, @ctx)
@@ -121,7 +123,8 @@ defmodule Matara.Execution.ProviderRepliesTest do
     test "is done when answered or when the Workbench is gone" do
       assert :destroyed = ProviderReplies.reply(:closing, :destroy, :ok, @ctx)
 
-      gone = %ProviderError{code: -32_004, message: "Unknown Workbench"}
+      gone = error(:unknown_workbench, "Unknown Workbench")
+
       assert :destroyed = ProviderReplies.reply(:closing, :destroy, {:error, gone}, @ctx)
     end
 
@@ -214,11 +217,12 @@ defmodule Matara.Execution.ProviderRepliesTest do
     end
 
     test "fails with the provider's message" do
-      error = %ProviderError{code: -32_007, message: "Command timed out"}
+      error = error(:command_timed_out, "Command timed out")
+
       assert failed({:error, error}) == "Command timed out"
       assert failed({:error, %{error | message: "a\0b"}}) == "ab"
 
-      assert failed({:error, %ProviderError{code: -32_603, message: nil}}) ==
+      assert failed({:error, %ProviderError{reason: :other, code: -32_603, message: nil}}) ==
                "the Workbench Provider answered with error -32603"
     end
 
@@ -241,7 +245,8 @@ defmodule Matara.Execution.ProviderRepliesTest do
     end
 
     test "replaces a Workbench the provider does not know" do
-      assert :replace = ran({:error, %ProviderError{code: -32_004, message: "Unknown Workbench"}})
+      assert :replace =
+               ran({:error, error(:unknown_workbench, "Unknown Workbench")})
     end
   end
 end

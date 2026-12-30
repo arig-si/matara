@@ -14,7 +14,7 @@ defmodule MataraWeb.ExtensionProxyControllerTest do
 
   setup %{conn: conn} do
     Extensions.subscribe_to_faults()
-    start_supervised!({Matara.Extensions.Supervisor, callers: [self()]})
+    start_supervised!({MataraWeb.ExtensionAPI.Endpoint, callers: [self()]})
     assert_receive {:extension_faults, []}, 2_000
 
     url = ScriptedExtension.start!(http: &answer/1)

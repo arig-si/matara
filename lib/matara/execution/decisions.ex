@@ -1,61 +1,24 @@
 defmodule Matara.Execution.Decisions do
   @moduledoc false
 
-  import Matara.Execution.ExtensionFailure, only: [failed: 2]
-
   alias Matara.Execution.Workbenches
   alias Matara.Extensions
 
-  require Logger
-
-  @list_timeout_ms to_timeout(second: 10)
-  @timeout_ms to_timeout(minute: 2)
   @none_available "No decision provider is available on this installation now. You can report this if you cannot complete your Work Item without it."
 
   def providers do
     Extensions.decision_provider_extensions()
-    |> Task.async_stream(&providers/1, timeout: :infinity)
+    |> Task.async_stream(&Extensions.list_decision_providers/1, timeout: :infinity)
     |> Enum.flat_map(fn {:ok, providers} -> providers end)
     |> Enum.sort_by(&{&1.name, &1.identifier})
     |> Enum.uniq_by(& &1.name)
   end
 
-  defp providers(identifier) do
-    case Extensions.request(identifier, "decisionProvider/list", %{}, @list_timeout_ms) do
-      {:ok, %{"providers" => providers}} when is_list(providers) ->
-        for %{"name" => name, "images" => images, "video" => video} <- providers,
-            do: %{identifier: identifier, name: name, images: images, video: video}
-
-      other ->
-        {:error, {:failed, message}} = failed(other, identifier)
-
-        Logger.warning(
-          "Could not list the Decision Providers of Extension #{identifier}: #{message}"
-        )
-
-        []
-    end
-  end
-
-  def decide(work_item_id, %{state: state, questions: questions} = request) do
+  def decide(work_item_id, %{questions: questions} = request) do
     with :ok <- answerable(questions),
          {:ok, workbench} <- Workbenches.fetch_for_work_item(work_item_id),
          {:ok, provider} <- named(providers(), request[:provider]) do
-      params = %{
-        workbenchId: to_string(workbench.id),
-        state: state,
-        files: request[:files] || [],
-        questions: questions,
-        provider: provider.name
-      }
-
-      case Extensions.request(provider.identifier, "decision/decide", params, @timeout_ms) do
-        {:ok, %{"answers" => answers}} when is_map(answers) ->
-          {:ok, %{answers: answers, provider: provider.name}}
-
-        other ->
-          failed(other, provider.identifier)
-      end
+      Extensions.decide(provider, to_string(workbench.id), request)
     end
   end
 

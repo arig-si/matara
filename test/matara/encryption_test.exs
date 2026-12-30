@@ -41,7 +41,9 @@ defmodule Matara.EncryptionTest do
       registered_at: DateTime.utc_now(:microsecond)
     })
 
-    assert [%{identifier: "com.example.stored", key: key}] = Extensions.connection_targets()
+    assert [%{identifier: "com.example.stored", key: key}] =
+             Extensions.Registrations.connection_targets()
+
     assert key.() == String.duplicate("A", 43)
   end
 end

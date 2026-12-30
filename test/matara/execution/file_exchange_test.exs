@@ -4,11 +4,11 @@ defmodule Matara.Execution.FileExchangeTest do
   import Matara.ExecutionFixtures
   import Plug.Conn
 
-  alias Matara.Execution.ExtensionRequests
   alias Matara.Execution.Workbenches
   alias Matara.Execution.Workers.DeleteOldExchangeFiles
   alias Matara.Files.Storage.S3
   alias Matara.Ids
+  alias MataraWeb.ExtensionAPI.Router
   alias MataraWeb.ScriptedWorkbenchProvider
 
   setup do
@@ -51,7 +51,10 @@ defmodule Matara.Execution.FileExchangeTest do
     to_string(wb)
   end
 
-  defp ask(method, params), do: ExtensionRequests.handle_request("com.example.a", method, params)
+  defp ask(method, params) do
+    handler = Map.fetch!(Router.handlers(), method)
+    handler.handle_request("com.example.a", method, params)
+  end
 
   defp fetch(method, url, body \\ nil),
     do: Req.request!(method: method, url: url, body: body, retry: false)

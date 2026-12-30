@@ -8,7 +8,6 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   alias Matara.Execution.AgentEffects
   alias Matara.Execution.Backoff
   alias Matara.Execution.Blockers
-  alias Matara.Execution.Inference
   alias Matara.Execution.MessageStream
   alias Matara.Execution.ProviderReplies
   alias Matara.Execution.Session
@@ -29,6 +28,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   alias Matara.Revisions.Station
   alias Matara.Work
   alias Matara.WorkbenchProviders
+  alias Matara.WorkbenchProviders.Inference
   alias Matara.WorkbenchProviders.Workbench
 
   require Logger
@@ -396,7 +396,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
 
     task =
       Task.Supervisor.async_nolink(tasks, fn ->
-        Setup.prepare(identifier, params, connection_manager)
+        Extensions.prepare_workbench(identifier, params, connection_manager)
       end)
 
     data = %{data | steps: [%{step | task: task.pid} | rest]}
@@ -406,12 +406,21 @@ defmodule Matara.Execution.WorkbenchLifecycle do
 
   defp go(:starting_agent, %Data{inference: identifier} = data) when is_binary(identifier) do
     %{tasks: tasks, extensions: connection_manager, timings: timings} = data.options
-    params = %{workItemId: data.work_item_id, model: data.settings["model"]}
+    work_item_id = data.work_item_id
+    model = data.settings["model"]
 
     issue(data, :inference, fn ->
       task =
         Task.Supervisor.async_nolink(tasks, fn ->
-          Inference.get(identifier, params, timings.inference, connection_manager)
+          with {:ok, attrs} <-
+                 Extensions.get_inference(
+                   identifier,
+                   work_item_id,
+                   model,
+                   timings.inference,
+                   connection_manager
+                 ),
+               do: {:ok, struct!(Inference, attrs)}
         end)
 
       {:ok, task.ref}

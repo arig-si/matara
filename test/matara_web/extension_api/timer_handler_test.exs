@@ -1,7 +1,7 @@
-defmodule Matara.Extensions.Protocol.TimerHandlerTest do
+defmodule MataraWeb.ExtensionAPI.TimerHandlerTest do
   use Matara.DataCase, async: true
 
-  alias Matara.Extensions.Protocol.TimerHandler
+  alias MataraWeb.ExtensionAPI.TimerHandler
 
   @identifier "com.example.timers"
 

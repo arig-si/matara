@@ -164,11 +164,21 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
 
   def provider_error(code, message, data) do
     %ProviderError{
+      reason: error_reason(code),
       code: code,
       message: if(is_binary(message), do: truncate(message, @max_error_message_chars)),
       data: bounded_data(data)
     }
   end
+
+  defp error_reason(-32_003), do: :unsupported_harness
+  defp error_reason(-32_004), do: :unknown_workbench
+  defp error_reason(-32_005), do: :unknown_agent
+  defp error_reason(-32_006), do: :messages_gone
+  defp error_reason(-32_007), do: :command_timed_out
+  defp error_reason(-32_008), do: :transfer_failed
+  defp error_reason(-32_602), do: :invalid_request
+  defp error_reason(_code), do: :other
 
   def notification("workbench/changed", %{"workbench" => workbench}) do
     case workbench(workbench) do
