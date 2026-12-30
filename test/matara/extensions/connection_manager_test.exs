@@ -665,17 +665,25 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     assert %{"result" => nil} = ask.(5, "storage/get", %{"key" => "unset"})
 
     assert %{"result" => %{"entries" => entries}} = ask.(6, "storage/list", %{"prefix" => ""})
+    assert %{"result" => %{"entries" => ^entries}} = ask.(7, "storage/list", %{})
 
     assert entries == [
              %{"key" => "app", "secret" => true},
              %{"key" => "none", "secret" => false}
            ]
 
-    assert %{"error" => %{"code" => -32_602, "data" => %{"errors" => %{"key" => [_]}}}} =
-             ask.(9, "storage/get", %{"key" => ""})
+    assert %{"result" => %{}} = ask.(8, "storage/delete", %{"key" => "app"})
+    assert %{"result" => nil} = ask.(9, "storage/get", %{"key" => "app"})
 
-    assert %{"result" => %{}} = ask.(7, "storage/delete", %{"key" => "app"})
-    assert %{"result" => nil} = ask.(8, "storage/get", %{"key" => "app"})
+    invalid = %{"code" => -32_602, "message" => "Invalid params"}
+    data = %{"errors" => %{"key" => ["should be at most 256 byte(s)"]}}
+    key = String.duplicate("x", 257)
+    assert ask.(10, "storage/get", %{"key" => key})["error"] == Map.put(invalid, "data", data)
+
+    for {method, id} <-
+          Enum.with_index(~w(storage/set storage/get storage/delete storage/list), 11) do
+      assert ask.(id, method, [])["error"] == invalid
+    end
   end
 
   test "sends a notification to a connected Extension", ctx do
