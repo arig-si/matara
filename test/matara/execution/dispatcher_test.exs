@@ -145,6 +145,25 @@ defmodule Matara.Execution.DispatcherTest do
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 
+  test "a Work Item that ended in the inbox only is not rejoined", ctx do
+    id = work_item(ctx.provider)
+    wb = record(ctx.provider, id)
+    WorkSubscribers.run(WorkSubscribers.all())
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    {:ok, _, _} = Work.cancel_work_item(member, id, %{})
+    :ok = EventStore.run_in_sandbox(Projections.Inbox.projection())
+
+    {_agent, _provider} = start_agent(ctx, script: %{"workbench/list" => lists(wb)})
+    Dispatcher.resync(ctx.options)
+
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 1_000
+    assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 1_000
+    refute_received {:from_matara, "agent/start", _}
+    refute_received {:from_matara, "agent/attach", _}
+    assert {:ok, item} = Work.fetch_work_item(id)
+    refute Work.work_item_ended?(item)
+  end
+
   test "a Workbench with no process whose Work Item is blocked is destroyed, not rejoined", ctx do
     id = work_item(ctx.provider)
     wb = record(ctx.provider, id)
