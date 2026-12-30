@@ -13,9 +13,7 @@ defmodule Matara.AttachmentsFixtures do
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.Projections
   alias Matara.Work.Views
-  alias Matara.WorkSubscribers
 
   def attachments_floor(ctx) do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -57,14 +55,12 @@ defmodule Matara.AttachmentsFixtures do
       packer: packer,
       input: input,
       other: other,
-      attrs: attrs,
-      subscribers: [Projections.Attachments.projection()]
+      attrs: attrs
     }
   end
 
   def submit_attached(ctx) do
     {:ok, work_order, _version} = submit_work_order(ctx.member, ctx.attrs)
-    WorkSubscribers.run(ctx.subscribers)
     root = work_order.root_work_item_id
     {work_order, root, worker_scope(root)}
   end

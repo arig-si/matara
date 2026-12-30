@@ -470,8 +470,6 @@ defmodule Matara.CrossContextTest do
                bundles: [%Attachment{label: "app.bundle", file_sha256: sha256}]
              } = List.last(stored_events(ctx.work_order))
 
-      WorkSubscribers.run([Projections.Attachments.projection()])
-
       assert {:ok, %{sha256: ^sha256}} =
                Floors.fetch_file(
                  ctx.member,

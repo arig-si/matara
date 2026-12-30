@@ -178,7 +178,6 @@ defmodule Matara.CrossContext do
          {:ok, work_item} <- Work.fetch_work_item(id),
          {:ok, _work_plan} <-
            Planning.create_work_plan(scope, work_item, contributes_to_work_part),
-         :ok <- Work.await_attachments(work_order.id, version),
          do: Work.acted_work_item(id)
   end
 

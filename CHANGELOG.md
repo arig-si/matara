@@ -17,6 +17,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Make attachments available as soon as a Work Item is created or returned (#544)
 - Continue an unfinished Turn after Matara restarts (#539)
 - Tell an agent restarted in the middle of a Turn to continue (#533)
 - Show a Blocker's detail in the Work Item drawer (#526)

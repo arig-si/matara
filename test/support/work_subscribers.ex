@@ -7,7 +7,6 @@ defmodule Matara.WorkSubscribers do
   def all do
     [
       Projections.Asks.projection(),
-      Projections.Attachments.projection(),
       Projections.Blockers.projection(),
       Projections.Inbox.projection(),
       Projections.History.projection(),

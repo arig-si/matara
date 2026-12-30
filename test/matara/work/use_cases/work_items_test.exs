@@ -32,7 +32,6 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
-  alias Matara.Work.Projections
   alias Matara.Work.Text
   alias Matara.Work.UseCases.WorkItems
   alias Matara.Work.Views
@@ -630,8 +629,6 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     setup :reads_tree
 
     test "gives a user the Work Item with its texts and attachments", ctx do
-      WorkSubscribers.run([Projections.Attachments.projection()])
-
       assert %Views.WorkItem{
                title: "Delivery",
                request_text: %Text{body: "Deliver"},
@@ -929,8 +926,6 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                  "attachments" => [attachment]
                })
 
-      WorkSubscribers.run(subscribers)
-
       assert %{state: "in_review", returned_attempt: 1, attachments: attachments} =
                item(customer, root)
 
@@ -996,7 +991,6 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                  ])
                )
 
-      WorkSubscribers.run(ctx.subscribers)
       [child_id] = work_order.work_items[root].child_ids
       assert attachment_rows(child_id) == [{"input", 1, "Address", nil, ctx.input}]
 
@@ -1031,7 +1025,6 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
       {:ok, _, _version} = reject_work_item(ctx.member, root, %{"reason" => "Again"})
       assert {:ok, _, _version} = return_work_item(supplier, root, returned)
-      WorkSubscribers.run(ctx.subscribers)
 
       assert [
                {"input", 1, _, _, _},

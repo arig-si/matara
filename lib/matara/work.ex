@@ -93,7 +93,6 @@ defmodule Matara.Work do
 
   defdelegate fetch_input_file(scope, work_item_id, sha256), to: UseCases.Attachments
   defdelegate attached_files(scope), to: Queries.Attachments
-  defdelegate await_attachments(work_order_id, version), to: UseCases.Subscriptions
 
   defdelegate authorize_repository_creation(scope, work_item_id), to: UseCases.Repositories
 

@@ -36,6 +36,7 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
         "title" => "Delivery",
         "request" => "Prepare the delivery",
         "acceptance" => "It is delivered",
+        "attachments" => [%{"label" => "Map", "url" => "https://example.com/map"}],
         "budget_nano" => 100
       })
 
@@ -103,7 +104,7 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
                push_back_round: 0,
                budget_nano: 100,
                spent_nano: 7,
-               attachments: [],
+               attachments: [%{label: "Map", url: "https://example.com/map"}],
                unread: 1,
                kind: "work_order",
                customer_id: nil,
@@ -124,6 +125,7 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
 
       assert %{
                title: "Packing",
+               attachments: [],
                kind: "work_item",
                customer_id: nil,
                submitted_by: nil,

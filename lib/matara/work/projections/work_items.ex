@@ -22,6 +22,7 @@ defmodule Matara.Work.Projections.WorkItems do
   alias Matara.Work.History
   alias Matara.Work.Partition
   alias Matara.Work.Views.WorkItem
+  alias Matara.Work.Views.WorkItemAttachment
 
   @events [
     WorkItemAccepted,
@@ -68,8 +69,8 @@ defmodule Matara.Work.Projections.WorkItems do
   defp after_commit(_changes), do: :ok
 
   defp project(multi, %WorkItemCreated{} = event) do
-    Multi.insert(
-      multi,
+    multi
+    |> Multi.insert(
       {WorkItem, event.work_item_id, :created},
       %WorkItem{
         id: event.work_item_id,
@@ -88,6 +89,7 @@ defmodule Matara.Work.Projections.WorkItems do
       on_conflict: :nothing,
       conflict_target: :id
     )
+    |> insert_attachments(event, event.attachments, "input", 1)
   end
 
   defp project(multi, %WorkItemCommitted{} = event),
@@ -116,11 +118,13 @@ defmodule Matara.Work.Projections.WorkItems do
   end
 
   defp project(multi, %WorkItemReturned{} = event) do
-    set(multi, event, :returned, event.returned_at,
+    multi
+    |> set(event, :returned, event.returned_at,
       state: to_string(event.state),
       result_text_id: event.result_text_id,
       returned_attempt: event.attempt
     )
+    |> insert_attachments(event, event.attachments ++ event.bundles, "returned", event.attempt)
   end
 
   defp project(multi, %WorkItemAccepted{} = event),
@@ -184,6 +188,33 @@ defmodule Matara.Work.Projections.WorkItems do
 
   defp project(multi, %WorkItemWorkerAssigned{} = event),
     do: set(multi, event, :worker_assigned, nil, worker: event.worker)
+
+  defp insert_attachments(multi, _event, [], _kind, _attempt), do: multi
+
+  defp insert_attachments(multi, event, attachments, kind, attempt) do
+    rows =
+      Enum.with_index(attachments, fn attachment, position ->
+        %{
+          work_item_id: event.work_item_id,
+          kind: kind,
+          attempt: attempt,
+          position: position,
+          work_order_id: event.work_order_id,
+          label: attachment.label,
+          url: attachment.url,
+          file_sha256: attachment.file_sha256
+        }
+      end)
+
+    Multi.insert_all(
+      multi,
+      :attachments,
+      WorkItemAttachment,
+      rows,
+      on_conflict: :nothing,
+      conflict_target: [:work_item_id, :kind, :attempt, :position]
+    )
+  end
 
   defp set(multi, event, step, at, changes) do
     changes =

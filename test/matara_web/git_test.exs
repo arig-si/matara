@@ -7,8 +7,6 @@ defmodule MataraWeb.GitTest do
   alias Matara.CrossContext
   alias Matara.Execution.Setup
   alias Matara.Repositories.GitStorage.Walgit
-  alias Matara.Work.Projections
-  alias Matara.WorkSubscribers
   alias MataraWeb.WorkItemMcp.InProcess
 
   @moduletag :tmp_dir
@@ -98,7 +96,6 @@ defmodule MataraWeb.GitTest do
 
     {:ok, _} = act(ctx.scope, ctx.item, "commit", %{"understanding" => "Ready"})
     {:ok, _} = act(ctx.scope, ctx.item, "return", %{"result" => "Built"})
-    WorkSubscribers.run([Projections.Attachments.projection()])
 
     assert %{"returned_attachments" => [%{"label" => "app.bundle", "file_sha256" => sha}]} =
              resource(ctx.owner, :get, "/items/#{ctx.item}")
