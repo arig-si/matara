@@ -37,14 +37,9 @@ defmodule Matara.Execution.AcpTest do
   defp state(state, fields \\ %{}),
     do: update(Map.merge(%{sessionUpdate: "state_update", state: state}, fields))
 
-  defp feed(link, text, context \\ @context) do
-    assert {:ok, %Step{} = step} =
-             Acp.receive_message(link, link.received + 1, text, context)
+  defp feed(link, text, context \\ @context), do: Acp.receive_message(link, text, context)
 
-    step
-  end
-
-  defp sent(%Step{out: out}), do: Enum.map(out, fn {_seq, line} -> JSON.decode!(line) end)
+  defp sent(%Step{out: out}), do: Enum.map(out, &JSON.decode!/1)
 
   defp sent_methods(step), do: Enum.map(sent(step), & &1["method"])
 
@@ -89,8 +84,8 @@ defmodule Matara.Execution.AcpTest do
   end
 
   describe "the handshake" do
-    test "starts with initialize for version 2, numbered from 1" do
-      assert %Step{link: %{ready: false, sent: 1}, out: [{1, line}]} = Acp.begin(link())
+    test "starts with initialize for version 2" do
+      assert %Step{link: %{ready: false}, out: [line]} = Acp.begin(link())
 
       assert %{"method" => "initialize", "params" => %{"protocolVersion" => 2}} =
                JSON.decode!(line)
@@ -223,18 +218,10 @@ defmodule Matara.Execution.AcpTest do
     end
   end
 
-  describe "numbering" do
-    test "ignores a message it has seen and reports a gap" do
-      link = configured_link()
-      assert :duplicate = Acp.receive_message(link, link.received, "{}", @context)
-      assert :gap = Acp.receive_message(link, link.received + 5, "{}", @context)
-    end
-  end
-
   describe "prompts" do
     test "sends a prompt when ready and idle, and not while one is in flight" do
       link = configured_link()
-      assert {:ok, %Step{link: busy, out: [{_seq, line}]}} = Acp.prompt(link, "go")
+      assert {:ok, %Step{link: busy, out: [line]}} = Acp.prompt(link, "go")
       assert %{"method" => "session/prompt"} = JSON.decode!(line)
       assert %{last_turn: :running, turns: 1} = busy
       assert {:error, :busy} = Acp.prompt(busy, "again")
@@ -247,7 +234,7 @@ defmodule Matara.Execution.AcpTest do
       assert {:error, :busy} = Acp.prompt(link, "go")
     end
 
-    test "refuses a prompt that does not fit on the wire and numbers nothing" do
+    test "refuses a prompt that does not fit on the wire" do
       link = configured_link()
       assert {:error, :too_large} = Acp.prompt(link, String.duplicate("x", 8_000_000))
     end
@@ -425,7 +412,7 @@ defmodule Matara.Execution.AcpTest do
   end
 
   describe "a restart" do
-    test "starts the numbering again, keeps what belongs to the session and bumps the generation" do
+    test "keeps what belongs to the session and bumps the generation" do
       now = 1_000_000_000
       recent = now - 1_000
 
@@ -445,8 +432,6 @@ defmodule Matara.Execution.AcpTest do
                last_turn: :finished,
                turns: 2,
                system_in_prompt: true,
-               sent: 0,
-               received: 0,
                stops: [^recent, ^now],
                generation: 1,
                session_id: "s1"

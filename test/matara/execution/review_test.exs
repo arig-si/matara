@@ -103,7 +103,10 @@ defmodule Matara.Execution.ReviewTest do
     ScriptedAgent.release(run.agent, :error)
     assert {:failed, _cause} = await_turn_end(run.id)
 
-    await(fn -> match?({_state, %{dirty?: false}}, :sys.get_state(worker(ctx, run.id))) end)
+    await(fn ->
+      match?({_state, %{stream: %{unsaved?: false}}}, :sys.get_state(worker(ctx, run.id)))
+    end)
+
     crash(worker(ctx, run.id), run.id)
 
     assert_receive {:prompt, [%{"text" => text}]}, 5_000
@@ -157,7 +160,10 @@ defmodule Matara.Execution.ReviewTest do
     run = running_agent(ctx)
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
 
-    await(fn -> match?({_state, %{dirty?: false}}, :sys.get_state(worker(ctx, run.id))) end)
+    await(fn ->
+      match?({_state, %{stream: %{unsaved?: false}}}, :sys.get_state(worker(ctx, run.id)))
+    end)
+
     link = from(l in AcpLink, where: l.workbench_id == ^run.wb)
     Repo.update_all(link, set: [client: nil])
     crash(worker(ctx, run.id), run.id)

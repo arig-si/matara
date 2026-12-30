@@ -251,7 +251,6 @@
     execution_core: [
       "Matara.Execution.Acp",
       "Matara.Execution.Acp.*",
-      "Matara.Execution.MessageNumbers",
       "Matara.Execution.ProviderErrors",
       "Matara.Execution.Session",
       "Matara.Execution.Prompts",
@@ -287,6 +286,7 @@
       "Matara.Execution.ExtensionFailure",
       "Matara.Execution.WorkbenchLifecycle",
       "Matara.Execution.WorkbenchLifecycle.Data",
+      "Matara.Execution.MessageStream",
       "Matara.Execution.AcpLinks",
       "Matara.Execution.RetransmissionBuffer",
       "Matara.Execution.ToolHandler",
@@ -545,7 +545,6 @@
          "Matara.Execution.RetransmissionBuffer.Message",
          "Matara.Execution.Acp",
          "Matara.Execution.Acp.*",
-         "Matara.Execution.MessageNumbers",
          "Matara.Execution.ProviderErrors",
          "Matara.Execution.Session",
          "Matara.Execution.WorkbenchPlacement",
