@@ -366,14 +366,14 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       end)
 
   defp go(:preparing, data) do
-    with {:ok, data} <- ensure_station(data),
-         {:ok, data} <- ensure_system(data),
-         {:ok, data} <- ensure_subscribed(data) do
-      if ended?(data) or Work.work_item_blocked?(data.work_item_id),
-        do: close(data, :done),
-        else: load_link(data)
-    else
-      {:error, _reason} -> retry(data)
+    case ensure_subscribed(data) do
+      {:ok, data} ->
+        if ended?(data) or Work.work_item_blocked?(data.work_item_id),
+          do: close(data, :done),
+          else: prepare(data)
+
+      {:error, _reason} ->
+        retry(data)
     end
   end
 
@@ -717,6 +717,15 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       :close -> close(data, Blockers.workbench_failed(workbench.message))
       :ready -> {:next_state, :preparing, forget(data)}
       :ignore -> :keep_state_and_data
+    end
+  end
+
+  defp prepare(data) do
+    with {:ok, data} <- ensure_station(data),
+         {:ok, data} <- ensure_system(data) do
+      load_link(data)
+    else
+      {:error, _reason} -> retry(data)
     end
   end
 
