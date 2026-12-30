@@ -10,6 +10,9 @@ defmodule MataraWeb.WorkItemMcpCase do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.Execution.Workbenches
+  alias Matara.Extensions
+  alias Matara.Ids
   alias Matara.Revisions
   alias Matara.WorkFixtures
 
@@ -24,6 +27,26 @@ defmodule MataraWeb.WorkItemMcpCase do
   @id_pattern "[0-7][0-9a-hjkmnp-tv-z]{25}"
 
   def id_pattern(prefix), do: Regex.compile!("^#{prefix}_#{@id_pattern}$")
+
+  def with_extension_api_and_workbench(_context) do
+    Extensions.subscribe_to_faults()
+    start_supervised!({Extensions.Supervisor, callers: [self()]})
+    assert_receive {:extension_faults, []}, 2_000
+
+    ctx = supplier_fixture()
+    workbench_id = Ids.new_workbench_id()
+
+    {:ok, _workbench} =
+      Workbenches.insert(
+        id: workbench_id,
+        work_item_id: ctx.item_id,
+        provider_id: Ids.new_workbench_provider_id(),
+        offer: "general",
+        state: :ready
+      )
+
+    Map.put(ctx, :workbench_id, to_string(workbench_id))
+  end
 
   @doc "A Work Item in work, supplied by `lead`, whose Floor also has the Station `build`."
   def supplier_fixture do
