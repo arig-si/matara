@@ -89,7 +89,7 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
             {"none", nil, false}
           ] do
         params = %{"key" => key, "value" => value, "secret" => secret}
-        {:ok, _set} = Storage.handle_request(@identifier, "storage/set", params)
+        :ok = Storage.set(@identifier, params)
       end
 
       conn = get(conn, ~p"/rest/v1/extensions/#{@identifier}/storage")

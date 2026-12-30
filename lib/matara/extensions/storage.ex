@@ -1,32 +1,16 @@
 defmodule Matara.Extensions.Storage do
   @moduledoc "The keys and values Matara keeps for each Extension. Values are encrypted."
 
-  @behaviour Matara.Extensions.RequestHandler
-
   import Ecto.Changeset, only: [add_error: 3, add_error: 4, apply_action: 2, change: 2]
   import Ecto.Query
 
   alias Matara.Encryption
   alias Matara.Extensions.StorageEntry
   alias Matara.Repo
-  alias Matara.ValidationErrors
 
   @salt "extension-storage:v1"
   @private_query [log: false, telemetry_event: nil]
   @max_keys 1_000
-
-  @methods ~w(storage/set storage/get storage/delete storage/list)
-
-  def handlers, do: Map.new(@methods, &{&1, __MODULE__})
-
-  @impl true
-  def handle_request(identifier, method, params) do
-    case handle(identifier, method, params) do
-      {:error, %Ecto.Changeset{} = changeset} -> invalid_params(changeset)
-      :error -> invalid_params()
-      answer -> answer
-    end
-  end
 
   def entries(identifier) do
     query =
@@ -47,52 +31,45 @@ defmodule Matara.Extensions.Storage do
     replaced
   end
 
-  defp handle(identifier, "storage/set", %{} = params) do
+  def set(identifier, params) do
     changeset = StorageEntry.changeset(%StorageEntry{extension_identifier: identifier}, params)
 
     with {:ok, %{key: key, value: json}} <- apply_action(changeset, :insert),
          :ok <- check_room(changeset, identifier, key),
          {:ok, _entry} <- upsert(changeset, Encryption.encrypt(json, @salt)) do
-      {:ok, %{}}
+      :ok
     end
   end
 
-  defp handle(identifier, "storage/get", %{} = params) do
+  def get(identifier, params) do
     with {:ok, key} <- fetch_key(params) do
       case Repo.one(entry(identifier, key), @private_query) do
-        nil -> {:ok, nil}
+        nil -> :not_found
         entry -> read(entry)
       end
     end
   end
 
-  defp handle(identifier, "storage/delete", %{} = params) do
+  def delete(identifier, params) do
     with {:ok, key} <- fetch_key(params) do
       Repo.delete_all(entry(identifier, key), @private_query)
-      {:ok, %{}}
+      :ok
     end
   end
 
-  defp handle(identifier, "storage/list", %{} = params) do
-    case Map.get(params, "prefix", "") do
-      prefix when is_binary(prefix) -> {:ok, %{entries: list(identifier, prefix)}}
-      _other -> {:error, add_error(change(%StorageEntry{}, %{}), :prefix, "is invalid")}
-    end
-  end
-
-  defp handle(_identifier, _method, _params), do: :error
-
-  defp list(identifier, prefix) do
+  def list(identifier, prefix) when is_binary(prefix) do
     query =
       from entry in StorageEntry,
         where: entry.extension_identifier == ^identifier,
         order_by: entry.key,
         select: %{key: entry.key, secret: entry.secret}
 
-    query
-    |> Repo.all(@private_query)
-    |> Enum.filter(&String.starts_with?(&1.key, prefix))
+    entries = Repo.all(query, @private_query)
+    {:ok, Enum.filter(entries, &String.starts_with?(&1.key, prefix))}
   end
+
+  def list(_identifier, _prefix),
+    do: {:error, add_error(change(%StorageEntry{}, %{}), :prefix, "is invalid")}
 
   defp fetch_key(params) do
     changeset = StorageEntry.key_changeset(%StorageEntry{}, params)
@@ -127,7 +104,7 @@ defmodule Matara.Extensions.Storage do
 
   defp read(entry) do
     {:ok, value} = decrypt(entry)
-    {:ok, %{value: value, secret: entry.secret}}
+    {:ok, value, entry.secret}
   end
 
   defp shown(%StorageEntry{} = entry) do
@@ -145,10 +122,4 @@ defmodule Matara.Extensions.Storage do
     with {:ok, encoded} <- Encryption.decrypt(entry.ciphertext, @salt),
          do: {:ok, JSON.decode!(encoded)}
   end
-
-  defp invalid_params, do: {:error, -32_602, "Invalid params"}
-
-  defp invalid_params(changeset),
-    do:
-      {:error, -32_602, "Invalid params", %{errors: ValidationErrors.traverse_errors(changeset)}}
 end

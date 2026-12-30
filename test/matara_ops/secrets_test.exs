@@ -45,8 +45,7 @@ defmodule MataraOps.SecretsTest do
 
     assert stored_key() == key
 
-    {:ok, _set} =
-      Storage.handle_request("com.example.keyed", "storage/set", %{"key" => "app", "value" => 1})
+    :ok = Storage.set("com.example.keyed", %{"key" => "app", "value" => 1})
 
     endpoint = Application.fetch_env!(:matara, MataraWeb.Endpoint)
     on_exit(fn -> Application.put_env(:matara, MataraWeb.Endpoint, endpoint) end)
@@ -67,8 +66,7 @@ defmodule MataraOps.SecretsTest do
     Application.delete_env(:matara, :secrets_key_previous)
     assert stored_key() == key
 
-    assert {:ok, %{value: 1}} =
-             Storage.handle_request("com.example.keyed", "storage/get", %{"key" => "app"})
+    assert {:ok, 1, false} = Storage.get("com.example.keyed", %{"key" => "app"})
   end
 
   test "the previous key is read, the current key writes, re-encryption drops the previous",

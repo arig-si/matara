@@ -18,34 +18,31 @@ defmodule Matara.Extensions.StorageTest do
     %{owner: owner}
   end
 
-  defp call(method, params, identifier \\ @identifier),
-    do: Storage.handle_request(identifier, method, params)
-
   defp set(key, value, extra \\ %{}, identifier \\ @identifier),
-    do: call("storage/set", Map.merge(%{"key" => key, "value" => value}, extra), identifier)
+    do: Storage.set(identifier, Map.merge(%{"key" => key, "value" => value}, extra))
 
-  defp get(key, identifier \\ @identifier), do: call("storage/get", %{"key" => key}, identifier)
+  defp get(key, identifier \\ @identifier), do: Storage.get(identifier, %{"key" => key})
 
   defp keys(prefix \\ "", identifier \\ @identifier) do
-    {:ok, %{entries: entries}} = call("storage/list", %{"prefix" => prefix}, identifier)
+    {:ok, entries} = Storage.list(identifier, prefix)
     Enum.map(entries, & &1.key)
   end
 
   test "keeps any JSON value, a stored null apart from an unset key" do
     for value <- [%{"a" => [1, %{"b" => nil}]}, [], "text", "nul \u0000", 1, 1.5, false, nil] do
-      assert set("app", value) == {:ok, %{}}
-      assert get("app") == {:ok, %{value: value, secret: false}}
+      assert set("app", value) == :ok
+      assert get("app") == {:ok, value, false}
     end
 
-    assert get("unset") == {:ok, nil}
+    assert get("unset") == :not_found
   end
 
   test "setting a key again replaces its value and its flag" do
     set("app", "first", %{"secret" => true})
-    assert get("app") == {:ok, %{value: "first", secret: true}}
+    assert get("app") == {:ok, "first", true}
 
     set("app", "second")
-    assert get("app") == {:ok, %{value: "second", secret: false}}
+    assert get("app") == {:ok, "second", false}
   end
 
   test "setting a key again keeps when it was created" do
@@ -70,40 +67,39 @@ defmodule Matara.Extensions.StorageTest do
 
     assert keys() == ["Z", "app/key", "app/one", "app/two", "b", "é"]
 
-    assert {:ok, %{entries: [%{key: "app/key", secret: true} | _]}} =
-             call("storage/list", %{"prefix" => "app/"})
+    assert {:ok, [%{key: "app/key", secret: true} | _]} =
+             Storage.list(@identifier, "app/")
 
     assert keys("app/") == ["app/key", "app/one", "app/two"]
     assert keys("none") == []
-    assert call("storage/list", %{}) == call("storage/list", %{"prefix" => ""})
   end
 
   test "deletes a key, set or not" do
     set("app", 1)
 
-    assert call("storage/delete", %{"key" => "app"}) == {:ok, %{}}
-    assert call("storage/delete", %{"key" => "app"}) == {:ok, %{}}
-    assert get("app") == {:ok, nil}
+    assert Storage.delete(@identifier, %{"key" => "app"}) == :ok
+    assert Storage.delete(@identifier, %{"key" => "app"}) == :ok
+    assert get("app") == :not_found
   end
 
   test "an Extension sees and changes only its own keys" do
     set("app", "mine")
 
-    assert get("app", @other) == {:ok, nil}
+    assert get("app", @other) == :not_found
     assert keys("", @other) == []
 
     set("app", "theirs", %{}, @other)
-    call("storage/delete", %{"key" => "app"}, @other)
+    Storage.delete(@other, %{"key" => "app"})
 
-    assert get("app") == {:ok, %{value: "mine", secret: false}}
+    assert get("app") == {:ok, "mine", false}
   end
 
-  defp refused(errors), do: {:error, -32_602, "Invalid params", %{errors: errors}}
+  defp errors({:error, changeset}), do: errors_on(changeset)
 
   test "refuses a key that does not fit" do
     longest = String.duplicate("é", 128)
 
-    assert set(longest, 1) == {:ok, %{}}
+    assert set(longest, 1) == :ok
 
     for {key, message} <- [
           {"", "can't be blank"},
@@ -112,21 +108,20 @@ defmodule Matara.Extensions.StorageTest do
           {longest <> "a", "should be at most 256 byte(s)"},
           {"nul\u0000", "must not contain U+0000"}
         ] do
-      assert set(key, 1) == refused(%{key: [message]})
-      assert get(key) == refused(%{key: [message]})
-      assert call("storage/delete", %{"key" => key}) == refused(%{key: [message]})
+      assert errors(set(key, 1)) == %{key: [message]}
+      assert errors(get(key)) == %{key: [message]}
+      assert errors(Storage.delete(@identifier, %{"key" => key})) == %{key: [message]}
     end
   end
 
   test "limits the size of a value" do
     largest = String.duplicate("x", 65_534)
 
-    assert set("app", largest) == {:ok, %{}}
+    assert set("app", largest) == :ok
 
-    assert set("app", largest <> "x") ==
-             refused(%{value: ["should be at most 65536 byte(s)"]})
+    assert errors(set("app", largest <> "x")) == %{value: ["should be at most 65536 byte(s)"]}
 
-    assert get("app") == {:ok, %{value: largest, secret: false}}
+    assert get("app") == {:ok, largest, false}
   end
 
   test "limits the number of keys, and still replaces one at the limit" do
@@ -144,12 +139,13 @@ defmodule Matara.Extensions.StorageTest do
 
     Repo.insert_all(StorageEntry, rows)
 
-    assert set("one-more", 1) ==
-             refused(%{key: ["is one too many: an Extension stores at most 1000 keys"]})
+    assert errors(set("one-more", 1)) == %{
+             key: ["is one too many: an Extension stores at most 1000 keys"]
+           }
 
-    assert set("key-1", "replaced") == {:ok, %{}}
-    assert get("key-1") == {:ok, %{value: "replaced", secret: false}}
-    assert set("one-more", 1, %{}, @other) == {:ok, %{}}
+    assert set("key-1", "replaced") == :ok
+    assert get("key-1") == {:ok, "replaced", false}
+    assert set("one-more", 1, %{}, @other) == :ok
   end
 
   test "a set for an Extension that is no longer registered fails" do
@@ -161,26 +157,22 @@ defmodule Matara.Extensions.StorageTest do
     set("gone", "old")
     read = Map.new(Storage.encrypted_values(), fn {entry, _salt} -> {entry.key, entry} end)
     set("changed", "new")
-    call("storage/delete", %{"key" => "gone"})
+    Storage.delete(@identifier, %{"key" => "gone"})
 
     assert Storage.replace_ciphertext(read["changed"], "stale") == 0
     assert Storage.replace_ciphertext(read["gone"], "stale") == 0
-    assert get("changed") == {:ok, %{value: "new", secret: false}}
-    assert get("gone") == {:ok, nil}
+    assert get("changed") == {:ok, "new", false}
+    assert get("gone") == :not_found
   end
 
   test "refuses params that do not fit" do
-    assert set("app", 1, %{"secret" => "yes"}) == refused(%{secret: ["is invalid"]})
-    assert set("app", 1, %{"secret" => nil}) == refused(%{secret: ["can't be blank"]})
-    assert call("storage/set", %{"key" => "app"}) == refused(%{value: ["can't be blank"]})
-    assert call("storage/get", %{}) == refused(%{key: ["can't be blank"]})
+    assert errors(set("app", 1, %{"secret" => "yes"})) == %{secret: ["is invalid"]}
+    assert errors(set("app", 1, %{"secret" => nil})) == %{secret: ["can't be blank"]}
+    assert errors(Storage.set(@identifier, %{"key" => "app"})) == %{value: ["can't be blank"]}
+    assert errors(Storage.get(@identifier, %{})) == %{key: ["can't be blank"]}
 
     for prefix <- [1, nil] do
-      assert call("storage/list", %{"prefix" => prefix}) == refused(%{prefix: ["is invalid"]})
-    end
-
-    for {method, params} <- [{"storage/delete", []}, {"storage/list", []}] do
-      assert call(method, params) == {:error, -32_602, "Invalid params"}
+      assert errors(Storage.list(@identifier, prefix)) == %{prefix: ["is invalid"]}
     end
   end
 
@@ -191,11 +183,11 @@ defmodule Matara.Extensions.StorageTest do
 
     {:ok, _disabled} = Extensions.set_enabled(owner, extension.(), %{"enabled" => false})
     {:ok, _registered} = Extensions.register(owner, @identifier, @registration)
-    assert get("app") == {:ok, %{value: 1, secret: false}}
+    assert get("app") == {:ok, 1, false}
 
     {:ok, _deleted} = Extensions.delete_extension(owner, extension.())
     {:ok, _registered} = Extensions.register(owner, @identifier, @registration)
-    assert get("app") == {:ok, nil}
-    assert get("app", @other) == {:ok, %{value: 2, secret: false}}
+    assert get("app") == :not_found
+    assert get("app", @other) == {:ok, 2, false}
   end
 end
