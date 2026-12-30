@@ -12,6 +12,7 @@
       "ExOpenApiUtils.Mapper.TypeID",
       "JSON.Encoder.TypeID",
       "Matara.Input",
+      "Matara.ValidationErrors",
       "Matara.Configuration",
       "Matara.Money",
       "Matara.Ids"

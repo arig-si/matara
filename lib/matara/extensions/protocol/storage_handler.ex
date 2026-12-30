@@ -3,7 +3,7 @@ defmodule Matara.Extensions.Protocol.StorageHandler do
   @behaviour Matara.Extensions.RequestHandler
 
   alias Matara.Extensions.Storage
-  alias Matara.Input
+  alias Matara.ValidationErrors
 
   @methods ~w(storage/set storage/get storage/delete storage/list)
 
@@ -29,6 +29,7 @@ defmodule Matara.Extensions.Protocol.StorageHandler do
   defp reply({:ok, value, secret}), do: {:ok, %{value: value, secret: secret}}
   defp reply({:ok, entries}), do: {:ok, %{entries: entries}}
 
-  defp reply({:error, %Ecto.Changeset{} = changeset}),
-    do: {:error, -32_602, "Invalid params", %{errors: Input.traverse_errors(changeset)}}
+  defp reply({:error, %Ecto.Changeset{} = changeset}) do
+    {:error, -32_602, "Invalid params", %{errors: ValidationErrors.traverse_errors(changeset)}}
+  end
 end
