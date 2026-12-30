@@ -3,19 +3,18 @@ defmodule Matara.Extensions.Workers.FireTimer do
 
   use Oban.Worker, queue: :extension_timers, max_attempts: 64
 
-  alias JSONRPC.Error
-  alias Matara.Extensions
+  alias Matara.Extensions.Client.Timers
+  alias Matara.Extensions.Registrations
 
   require Logger
 
   @first_waits [5, 10, 20, 40]
   @later_wait 60
-  @answer_timeout to_timeout(second: 10)
   @job_timeout to_timeout(second: 12)
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"identifier" => identifier}} = job) do
-    case Extensions.enabled_by_identifier([identifier]) do
+    case Registrations.enabled_by_identifier([identifier]) do
       %{^identifier => true} ->
         deliver(job)
 
@@ -35,10 +34,9 @@ defmodule Matara.Extensions.Workers.FireTimer do
 
   defp deliver(%Oban.Job{args: args} = job) do
     %{"identifier" => identifier, "timer_id" => timer_id, "at" => at, "payload" => payload} = args
-    params = %{timerId: timer_id, at: at, payload: JSON.decode!(payload)}
 
-    case Extensions.request(identifier, "timer/fired", params, @answer_timeout) do
-      {:ok, _result} -> :ok
+    case Timers.fire(identifier, timer_id, at, JSON.decode!(payload)) do
+      :ok -> :ok
       {:error, reason} -> not_delivered(job, reason)
     end
   end
@@ -50,9 +48,6 @@ defmodule Matara.Extensions.Workers.FireTimer do
       )
     end
 
-    {:error, cause(reason)}
+    {:error, reason}
   end
-
-  defp cause(%Error{code: code}), do: {:answered_with_error, code}
-  defp cause(reason), do: reason
 end

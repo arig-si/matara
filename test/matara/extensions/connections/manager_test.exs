@@ -1,4 +1,4 @@
-defmodule Matara.Extensions.ConnectionManagerTest do
+defmodule Matara.Extensions.Connections.ManagerTest do
   use Matara.DataCase, async: true
 
   import ExUnit.CaptureLog
@@ -8,8 +8,9 @@ defmodule Matara.Extensions.ConnectionManagerTest do
   alias Matara.Accounts
   alias Matara.Extensions
   alias Matara.Extensions.Announcement
+  alias Matara.Extensions.Client
   alias Matara.Extensions.Extension
-  alias Matara.Extensions.Supervisor, as: ExtensionsSupervisor
+  alias MataraWeb.ExtensionAPI.Endpoint
   alias MataraWeb.ScriptedExtension
 
   @identifier "com.example.clone"
@@ -20,7 +21,10 @@ defmodule Matara.Extensions.ConnectionManagerTest do
 
   defmodule Echo do
     @moduledoc false
-    @behaviour Matara.Extensions.RequestHandler
+    @behaviour MataraWeb.ExtensionAPI.RequestHandler
+
+    @impl true
+    def methods, do: ~w(echo/say echo/refuse echo/crash)
 
     @impl true
     def handle_request(identifier, "echo/say", params),
@@ -44,7 +48,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     options =
       Keyword.merge([name: connection_manager, callers: [self()], timings: @timings], options)
 
-    start_supervised!({ExtensionsSupervisor, options})
+    start_supervised!({Endpoint, options})
     connection_manager
   end
 
@@ -219,7 +223,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
 
     task =
       Task.async(fn ->
-        Extensions.request(@identifier, "x/y", %{a: 1}, 2_000, ctx.connection_manager)
+        Client.request(@identifier, "x/y", %{a: 1}, 2_000, ctx.connection_manager)
       end)
 
     assert_receive {:from_matara, ^socket,
@@ -230,7 +234,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
 
     task =
       Task.async(fn ->
-        Extensions.request(@identifier, "x/y", %{}, 2_000, ctx.connection_manager)
+        Client.request(@identifier, "x/y", %{}, 2_000, ctx.connection_manager)
       end)
 
     assert_receive {:from_matara, ^socket, %{"method" => "x/y", "id" => id}}
@@ -243,10 +247,10 @@ defmodule Matara.Extensions.ConnectionManagerTest do
 
     assert {:error, %Error{code: -1, message: "no"}} = Task.await(task)
 
-    assert Extensions.request(@identifier, "x/y", %{}, 20, ctx.connection_manager) ==
+    assert Client.request(@identifier, "x/y", %{}, 20, ctx.connection_manager) ==
              {:error, :timeout}
 
-    assert Extensions.request("com.example.none", "x/y", %{}, 20, ctx.connection_manager) ==
+    assert Client.request("com.example.none", "x/y", %{}, 20, ctx.connection_manager) ==
              {:error, :not_connected}
 
     ScriptedExtension.push(socket, %{"jsonrpc" => "2.0", "id" => 9, "method" => "x/z"})
@@ -476,10 +480,10 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     assert Extensions.healthy?(ctx.connection_manager)
     assert Extensions.connected(ctx.connection_manager) == []
 
-    assert Extensions.request(@identifier, "x/y", %{}, 20, ctx.connection_manager) ==
+    assert Client.request(@identifier, "x/y", %{}, 20, ctx.connection_manager) ==
              {:error, :not_connected}
 
-    assert Extensions.notify(@identifier, "x/y", %{}, ctx.connection_manager) ==
+    assert Client.notify(@identifier, "x/y", %{}, ctx.connection_manager) ==
              {:error, :not_connected}
 
     set_enabled(ctx, true)
@@ -558,7 +562,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
            ) =~ key
   end
 
-  test "a restarted ConnectionManager finds the connections it left", ctx do
+  test "a restarted connection manager finds the connections it left", ctx do
     ctx = with_connection_manager(ctx)
     register(ctx)
     ctx = healthy(ctx)
@@ -582,7 +586,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     read = fn ->
       :counters.add(failures, 1, 1)
       if :counters.get(failures, 1) < 2, do: raise("no database")
-      Extensions.connection_targets()
+      Extensions.Registrations.connection_targets()
     end
 
     log =
@@ -597,13 +601,13 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     assert log =~ "no database"
   end
 
-  test "without a ConnectionManager the Extensions are not healthy and say why" do
+  test "without a connection manager the Extensions are not healthy and say why" do
     refute Extensions.healthy?(:extensions_not_started)
     assert Extensions.faults(:extensions_not_started) == [@unread]
   end
 
   test "hands an Extension's request to the handler of its method", ctx do
-    handlers = Map.new(~w(echo/say echo/refuse echo/crash), &{&1, Echo})
+    handlers = Map.new(Echo.methods(), &{&1, Echo})
     ctx = with_connection_manager(ctx, handlers: handlers)
     register(ctx)
     %{socket: socket} = healthy(ctx)
@@ -691,11 +695,11 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     register(ctx)
     %{socket: socket} = healthy(ctx)
 
-    assert Extensions.notify(@identifier, "x/happened", %{a: 1}, ctx.connection_manager) == :ok
+    assert Client.notify(@identifier, "x/happened", %{a: 1}, ctx.connection_manager) == :ok
     assert_receive {:from_matara, ^socket, %{"method" => "x/happened"} = message}
     refute Map.has_key?(message, "id")
 
-    assert Extensions.notify("com.example.none", "x/happened", %{}, ctx.connection_manager) ==
+    assert Client.notify("com.example.none", "x/happened", %{}, ctx.connection_manager) ==
              {:error, :not_connected}
   end
 
@@ -706,7 +710,7 @@ defmodule Matara.Extensions.ConnectionManagerTest do
     connection = :ets.lookup_element(ctx.connection_manager, :connections, 2)[@identifier]
 
     :sys.suspend(connection)
-    assert Extensions.notify(@identifier, "x/happened", %{}, ctx.connection_manager) == :ok
+    assert Client.notify(@identifier, "x/happened", %{}, ctx.connection_manager) == :ok
     :sys.resume(connection)
 
     assert_receive {:from_matara, ^socket, %{"method" => "x/happened"}}

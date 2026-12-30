@@ -1,10 +1,11 @@
-defmodule Matara.Extensions.ConnectionManager do
+defmodule Matara.Extensions.Connections.Manager do
   @moduledoc "Keeps one connection with each registered Extension and writes down whether they are healthy."
   use GenServer
 
-  alias Matara.Extensions
-  alias Matara.Extensions.Connection
+  alias Matara.Extensions.Connections
+  alias Matara.Extensions.Connections.Connection
   alias Matara.Extensions.Health
+  alias Matara.Extensions.Registrations
 
   require Logger
 
@@ -15,7 +16,7 @@ defmodule Matara.Extensions.ConnectionManager do
   @impl true
   def init(options) do
     Process.put(:"$callers", Keyword.get(options, :callers, []))
-    Extensions.subscribe_to_registrations()
+    Registrations.subscribe_to_registrations()
 
     state = %{
       name: options[:name],
@@ -24,7 +25,7 @@ defmodule Matara.Extensions.ConnectionManager do
       supervisor: options[:connections],
       timings: Keyword.get(options, :timings, []),
       handlers: Keyword.get(options, :handlers, %{}),
-      read: Keyword.get(options, :read, &Extensions.connection_targets/0),
+      read: Keyword.get(options, :read, &Registrations.connection_targets/0),
       targets: nil,
       disabled: [],
       monitors: %{},
@@ -207,7 +208,7 @@ defmodule Matara.Extensions.ConnectionManager do
       statuses: statuses
     )
 
-    if faults != faults_before, do: Extensions.publish_faults(name, faults)
-    if statuses != statuses_before, do: Extensions.publish_statuses(name, statuses)
+    if faults != faults_before, do: Connections.publish_faults(name, faults)
+    if statuses != statuses_before, do: Connections.publish_statuses(name, statuses)
   end
 end

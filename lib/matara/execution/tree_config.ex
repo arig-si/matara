@@ -34,7 +34,7 @@ defmodule Matara.Execution.TreeConfig do
     :endpoint,
     :mcp_server,
     :timings,
-    extensions: Matara.Extensions.ConnectionManager,
+    :extensions,
     callers: [],
     dispatcher?: true,
     wakeups?: false
@@ -43,6 +43,7 @@ defmodule Matara.Execution.TreeConfig do
   def default(overrides \\ []) do
     base = %__MODULE__{
       supervisor: Matara.Execution.Supervisor,
+      extensions: Matara.Extensions.connection_manager(),
       registry: Matara.Execution.Registry,
       tasks: Matara.Execution.TaskSupervisor,
       workers: Matara.Execution.WorkerSupervisor,
