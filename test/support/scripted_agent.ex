@@ -12,6 +12,7 @@ defmodule MataraWeb.ScriptedAgent do
     tool_calls: [],
     capabilities: %{},
     cost: nil,
+    background: nil,
     between: nil,
     permission: false,
     exited: nil,
@@ -44,6 +45,7 @@ defmodule MataraWeb.ScriptedAgent do
        seq: 0,
        tool_calls: Keyword.get(opts, :tool_calls, []),
        cost: opts[:cost],
+       background: opts[:background],
        between: opts[:between],
        hold: Keyword.get(opts, :hold, false),
        permission: Keyword.get(opts, :permission, false),
@@ -226,8 +228,10 @@ defmodule MataraWeb.ScriptedAgent do
 
   defp usage(state), do: session_update(state, %{sessionUpdate: "usage_update", cost: state.cost})
 
-  defp state_update(state, update),
-    do: session_update(state, Map.put(update, :sessionUpdate, "state_update"))
+  defp state_update(state, update) do
+    update = Map.put_new(update, :background, state.background)
+    session_update(state, Map.put(update, :sessionUpdate, "state_update"))
+  end
 
   defp session_update(state, update) do
     send_client(state, %{

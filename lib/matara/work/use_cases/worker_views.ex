@@ -57,8 +57,37 @@ defmodule Matara.Work.UseCases.WorkerViews do
       work_order_id: inbox.work_order_id,
       state: to_string(inbox.state),
       unread: unread_count(inbox.id),
+      waits_for: open_children_count(inbox.id) + open_asks_count(inbox.id),
+      waiting_children: waiting_children(inbox.id),
       ended: WorkItemState.ended?(inbox)
     }
+  end
+
+  defp open_children_count(work_item_id) do
+    Repo.aggregate(
+      from(child in Queries.WorkItems.children(work_item_id),
+        where: child.state in ~w(in_handoff in_work paused)
+      ),
+      :count
+    )
+  end
+
+  defp open_asks_count(work_item_id) do
+    Repo.aggregate(
+      from(ask in Views.Ask,
+        where: ask.asking_work_item_id == ^work_item_id and ask.state == :open and ask.wait
+      ),
+      :count
+    )
+  end
+
+  defp waiting_children(work_item_id) do
+    Repo.all(
+      from child in Queries.WorkItems.children(work_item_id),
+        where: child.state in ~w(pushed_back in_review),
+        order_by: child.id,
+        select: %{work_item_id: child.id, title: child.title, state: child.state}
+    )
   end
 
   defp customer(%{parent_id: nil, work_order_id: work_order_id}) do

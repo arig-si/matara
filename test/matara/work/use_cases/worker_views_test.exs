@@ -176,6 +176,53 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
                Work.fetch_worker_wake(ctx.supplier, ctx.root)
     end
 
+    test "tells open children from those that wait for the worker", ctx do
+      settle(ctx)
+
+      assert {:ok, %{waits_for: 1, waiting_children: []}} =
+               Work.fetch_worker_wake(ctx.supplier, ctx.root)
+
+      {:ok, _, _version} =
+        push_back_work_item(ctx.packer_worker, ctx.child, %{"reasons" => "Which boxes?"})
+
+      assert {:ok,
+              %{
+                waits_for: 0,
+                waiting_children: [%{work_item_id: child, title: "Packing", state: "pushed_back"}]
+              }} = Work.fetch_worker_wake(ctx.supplier, ctx.root)
+
+      assert to_string(child) == ctx.child
+
+      {:ok, _, _version} = amend_work_item(ctx.supplier, ctx.child, %{"reply" => "Any."})
+
+      {:ok, _, _version} =
+        commit_work_item(ctx.packer_worker, ctx.child, %{"understanding" => "Ok"})
+
+      assert {:ok, %{waits_for: 1, waiting_children: []}} =
+               Work.fetch_worker_wake(ctx.supplier, ctx.root)
+
+      {:ok, _, _version} =
+        return_work_item(ctx.packer_worker, ctx.child, %{"result" => "Packed."})
+
+      assert {:ok, %{waits_for: 0, waiting_children: [%{state: "in_review"}]}} =
+               Work.fetch_worker_wake(ctx.supplier, ctx.root)
+    end
+
+    test "counts the worker's open Asks that wait", ctx do
+      settle(ctx)
+
+      {:ok, _ask} = post_ask(ctx.packer_worker, ctx.child, %{"text" => "Blue or red?"})
+      assert {:ok, %{waits_for: 0}} = Work.fetch_worker_wake(ctx.packer_worker, ctx.child)
+
+      {:ok, ask} =
+        post_ask(ctx.packer_worker, ctx.child, %{"text" => "Which boxes?", "wait" => true})
+
+      assert {:ok, %{waits_for: 1}} = Work.fetch_worker_wake(ctx.packer_worker, ctx.child)
+
+      {:ok, _ask} = post_answer(ctx.supplier, to_string(ask.id), %{"answer" => "Any."})
+      assert {:ok, %{waits_for: 0}} = Work.fetch_worker_wake(ctx.packer_worker, ctx.child)
+    end
+
     test "is only for the worker of the Work Item", ctx do
       assert {:error, {:forbidden, _}} = Work.fetch_worker_wake(ctx.member, ctx.root)
 

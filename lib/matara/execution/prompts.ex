@@ -97,6 +97,28 @@ defmodule Matara.Execution.Prompts do
     ])
   end
 
+  def nudge(:commit_or_push_back) do
+    paragraph([
+      "Your turn ended and your work item is still in handoff.",
+      "Commit to it with commit_work_item, or push back with push_back."
+    ])
+  end
+
+  def nudge(:return_result) do
+    paragraph([
+      "Your turn ended but `return_result` was not called.",
+      "If the work is done call `return_result`."
+    ])
+  end
+
+  def nudge({:reply_to_children, children}) do
+    "Your turn ended and work items you created wait for you:" <>
+      Enum.map_join(children, &"\n- #{&1.work_item_id} (#{&1.title}) #{reply_to(&1.state)}")
+  end
+
+  defp reply_to("pushed_back"), do: "is pushed back: reply with amend_work_item."
+  defp reply_to("in_review"), do: "is in review: call accept or reject."
+
   defp handoff(view) do
     rounds =
       case max(view.handoff_rounds - view.push_back_round, 0) do

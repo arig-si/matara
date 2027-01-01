@@ -1,13 +1,14 @@
 defmodule Matara.Execution.Session do
   @moduledoc "The functional representation of a session with the agent of a Work Item."
 
+  alias ACP2.Background
   alias Matara.Execution.Blockers
   alias Matara.Execution.Prompts
 
   @running_states ~w(in_handoff in_work)
   @retries 3
 
-  defstruct system: nil, retry: nil, retries: 0
+  defstruct system: nil, retry: nil, retries: 0, nudged: []
 
   def new(view), do: %__MODULE__{system: Prompts.system(view)}
 
@@ -26,7 +27,22 @@ defmodule Matara.Execution.Session do
       when state in @running_states and is_integer(unread) and unread > 0,
       do: {:prompt, Prompts.wake(unread)}
 
+  def next_turn(
+        session,
+        %{background: %Background{work: []}},
+        %{state: state, unread: 0, waits_for: 0} = wake,
+        _view
+      )
+      when state in @running_states do
+    move = next_move(wake)
+    if move in session.nudged, do: :wait, else: {:nudge, move, Prompts.nudge(move)}
+  end
+
   def next_turn(_session, _facts, %{state: _state}, _view), do: :wait
+
+  def nudged(session, move), do: %{session | nudged: [move | session.nudged]}
+
+  def forget_nudges(session), do: %{session | nudged: []}
 
   def turn_ended(session, :ok), do: %{session | retries: 0}
 
@@ -41,6 +57,10 @@ defmodule Matara.Execution.Session do
   def without_retry(session), do: %{session | retry: nil}
 
   def restarted(session), do: %{session | retry: nil, retries: 0}
+
+  defp next_move(%{state: "in_handoff"}), do: :commit_or_push_back
+  defp next_move(%{waiting_children: []}), do: :return_result
+  defp next_move(%{waiting_children: children}), do: {:reply_to_children, children}
 
   defp first_prompt(session, %{system_in_prompt?: true}, view),
     do: session.system <> "\n\n" <> Prompts.first_prompt(view)
