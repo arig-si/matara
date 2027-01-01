@@ -97,7 +97,7 @@ defmodule Matara.Execution.SessionTest do
   test "nudges a Worker in work that waits for nothing" do
     assert {:nudge, _move,
             "Your turn ended and your work item has no result. You wait for nothing: " <>
-              "no work item you created is open, no Ask of yours is open and no background task runs. " <>
+              "no work item you created is open and no background task runs. " <>
               "Go on with the work and call return_result when you are done."} =
              Session.next_turn(@session, @stopped, @owing, nil)
   end
