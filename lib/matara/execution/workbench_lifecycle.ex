@@ -290,7 +290,8 @@ defmodule Matara.Execution.WorkbenchLifecycle do
 
   def handle_event(:info, :ack_due, _state, _data), do: :keep_state_and_data
 
-  def handle_event(:info, {:work_item_inbox, _id}, :attached, data), do: decide(data)
+  def handle_event(:info, {:work_item_inbox, _id}, :attached, data),
+    do: data |> forget_nudges() |> decide()
 
   def handle_event(:info, {:work_item_ended, _id}, state, data) do
     case WorkbenchTransitions.work_item_ended(state) do
@@ -299,10 +300,11 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     end
   end
 
-  def handle_event(:info, {:work_item_inbox, _id}, _state, _data), do: :keep_state_and_data
+  def handle_event(:info, {:work_item_inbox, _id}, _state, data),
+    do: {:keep_state, forget_nudges(data)}
 
-  def handle_event({:timeout, :poll}, :poll, :attached, data), do: decide(data)
-  def handle_event({:timeout, :poll}, :poll, _state, _data), do: :keep_state_and_data
+  def handle_event({:timeout, :poll}, owed, :attached, data), do: decide(data, owed)
+  def handle_event({:timeout, :poll}, _owed, _state, _data), do: :keep_state_and_data
 
   def handle_event(
         {:timeout, :retry_turn},
@@ -959,11 +961,13 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     end
   end
 
-  defp decide(data) do
+  defp forget_nudges(data), do: %{data | session: Session.forget_nudges(data.session)}
+
+  defp decide(data, owed \\ nil) do
     facts = session_facts(data)
 
     if Session.idle?(data.session, facts),
-      do: decide_idle(data, facts),
+      do: decide_idle(data, facts, owed),
       else: {:keep_state, data, []}
   end
 
@@ -972,19 +976,23 @@ defmodule Matara.Execution.WorkbenchLifecycle do
       ready?: link.ready,
       first_prompt?: link.turns == 0,
       last_turn: link.last_turn,
-      system_in_prompt?: link.system_in_prompt
+      system_in_prompt?: link.system_in_prompt,
+      background: idle_background(link.client)
     }
 
-  defp decide_idle(data, facts) do
+  defp idle_background(%{state: :idle, background: background}), do: background
+  defp idle_background(_client), do: nil
+
+  defp decide_idle(data, facts, owed) do
     case Work.fetch_worker_wake(WorkerScope.scope(data.work_item_id), data.work_item_id) do
-      {:ok, wake} -> next_turn(read_ok(data), facts, wake)
+      {:ok, wake} -> next_turn(read_ok(data), facts, wake, owed)
       {:error, _reason} -> read_failed(data)
     end
   end
 
-  defp next_turn(data, facts, wake) do
+  defp next_turn(data, facts, wake, owed) do
     case first_prompt_view(data, facts) do
-      {:ok, view} -> carry_out(data, Session.next_turn(data.session, facts, wake, view))
+      {:ok, view} -> carry_out(data, Session.next_turn(data.session, facts, wake, view), owed)
       {:error, _reason} -> read_failed(data)
     end
   end
@@ -992,15 +1000,21 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp first_prompt_view(data, %{first_prompt?: true}), do: worker_view(data)
   defp first_prompt_view(_data, _facts), do: {:ok, nil}
 
-  defp carry_out(data, :done), do: close(data, :done)
-  defp carry_out(data, :wait), do: {:keep_state, data, [poll_action(data)]}
-  defp carry_out(data, {:prompt, prompt}), do: send_prompt(data, prompt)
+  defp carry_out(data, :done, _owed), do: close(data, :done)
+  defp carry_out(data, :wait, _owed), do: {:keep_state, data, [poll_action(data)]}
+  defp carry_out(data, {:prompt, prompt}, _owed), do: send_prompt(data, prompt)
+
+  defp carry_out(data, {:nudge, move, prompt}, move),
+    do: send_prompt(%{data | session: Session.nudged(data.session, move)}, prompt)
+
+  defp carry_out(data, {:nudge, move, _prompt}, _owed),
+    do: {:keep_state, data, [poll_action(data, move)]}
 
   defp read_ok(data), do: %{data | delay: data.options.timings.wake_retry}
 
   defp read_failed(data) do
     {:keep_state, %{data | delay: Backoff.next(data.delay)},
-     [{{:timeout, :poll}, data.delay, :poll}]}
+     [{{:timeout, :poll}, data.delay, nil}]}
   end
 
   defp start_turn(data, turn) do
@@ -1023,7 +1037,7 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     end
   end
 
-  defp poll_action(data), do: {{:timeout, :poll}, data.options.timings.poll, :poll}
+  defp poll_action(data, owed \\ nil), do: {{:timeout, :poll}, data.options.timings.poll, owed}
 
   defp start_pending_tools(data) do
     Enum.reduce(Acp.pending_tools(data.stream.link), data, fn {key, request}, data ->

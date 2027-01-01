@@ -30,9 +30,9 @@ For the Ducktory *Harness*, the Workbench Provider's configuration holds the API
 
 It never gives up by itself, which was decided. Execution can say why it waits, but nothing shows that in the UI or the API yet. Closing it means exposing the reason.
 
-## An agent that ends its Turn early is not prompted again
+## An agent that ends its Turn early can stay stuck
 
-When an agent ends a *Turn* while its *Work Item* still needs work and nothing new is in its inbox, Matara waits for something to arrive and never prompts it again. Nothing in Execution decides that such a *Work Item* needs a nudge. Closing it takes a decision on when to prompt an agent that has stopped on its own.
+When an agent ends a *Turn* while the next move on its *Work Item* is its own, Matara sends one *Nudge* for that move. If the agent ignores it, Matara waits for something to arrive in the inbox. An agent whose *Harness* does not report its background work gets no *Nudge*. Both were decided; see [ADR 0004](../adr/0004-nudge-only-when-sure.md).
 
 ## The Dispatcher retries and resyncs on a timer
 

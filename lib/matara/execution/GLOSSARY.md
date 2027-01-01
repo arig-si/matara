@@ -16,6 +16,9 @@ What an *Extension* gives one *Work Item*'s agent to use a model with: the model
 **LLM Worker**:
 A *Worker* that does its work through an agent.
 
+**Nudge**:
+A prompt Matara sends to an *Agent* whose *Turn* ended while the next move on its *Work Item* is its own and nothing it started is still going.
+
 **Setup**:
 What happens to a new *Workbench* between its *Workbench Provider* reporting it ready and its agent starting.
 
