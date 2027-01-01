@@ -30,7 +30,7 @@ defmodule Matara.Execution.Session do
   def next_turn(
         session,
         %{background: %Background{work: []}},
-        %{state: state, unread: 0, open: 0} = wake,
+        %{state: state, unread: 0, waits_for: 0} = wake,
         _view
       )
       when state in @running_states do

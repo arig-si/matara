@@ -57,7 +57,7 @@ defmodule Matara.Work.UseCases.WorkerViews do
       work_order_id: inbox.work_order_id,
       state: to_string(inbox.state),
       unread: unread_count(inbox.id),
-      open: open_children_count(inbox.id) + open_asks_count(inbox.id),
+      waits_for: open_children_count(inbox.id) + open_asks_count(inbox.id),
       waiting_children: waiting_children(inbox.id),
       ended: WorkItemState.ended?(inbox)
     }

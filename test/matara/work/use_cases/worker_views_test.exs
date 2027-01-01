@@ -179,7 +179,7 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
     test "tells open children from those that wait for the worker", ctx do
       settle(ctx)
 
-      assert {:ok, %{open: 1, waiting_children: []}} =
+      assert {:ok, %{waits_for: 1, waiting_children: []}} =
                Work.fetch_worker_wake(ctx.supplier, ctx.root)
 
       {:ok, _, _version} =
@@ -187,7 +187,7 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
 
       assert {:ok,
               %{
-                open: 0,
+                waits_for: 0,
                 waiting_children: [%{work_item_id: child, title: "Packing", state: "pushed_back"}]
               }} = Work.fetch_worker_wake(ctx.supplier, ctx.root)
 
@@ -198,13 +198,13 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
       {:ok, _, _version} =
         commit_work_item(ctx.packer_worker, ctx.child, %{"understanding" => "Ok"})
 
-      assert {:ok, %{open: 1, waiting_children: []}} =
+      assert {:ok, %{waits_for: 1, waiting_children: []}} =
                Work.fetch_worker_wake(ctx.supplier, ctx.root)
 
       {:ok, _, _version} =
         return_work_item(ctx.packer_worker, ctx.child, %{"result" => "Packed."})
 
-      assert {:ok, %{open: 0, waiting_children: [%{state: "in_review"}]}} =
+      assert {:ok, %{waits_for: 0, waiting_children: [%{state: "in_review"}]}} =
                Work.fetch_worker_wake(ctx.supplier, ctx.root)
     end
 
@@ -212,15 +212,15 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
       settle(ctx)
 
       {:ok, _ask} = post_ask(ctx.packer_worker, ctx.child, %{"text" => "Blue or red?"})
-      assert {:ok, %{open: 0}} = Work.fetch_worker_wake(ctx.packer_worker, ctx.child)
+      assert {:ok, %{waits_for: 0}} = Work.fetch_worker_wake(ctx.packer_worker, ctx.child)
 
       {:ok, ask} =
         post_ask(ctx.packer_worker, ctx.child, %{"text" => "Which boxes?", "wait" => true})
 
-      assert {:ok, %{open: 1}} = Work.fetch_worker_wake(ctx.packer_worker, ctx.child)
+      assert {:ok, %{waits_for: 1}} = Work.fetch_worker_wake(ctx.packer_worker, ctx.child)
 
       {:ok, _ask} = post_answer(ctx.supplier, to_string(ask.id), %{"answer" => "Any."})
-      assert {:ok, %{open: 0}} = Work.fetch_worker_wake(ctx.packer_worker, ctx.child)
+      assert {:ok, %{waits_for: 0}} = Work.fetch_worker_wake(ctx.packer_worker, ctx.child)
     end
 
     test "is only for the worker of the Work Item", ctx do

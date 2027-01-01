@@ -12,7 +12,7 @@ defmodule Matara.Execution.SessionTest do
   @in_work %{ended: false, state: "in_work", unread: 2}
   @view %{state: "in_work", request: "Count the ducks.", attachments: []}
   @stopped Map.put(@facts, :background, %Background{work: []})
-  @idle %{ended: false, state: "in_work", unread: 0, open: 0, waiting_children: []}
+  @idle %{ended: false, state: "in_work", unread: 0, waits_for: 0, waiting_children: []}
 
   test "starts idle, with the Station and its work in the system prompt" do
     station = %{name: "Packing", title: "", job: "Pack the ducks.", prompt: ""}
@@ -122,7 +122,7 @@ defmodule Matara.Execution.SessionTest do
 
     assert :wait = Session.next_turn(@session, %{@stopped | background: nil}, @idle, nil)
     assert :wait = Session.next_turn(@session, %{@stopped | background: running}, @idle, nil)
-    assert :wait = Session.next_turn(@session, @stopped, %{@idle | open: 1}, nil)
+    assert :wait = Session.next_turn(@session, @stopped, %{@idle | waits_for: 1}, nil)
 
     for state <- ~w(pushed_back paused in_review),
         do: assert(:wait = Session.next_turn(@session, @stopped, %{@idle | state: state}, nil))
