@@ -106,10 +106,8 @@ defmodule Matara.Execution.Prompts do
 
   def nudge(:return_result) do
     paragraph([
-      "Your turn ended and your work item has no result.",
-      "You wait for nothing:",
-      "no work item you created is open and no background task runs.",
-      "Go on with the work and call return_result when you are done."
+      "Your turn ended but `return_result` was not called.",
+      "If the work is done call `return_result`."
     ])
   end
 

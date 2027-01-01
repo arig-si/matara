@@ -38,7 +38,7 @@ defmodule Matara.Execution.WorkbenchLifecycleTest do
     {:ok, _, _} = commit_work_item(worker, id, %{"understanding" => "Do it."})
     WorkSubscribers.run(WorkSubscribers.all())
     assert_receive {:prompt, [%{"text" => nudge}]}, 2_000
-    assert nudge =~ "has no result"
+    assert nudge =~ "`return_result` was not called"
     refute_receive {:prompt, _}, 1_000
 
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
