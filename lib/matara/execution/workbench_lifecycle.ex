@@ -303,8 +303,8 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   def handle_event(:info, {:work_item_inbox, _id}, _state, data),
     do: {:keep_state, forget_nudges(data)}
 
-  def handle_event({:timeout, :poll}, owed, :attached, data), do: decide(data, owed)
-  def handle_event({:timeout, :poll}, _owed, _state, _data), do: :keep_state_and_data
+  def handle_event({:timeout, :poll}, next_move, :attached, data), do: decide(data, next_move)
+  def handle_event({:timeout, :poll}, _next_move, _state, _data), do: :keep_state_and_data
 
   def handle_event(
         {:timeout, :retry_turn},
@@ -963,11 +963,11 @@ defmodule Matara.Execution.WorkbenchLifecycle do
 
   defp forget_nudges(data), do: %{data | session: Session.forget_nudges(data.session)}
 
-  defp decide(data, owed \\ nil) do
+  defp decide(data, next_move \\ nil) do
     facts = session_facts(data)
 
     if Session.idle?(data.session, facts),
-      do: decide_idle(data, facts, owed),
+      do: decide_idle(data, facts, next_move),
       else: {:keep_state, data, []}
   end
 
@@ -983,31 +983,34 @@ defmodule Matara.Execution.WorkbenchLifecycle do
   defp idle_background(%{state: :idle, background: background}), do: background
   defp idle_background(_client), do: nil
 
-  defp decide_idle(data, facts, owed) do
+  defp decide_idle(data, facts, next_move) do
     case Work.fetch_worker_wake(WorkerScope.scope(data.work_item_id), data.work_item_id) do
-      {:ok, wake} -> next_turn(read_ok(data), facts, wake, owed)
+      {:ok, wake} -> next_turn(read_ok(data), facts, wake, next_move)
       {:error, _reason} -> read_failed(data)
     end
   end
 
-  defp next_turn(data, facts, wake, owed) do
+  defp next_turn(data, facts, wake, next_move) do
     case first_prompt_view(data, facts) do
-      {:ok, view} -> carry_out(data, Session.next_turn(data.session, facts, wake, view), owed)
-      {:error, _reason} -> read_failed(data)
+      {:ok, view} ->
+        carry_out(data, Session.next_turn(data.session, facts, wake, view), next_move)
+
+      {:error, _reason} ->
+        read_failed(data)
     end
   end
 
   defp first_prompt_view(data, %{first_prompt?: true}), do: worker_view(data)
   defp first_prompt_view(_data, _facts), do: {:ok, nil}
 
-  defp carry_out(data, :done, _owed), do: close(data, :done)
-  defp carry_out(data, :wait, _owed), do: {:keep_state, data, [poll_action(data)]}
-  defp carry_out(data, {:prompt, prompt}, _owed), do: send_prompt(data, prompt)
+  defp carry_out(data, :done, _next_move), do: close(data, :done)
+  defp carry_out(data, :wait, _next_move), do: {:keep_state, data, [poll_action(data)]}
+  defp carry_out(data, {:prompt, prompt}, _next_move), do: send_prompt(data, prompt)
 
   defp carry_out(data, {:nudge, move, prompt}, move),
     do: send_prompt(%{data | session: Session.nudged(data.session, move)}, prompt)
 
-  defp carry_out(data, {:nudge, move, _prompt}, _owed),
+  defp carry_out(data, {:nudge, move, _prompt}, _next_move),
     do: {:keep_state, data, [poll_action(data, move)]}
 
   defp read_ok(data), do: %{data | delay: data.options.timings.wake_retry}
@@ -1037,7 +1040,8 @@ defmodule Matara.Execution.WorkbenchLifecycle do
     end
   end
 
-  defp poll_action(data, owed \\ nil), do: {{:timeout, :poll}, data.options.timings.poll, owed}
+  defp poll_action(data, next_move \\ nil),
+    do: {{:timeout, :poll}, data.options.timings.poll, next_move}
 
   defp start_pending_tools(data) do
     Enum.reduce(Acp.pending_tools(data.stream.link), data, fn {key, request}, data ->

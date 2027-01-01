@@ -34,7 +34,7 @@ defmodule Matara.Execution.Session do
         _view
       )
       when state in @running_states do
-    move = owed_move(wake)
+    move = next_move(wake)
     if move in session.nudged, do: :wait, else: {:nudge, move, Prompts.nudge(move)}
   end
 
@@ -58,9 +58,9 @@ defmodule Matara.Execution.Session do
 
   def restarted(session), do: %{session | retry: nil, retries: 0}
 
-  defp owed_move(%{state: "in_handoff"}), do: :commit_or_push_back
-  defp owed_move(%{waiting_children: []}), do: :return_result
-  defp owed_move(%{waiting_children: children}), do: {:reply_to_children, children}
+  defp next_move(%{state: "in_handoff"}), do: :commit_or_push_back
+  defp next_move(%{waiting_children: []}), do: :return_result
+  defp next_move(%{waiting_children: children}), do: {:reply_to_children, children}
 
   defp first_prompt(session, %{system_in_prompt?: true}, view),
     do: session.system <> "\n\n" <> Prompts.first_prompt(view)
