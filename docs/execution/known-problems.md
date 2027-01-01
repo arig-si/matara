@@ -32,7 +32,7 @@ It never gives up by itself, which was decided. Execution can say why it waits, 
 
 ## An agent that ends its Turn early can stay stuck
 
-When an agent ends a *Turn* while the next move on its *Work Item* is its own, Matara sends one *Nudge* for that move. If the agent ignores it, Matara waits for something to arrive in the inbox. An agent whose *Harness* does not report its background work gets no *Nudge*. Both were decided; see [ADR 0004](../adr/0004-nudge-only-when-sure.md).
+When an agent ends a *Turn* while the next move on its *Work Item* is its own, Matara sends one nudge for that move. If the agent ignores it, Matara waits for something to arrive in the inbox. An agent whose *Harness* does not report its background work gets no nudge. Both were decided; see [ADR 0004](../adr/0004-nudge-only-when-sure.md).
 
 ## The Dispatcher retries and resyncs on a timer
 

@@ -128,7 +128,7 @@ defmodule Matara.Execution.SessionTest do
         do: assert(:wait = Session.next_turn(@session, @stopped, %{@idle | state: state}, nil))
   end
 
-  test "nudges once for a move, until the Nudges are forgotten" do
+  test "nudges once for a move, until the nudges are forgotten" do
     {:nudge, move, _prompt} = Session.next_turn(@session, @stopped, @idle, nil)
     session = Session.nudged(@session, move)
 
