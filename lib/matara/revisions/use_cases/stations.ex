@@ -27,6 +27,8 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   @write_options [log: false, telemetry_event: nil]
 
+  def station_names(%Revision{} = revision), do: Map.new(revision.stations, &{&1.id, &1.name})
+
   def station_names(station_ids),
     do: station_ids |> Queries.Stations.station_names() |> Repo.all() |> Map.new()
 
