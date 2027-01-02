@@ -2,7 +2,7 @@ defmodule Matara.Work.Policy do
   @moduledoc false
   @behaviour Bodyguard.Policy
 
-  import Matara.Access.Scope, only: [is_member: 1]
+  import Matara.Access.Scope, only: [is_member: 1, is_owner: 1]
 
   alias Matara.Access.Principal
   alias Matara.Access.Scope
@@ -138,7 +138,7 @@ defmodule Matara.Work.Policy do
   def worker_of?(nil, _scope), do: false
   def worker_of?(work_item_id, scope), do: principal(scope) == "worker:#{work_item_id}"
 
-  def ask_addressed_to?(%{asked_to_kind: :user}, %Scope{kind: :user, role: :owner}), do: true
+  def ask_addressed_to?(%{asked_to_kind: :user}, scope) when is_owner(scope), do: true
 
   def ask_addressed_to?(%{asked_to_kind: :user} = ask, %Scope{kind: :user} = scope),
     do: scope.subject_id == ask.asked_to_id

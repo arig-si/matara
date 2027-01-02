@@ -2,11 +2,12 @@ defmodule Matara.Work.Queries.Asks do
   @moduledoc false
 
   import Ecto.Query
+  import Matara.Access.Scope, only: [is_owner: 1]
 
   alias Matara.Access.Scope
   alias Matara.Work.Views
 
-  def addressed(query, %Scope{kind: :user, role: :owner}),
+  def addressed(query, scope) when is_owner(scope),
     do: where(query, [ask], ask.asked_to_kind == :user)
 
   def addressed(query, %Scope{kind: :user, subject_id: user_id}),
