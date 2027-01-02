@@ -35,6 +35,15 @@ defmodule Matara.Revisions.UseCases.StationsTest do
     }
   end
 
+  test "station_names uses the stations already loaded on the revision", ctx do
+    {:ok, station} = Revisions.create_station(ctx.owner, ctx.attrs)
+    revision = Revisions.get_revision!(ctx.owner, station.revision_id)
+    {:ok, _} = Revisions.update_station(ctx.owner, station, %{"name" => "renamed"})
+
+    assert Revisions.station_names(revision) == %{station.id => "sales"}
+    assert Revisions.station_names([station.id]) == %{station.id => "renamed"}
+  end
+
   describe "worker" do
     test "is read through the Station's accessors", ctx do
       worker = %{

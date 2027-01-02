@@ -109,7 +109,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   def station_names(work_order_id) do
     {:ok, %{revision_id: revision_id}} = Repo.fetch(Views.WorkOrder, work_order_id)
     revision = Revisions.get_revision!(Scope.system(), revision_id)
-    Map.new(revision.stations, &{&1.id, &1.name})
+    Revisions.station_names(revision)
   end
 
   def root_push_back(work_order_id) do
